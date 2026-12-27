@@ -43,3 +43,13 @@ assert.equal(load(null,map).status,'unavailable');assert(!valid({...read(),x:999
 assert(api.restart());assert(!read().lit);assert.equal(read().meals,0)
 api.move(0,1);step(140);assert(walkable(map,read().x,read().z));assert(distance(read(),map.spawn)>1)
 console.log('Factory reproduction, 33 interaction sites, crops, repeated input, missed and successful fishing, meal, beacon, storage recovery, restart and coastline passed.')
+api.move(0,0)
+for(const o of map.plots){visit(o);api.command(3);act();act();act()}
+assert(read().beds.every(b=>b.crop===3&&b.stage===3))
+const old=read().revision
+api.command({type:'clear',id:0,revision:old});step();assert.equal(read().beds[0].crop,3)
+api.command({type:'clear',id:11,revision:old-1});step();assert.equal(read().beds[11].crop,3)
+api.command({type:'clear',id:11,revision:old});step();assert.equal(read().beds[11].stage,0)
+api.command(0);act();act();act();assert.equal(read().beds[11].crop,0)
+assert.equal(read().beds.filter(b=>b.crop===3).length,11)
+console.log('Recovered a full perennial garden and rejected mismatched and stale clear commands.')

@@ -92,3 +92,6 @@ p{font-size:15px;font-weight:700;line-height:1.45;color:#395c51;margin:10px 0 17
   #journal{top:10px;padding:5px 10px}nav{top:10px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.garden{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:14px 0}
+.tile{background:#e7eed1;font-size:13px;display:flex;flex-direction:column;gap:3px;border-radius:13px;padding:7px 2px}
+.earth{width:33px;height:26px;background:repeating-linear-gradient(#ad6b3e 0 4px,#d08f57 4px 8px);border-radius:7px;margin:5px 0}

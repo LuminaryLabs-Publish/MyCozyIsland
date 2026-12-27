@@ -121,6 +121,25 @@ async function boot(){
     if(!p){toast('Choose a spot on the island');return}
     path=p;stuck=0
   }
+  function beds(){
+    const s=api.read(),o=nearest(s,map)
+    const cells=s.beds.map((b,i)=>{
+      const label=['Empty','Tilled','Water',Math.ceil(b.wait)+'s','Ready'][b.stage]
+      const pic=b.crop<0?'<span class="earth"></span>':produce(b.crop)
+      return '<button class="tile" id="bed'+i+'" aria-label="Bed '+(i+1)+' '+(crops[b.crop]||'')+' '+label+'">'+pic+label+'</button>'
+    }).join('')
+    const clear=o?.kind==='plot'&&s.beds[o.id].stage>=2
+    dialog('Your garden','<p>Choose a bed to walk to it. Stand near a planted bed to clear it.</p><div class="garden">'+cells+'</div>'+
+      (clear?button('clear','Clear bed '+(o.id+1),'link'):'')+button('done','Back to island','primary wide'),'Garden map')
+    s.beds.forEach((_,i)=>el('bed'+i).onclick=()=>{close();go(map.plots[i])})
+    el('done').onclick=close
+    if(clear)el('clear').onclick=()=>{
+      dialog('Clear this bed?','<p>Remove the '+crops[s.beds[o.id].crop].toLowerCase()+' plant without harvesting. Your other beds will stay as they are.</p>'+
+        button('keepPlant','Keep growing','primary wide')+button('uproot','Remove plant','link'))
+      el('keepPlant').onclick=beds
+      el('uproot').onclick=()=>{api.command({type:'clear',id:o.id,revision:s.revision});close()}
+    }
+  }
   function journal(){
     if(mode!=='play')return
     const s=api.read(),r=recipe(s),light=s.meals&&!s.lit
@@ -133,6 +152,8 @@ async function boot(){
       'Grow the three crops, gather a coconut and catch a fish. Cook at the cottage to earn lantern oil.'
     dialog(light?'Light the tower':r.name,'<p>'+tips+'</p>'+rows+'<div class="sep"><p>Walk to a destination</p><div class="route">'+
       ['Garden','Wild palm','Fishing pier','Cottage','Beach shell','Lighthouse'].map((name,i)=>button('way'+i,name)).join('')+'</div></div><p>'+(saving?'Progress saved on this device':'Session only · Storage unavailable')+'</p>','Island journal')
+    panel.insertAdjacentHTML('beforeend',button('beds','Manage garden beds','secondary wide'))
+    el('beds').onclick=beds
     const closest=arr=>arr.sort((a,b)=>distance(s,a)-distance(s,b))[0]
     const targets=[map.plots[9],closest(map.palms.filter(p=>!s.palm[p.id])),map.stations[2],map.stations[0],closest(map.stations.filter(o=>o.kind==='shell'&&!s.shell[o.id])),map.stations[1]]
     targets.forEach((p,i)=>el('way'+i).onclick=()=>{close();if(s.cast)toast('Finish fishing first');else go(p)})

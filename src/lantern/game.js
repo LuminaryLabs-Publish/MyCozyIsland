@@ -185,6 +185,13 @@ export async function createGame(source,{storage,models=[],seed=1967}={}){
     let used=false
     for(const c of control.commands.splice(0)){
       if(Number.isInteger(c)&&c>=0&&c<4)s.seed=c
+      if(c?.type==='clear'&&!used){
+        const o=nearest(s,map)
+        if(o?.kind==='plot'&&c.id===o.id&&c.revision===s.revision&&s.beds[c.id].stage>=2){
+          used=true;s.beds[c.id]=bed();s.revision++
+          emit('till','Bed cleared · Ready to till')
+        }else emit('info','Walk closer to the selected bed')
+      }
       if(c==='act'&&!used){used=true;act(s,nearest(s,map),emit);s.revision++}
     }
   })

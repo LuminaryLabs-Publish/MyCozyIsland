@@ -13,3 +13,9 @@ The full-orchard regression now clears only the chosen bed and replants taro. Ch
 The boat changed position but the lantern had no beam and the reward flags had no support. Give the beacon a sweep and a halo, add a string for the pennants, fit the pier lamps and frame the homecoming around the approaching boat. Inspect the lit view. Prevent already-earned decorations from being offered again.
 
 Night-view inspection also exposed stepped sails. Replaced the boat blocks with joined curved hull sections, stitched sail surfaces and rigging. Confirmed 48 geometry outputs across 22 families and rendered the fully decorated arrival in Chromium.
+
+## Pass 3 · Input and engine ownership
+
+The journal could interrupt a cast while the fishing rule locked the walker. Clear focus and pointer state on switching modes, let the player cancel a cast, and return focus to the island. Use Nexus input bindings for keyboard and controller, make the camera and lights consume engine descriptors, and route obstruction tests through the engine physics query. Check the navigation fixture and a touch-only route.
+
+The touch test passed with localStorage deliberately unavailable, including management of a coconut palm, portrait-to-landscape change, cancel and rebinding a walk after casting. The movement test passed with engine collision queries. A physical controller has not been tested.

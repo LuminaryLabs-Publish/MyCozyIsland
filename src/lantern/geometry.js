@@ -1,3 +1,4 @@
+import {createAssetDescriptor,createMaterialDescriptor,sceneInstance,sceneSort} from './vendor/services.js'
 import * as T from './vendor/view.js'
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 function frond([,c,x,y,z,a,l,w,rise,cuts]){
@@ -56,7 +57,9 @@ export async function library(engine,source){
   const types={cottage:1,lighthouse:1,boat:1,farmer:1,arm:1,leg:1,pier:1,cloud:3,gull:1,
     palm:4,coconuts:4,flowers:4,crop:4,bed:4,grass:2,shell:1,step:4,boulder:3,lamp:1,pennant:4,garland:1,ray:1}
   const breeze={value:0}
+  const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const glazed=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:finish.roughness,metalness:finish.metalness})
   const wind=solid.clone()
   wind.onBeforeCompile=shader=>{
     shader.uniforms.clock=breeze
@@ -71,17 +74,22 @@ export async function library(engine,source){
     assets[type]=[]
     for(let variant=0;variant<n;variant++){
       const {asset}=await session.run({family:type,variant,seed:73})
-      assets[type].push(assemble(asset))
+      const descriptor=createAssetDescriptor({id:type+'-'+variant,type:'mesh',providerId:'atelier',source:{family:type,variant,seed:73}})
+      const geo=assemble(asset)
+      geo.name=descriptor.id;geo.userData.asset=descriptor
+      assets[type].push(geo)
     }
   }
-  const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],type==='palm'?wind:solid)
+  const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],type==='palm'?wind:['farmer','boat','lighthouse','cottage'].includes(type)?glazed:solid)
   function batch(scene,type,placements,shadow=true){
     const template=new T.Group()
     for(let i=0;i<assets[type].length;i++){
       const rows=placements.filter(p=>(p.v||0)%assets[type].length===i)
       if(!rows.length)continue
       const m=new T.InstancedMesh(assets[type][i],type==='palm'?wind:solid,rows.length)
-      rows.forEach(({x,y,z,angle=0,scale=1},idx)=>{
+      const instances=sceneSort(rows.map(({x,y,z},index)=>sceneInstance({id:String(index),assetId:m.geometry.name,materialId:finish.id,depth:0,position:[x,y,z]})))
+      instances.forEach(({id,position:[x,y,z]},idx)=>{
+        const {angle=0,scale=1}=rows[Number(id)]
         template.position.set(x,y,z);template.rotation.y=angle;template.scale.setScalar(scale)
         template.updateMatrix();m.setMatrixAt(idx,template.matrix)
       })

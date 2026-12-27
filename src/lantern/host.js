@@ -1,3 +1,4 @@
+import {sceneInputBindings} from './vendor/services.js'
 import {createGame,nearest,prompt,hint,crops,items,recipe,castProgress} from './game.js'
 import {atelier} from './models.js'
 import {createView} from './view.js'
@@ -40,12 +41,14 @@ async function boot(){
   const cs=view.cameraState
   cs.reduced=prefs.reduced;view.quality(prefs.quality)
   let mode='menu',returnTo='menu',saved=['saved','backup'].includes(game.status),saving=true
-  let lastSave=0,last=0,acc=0,toastTime=0,endingTime=0,path=[],stuck=0,lastGoal='',lastAction='',lastSeed=-1
+  let lastSave=0,last=0,acc=0,toastTime=0,endingTime=0,path=[],stuck=0,lastGoal='',lastAction=null,lastSeed=-1
+  const bindings=sceneInputBindings({keyboard:{activate:['KeyE','Space'],restart:[],jump:[]}})
+  let drag,down=false
   const held=new Set(),axis={x:0,z:0}
   const pad=el('pad'),knob=pad.firstElementChild
   const toast=(text,time=2.5)=>{el('toast').textContent=text;toastTime=time}
   const wipe=()=>{
-    held.clear();axis.x=axis.z=0;knob.style.transform='';path=[];api.move(0,0)
+    drag=null;held.clear();axis.x=axis.z=0;knob.style.transform='';path=[];api.move(0,0)
   }
   function save(){
     if(mode==='menu')return
@@ -93,7 +96,7 @@ async function boot(){
     if(live)save()
     dialog('Island settings',
       '<p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Drag to turn, use Q / R to rotate or scroll to zoom.</p>'+
-      '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are always available.</p>'+
+      '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are unlimited. Opening the journal puts your fishing line away.</p>'+
       '<label class="row">Detail<select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Eco</option></select></label>'+
       '<div class="row">Reduce motion'+button('motion',prefs.reduced?'On':'Off')+'</div>'+
       '<div class="row">Sound'+button('audio',prefs.sound?'On':'Off')+'</div>'+
@@ -142,6 +145,7 @@ async function boot(){
   }
   function journal(){
     if(mode!=='play')return
+    if(api.read().cast)api.command('cancel')
     const s=api.read(),r=recipe(s),light=s.meals&&!s.lit
     const rows=items.map((name,i)=>{
       const n=light?(i===5?3:0):r.need[i]
@@ -156,14 +160,14 @@ async function boot(){
     el('beds').onclick=beds
     const closest=arr=>arr.sort((a,b)=>distance(s,a)-distance(s,b))[0]
     const targets=[map.plots[9],closest(map.palms.filter(p=>!s.palm[p.id])),map.stations[2],map.stations[0],closest(map.stations.filter(o=>o.kind==='shell'&&!s.shell[o.id])),map.stations[1]]
-    targets.forEach((p,i)=>el('way'+i).onclick=()=>{close();if(s.cast)toast('Finish fishing first');else go(p)})
+    targets.forEach((p,i)=>el('way'+i).onclick=()=>{close();go(p)})
   }
   el('journal').onclick=()=>{save();journal()}
   function ending(){
     dialog('Welcome home','<p>The light guides the sailboat into the cove. The first supper is on the table, and someone has left a note under your bowl.</p><p>“Keep a place for us tomorrow. We’ll bring the stories.”</p><p>'+api.read().harvest.reduce((a,b)=>a+b,0)+' crops gathered · 1 lantern restored</p>'+button('stay','Keep gardening','primary wide')+button('exit','Return to title','link'),'Lantern supper complete')
     el('stay').onclick=close;el('exit').onclick=()=>{panel.close();title()}
   }
-  function use(){if(mode==='play'){path=[];api.command('act')}}
+  function use(){if(mode==='play'){path=[];api.command('act');canvas.focus({preventScroll:true})}}
   action.onclick=use
   el('seeds').innerHTML=crops.map((name,i)=>'<button class="seed" aria-pressed="false"><b>'+(i+1)+'</b>'+produce(i)+name+'</button>').join('')
   const seeds=[...document.querySelectorAll('.seed')]
@@ -182,27 +186,28 @@ async function boot(){
   }
   addEventListener('keydown',e=>{
     const k=e.key.toLowerCase()
+    if(mode==='ending'&&['escape',' ','enter'].includes(k)){e.preventDefault();endingTime=0;return}
     if(mode==='menu'&&e.key==='Enter'&&document.activeElement.tagName!=='BUTTON'){start.click();return}
     if(mode==='panel'&&k==='j'&&el('way0')){close();return}
     if(mode!=='play'||e.ctrlKey||e.altKey||e.metaKey)return
     if((e.key===' '||e.key==='Enter')&&document.activeElement.tagName==='BUTTON')return
     if(!['w','s','a','d','q','r','e',' ','1','2','3','4','j','escape','arrowleft','arrowright','arrowup','arrowdown'].includes(k))return
     e.preventDefault();if(e.repeat)return
-    held.add(k)
-    if(k==='e'||k===' ')use()
+    held.add(e.code);held.add(k)
+    if(bindings.keyboard.activate.includes(e.code))use()
     if('1234'.includes(k))api.command(+k-1)
     if(k==='j'){save();journal()}
     if(k==='escape')settings()
   })
-  addEventListener('keyup',e=>held.delete(e.key.toLowerCase()))
+  addEventListener('keyup',e=>{held.delete(e.code);held.delete(e.key.toLowerCase())})
   addEventListener('blur',wipe)
   addEventListener('pagehide',()=>{if(mode==='play')save()})
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){if(mode==='play'){save();settings()}audio.toggle(false);wipe()}
     else {last=performance.now();if(mode!=='menu')audio.toggle(prefs.sound)}
   })
-  let drag
   canvas.onpointerdown=e=>{
+    if(mode==='ending'){endingTime=0;return}
     if(mode!=='play')return
     canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:cs.angle}
   }
@@ -226,7 +231,15 @@ async function boot(){
   function motion(dt){
     const input=(k,k2)=>+(held.has(k)||held.has(k2))
     cs.angle+=(input('q')-input('r'))*dt*1.9
-    const x=axis.x+input('d','arrowright')-input('a','arrowleft'),z=axis.z+input('s','arrowdown')-input('w','arrowup')
+    const key=a=>Number(bindings.keyboard[a].some(k=>held.has(k)))
+    const {gamepad:g}=bindings
+    let controller
+    try{controller=navigator.getGamepads?.()[0]}catch{}
+    const stick=id=>Math.abs(controller?.axes[id])>g.deadZone?controller.axes[id]:0
+    const pressed=!!controller?.buttons[g.activate]?.pressed
+    if(pressed&&!down)use()
+    down=pressed
+    const x=axis.x+key('right')-key('left')+stick(g.x),z=axis.z+key('back')-key('forward')+stick(g.y)
     const c=Math.cos(cs.angle),r=Math.sin(cs.angle)
     if(Math.hypot(x,z)>.04)path=[]
     const s=api.read()

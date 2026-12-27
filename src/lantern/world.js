@@ -1,3 +1,4 @@
+import {pointQuery} from './vendor/services.js'
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function random(seed){
   let x=seed>>>0
@@ -38,5 +39,12 @@ export const layout=[
   }}))
 ]
 export function walkable(map,x,z){
-  return onLand(x,z)&&!map.obstacles.some(o=>distance(o,{x,z})<o.r+.24)
+  if(!onLand(x,z))return false
+  // Broad phase rejects distant obstacles without allocating query records.
+  for(const o of map.obstacles){
+    if(Math.abs(x-o.x)>o.r+.24||Math.abs(z-o.z)>o.r+.24)continue
+    const collider={id:o.kind,shape:{id:o.kind+'-footprint',type:'sphere',radius:o.r+.24},pose:{position:[o.x,0,o.z]}}
+    if(pointQuery([collider],{point:[x,0,z]}).length)return false
+  }
+  return true
 }

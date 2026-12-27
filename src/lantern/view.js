@@ -1,3 +1,4 @@
+import {describeSceneLights,describeSceneCamera,latticeHash} from './vendor/services.js'
 import * as T from './vendor/view.js'
 import {library} from './geometry.js'
 import {shore} from './coast.js'
@@ -18,14 +19,17 @@ export async function createView(game,canvas,source){
   const {assets,mesh,batch,breeze}=await library(engine,source)
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.12,240)
+  const rig=describeSceneCamera({fov:44,near:.12,far:240})
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(rig.fov,1,rig.near,rig.far)
   const env=shore(scene,map)
   scene.fog=new T.Fog(0xffd8ac,24,106)
-  const sun=new T.DirectionalLight(0xffe1ab,2.36)
-  sun.position.set(-10,14,-8)
-  const sky=new T.HemisphereLight(0xfffaff,0xffbd98,1.96)
+  const [key,fill]=describeSceneLights([{id:'sun',intensity:2.36,color:'#ffe1ab',position:[-10,14,-8],castsShadow:true},
+    {id:'sky',kind:'hemisphere',color:'#fffaff',intensity:1.96,metadata:{ground:'#ffbd98'}}])
+  const sun=new T.DirectionalLight(key.color,key.intensity)
+  sun.position.set(...key.position)
+  const sky=new T.HemisphereLight(fill.color,fill.metadata.ground,fill.intensity)
   scene.add(sun,sky)
-  sun.castShadow=true
+  sun.castShadow=key.castsShadow
   Object.assign(sun.shadow.camera,{left:-19,right:19,top:18,bottom:-18,near:.1,far:52})
   sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.026;sun.shadow.bias=-.00034
   const rnd=random(7284)
@@ -83,7 +87,7 @@ export async function createView(game,canvas,source){
     if(r>.775||Math.abs(x)<4.3&&z<5.7&&z> -1.7||Math.abs(x-5.55)<1||
       Math.abs(x+5.6)<1.36||Math.abs(z-1.5)<1.31&&x>3.9||Math.abs(z-5.34)<.85)continue
     const p={x,y:ground(x,z)-.016,z,v:i,scale:.45+rnd()*.69,angle:rnd()*6.28}
-    if(i%10===1)flowers.push(p);else grass.push(p)
+    if(latticeHash([Math.round(x*10),Math.round(z*10)],7284)%11===0)flowers.push(p);else grass.push(p)
   }
   for(let i=0;i<26;i++){
     let a=i*2.4,x=cos(a)*(15+3*rnd()),z=sin(a)*(12+rnd()*3)
@@ -102,9 +106,9 @@ export async function createView(game,canvas,source){
   batch(scene,'grass',grass,false);batch(scene,'flowers',flowers,false)
   batch(scene,'step',road,false);batch(scene,'boulder',rocks)
   const fields=map.plots.map(o=>[place('bed',o.x,o.y,o.z),place('crop',o.x,o.y+.104,o.z)])
-  const farmer=new T.Group(),body=place('farmer',0,0,0,0,1,0,farmer)
+  const farmer=new T.Group(),body=place(game.actor.creatureId,0,0,0,0,1,0,farmer)
   const limbs=[-1,1].map(s=>[place('leg',s*.146,.421,0,0,1,0,farmer),place('arm',s*.329,.891,0,0,1,0,farmer)])
-  scene.add(farmer)
+  farmer.name=game.actor.id;scene.add(farmer)
   const shadow=shade(0,0,0,.59,.49),ring=disk(scene,0xffef89,true)
   const glows=new T.BufferGeometry(),pts=new Float32Array(100*3),colors=new Float32Array(100*3)
   glows.setAttribute('position',new T.Float32BufferAttribute(pts,3));glows.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -155,8 +159,8 @@ export async function createView(game,canvas,source){
     const menu=mode==='menu',ending=mode==='ending'
     const aim=s.lit?.74:0
     env.night.value+=(aim-env.night.value)*(reduced?1:Math.min(dt*.75,1))
-    sun.intensity=2.36-env.night.value*1.12
-    sky.intensity=1.96-env.night.value*.42
+    sun.intensity=key.intensity-env.night.value*1.12
+    sky.intensity=fill.intensity-env.night.value*.42
     const near=nearest(s,map)
     for(let i=0;i<fields.length;i++){
       const b=s.beds[i],[base,crop]=fields[i]

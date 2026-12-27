@@ -41,7 +41,7 @@ async function boot(){
   }
   const view=install('seaside',['camera','render','picking','quality'],await createView(game,canvas,models,prefs.quality))
   const audio=install('soundscape',['music','surf','feedback'],audioKit())
-  const nav=install('trails',['request','advance','cancel'],createNavigator(map))
+  const nav=install('trails',['request','advance','cancel','warm'],createNavigator(map))
   const cs=view.cameraState
   const display=displayClock(view.renderStats.target)
   const meter=new URLSearchParams(location.search).get('performance')==='1'?frameHistory():null
@@ -404,6 +404,7 @@ async function boot(){
     const p=path[0],k=Math.max(4.5*dt,distance(s,p))
     api.move((p.x-s.x)/k,(p.z-s.z)/k)
   }
+  let warming=true
   function loop(ms){
     if(mode==='panel'||document.hidden){
       display.reset();last=ms;requestAnimationFrame(loop);return
@@ -441,6 +442,10 @@ async function boot(){
     const state=api.read(),smooth=mode==='play'&&!cs.reduced&&!feedback.length
     const frame=smooth?travelPose(pose,previous,state,acc*60):state
     view.draw(frame,mode,elapsed,feedback,near,cs.angle+(smooth?yawStep*acc*60:0))
+    // One short search slice after a title draw, only with 3 ms to spare.
+    // play() calls wipe(), discarding unfinished work even on an early start.
+    if(mode==='menu'&&warming&&performance.now()-ms<1000/view.renderStats.target-3)
+      warming=nav.warm(state)
     if(meter){
       if(mode==='play')meter.record(performance.now(),view.renderStats.motion)
       else meter.pause()

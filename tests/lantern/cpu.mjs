@@ -7,7 +7,7 @@ import {createNavigator} from '../../src/lantern/navigation.js'
 const data=new Map()
 const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
 const {api,map,engine}=await createGame(readFileSync(new URL('../../src/lantern/factories/Atoll.nexus',import.meta.url),'utf8'),{storage})
-const nav=createNavigator(map)
+let nav=createNavigator(map)
 const sites=[...map.stations,...map.palms,...map.plots]
 function stats(name,values){
   values.sort((a,b)=>a-b)
@@ -35,6 +35,16 @@ function search(name,count){
 }
 search('initial',1)
 search('reused',5)
+nav=createNavigator(map)
+const warm=[]
+let again=true
+while(again){
+  const start=performance.now()
+  again=nav.warm(api.read())
+  warm.push(performance.now()-start)
+}
+stats('title slice',warm)
+search('after title',1)
 const move=[],writes=[],unchanged=[]
 for(let i=0;i<3600;i++){
   const a=i*1.9/60,start=performance.now()

@@ -2,7 +2,7 @@
 
 A tiny farming adventure about bringing the last boat home. Raise three crops, gather a wild coconut and catch a reef fish. Make supper, collect three shells and light the tower. Keep gardening for more recipes and island decorations.
 
-[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [Art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md)
+[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [Art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md) · [Paper edition upgrade and device results](production/upgrade.md)
 
 ![Watering a taro bed](production/art/My-Cozy-Island-Garden.jpg)
 
@@ -16,7 +16,7 @@ Serve the repository with `npm run serve` and open [the island](http://localhost
 | E, Space or gold action button | Till, plant, water, pick up, cook, cast or reel |
 | 1–4 or illustrated packet | Select crop |
 | J or journal button | Check ingredients and walk to a landmark |
-| Q / R, pointer drag, mouse wheel | Turn or zoom |
+| Q / R, right stick, pointer drag, mouse wheel | Turn or zoom |
 | Escape or settings | Pause, sound, detail, reduced motion or restart |
 
 Watch the float and reel in during the hatched interval. Missed casts cost nothing. Water and seeds are unlimited. Planted coconut palms regrow independently of wild palms. Saves use this browser's local storage under myCozyIsland.lantern.1. The paper update preserves lantern supper saves, planted crops, timers and earned decorations.

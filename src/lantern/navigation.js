@@ -178,12 +178,21 @@ function trace(parent,i,start,goal,arrival,departures){
 export function createNavigator(map){
   const grid=graph(map),open=frontier()
   const departures=new Array(9)
-  let start,goal,reach,pending=false
+  let start,goal,reach,pending=false,warming=false,warmIndex=0
+  // Rehearse common routes while the title has spare time. Only the
+  // walkability cache is reused. Never follow a speculative path.
+  const stops=[map.stations[2],...map.stations.filter((_,i)=>i!==2),...map.palms,...map.plots]
+  function warm(s){
+    if(warmIndex>=stops.length||goal&&!warming)return false
+    if(!goal){request(s,stops[warmIndex]);warming=true}
+    if(advance(32)!==undefined)warmIndex++
+    return warmIndex<stops.length
+  }
   function request(s,target){
-    start=s;goal=target;pending=true
+    start=s;goal=target;pending=true;warming=false
     reach=(target.kind==='plot'||target.kind==='shell') ? .67 : 1.12
   }
-  function cancel(){start=goal=undefined}
+  function cancel(){start=goal=undefined;warming=false}
   function arrived(x,z){
     const d=Math.hypot(x-goal.x,z-goal.z)
     if(goal.kind)return d<reach&&nearest({x,z,shell:start.shell},map)===goal
@@ -235,7 +244,7 @@ export function createNavigator(map){
         open.offer(i+offsets[k],i,open.cost[i]+(k<4?step:diagonal),goal)
     }
   }
-  return {request,advance,cancel}
+  return {request,advance,cancel,warm}
 }
 
 // Synchronous callers share a separate navigator so they cannot supersede

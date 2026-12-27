@@ -1,0 +1,1297 @@
+{
+  "hardwareAcceptance": false,
+  "runtime": "a0729ed",
+  "notes": "Software WebKit. Browser-reported adapter is masked. Timing excludes forced readbacks. Latest change after a0729ed only warms navigation on title frames. CPU and paired measurements include this change.",
+  "realTime": [
+    {
+      "device": "mobile",
+      "browser": "webkit",
+      "version": "26.5",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "Apple GPU",
+      "quality": "auto",
+      "scene": "orbit",
+      "n": 30,
+      "seconds": 9.86,
+      "fps": 3.04,
+      "median": 302.5,
+      "p95": 572,
+      "p99": 586,
+      "over1_5Periods": 30,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 303
+        }
+      ],
+      "submitMs": 173.71,
+      "metres": 0,
+      "yaw": 14.09,
+      "shadowPct": 0,
+      "triangles": 37417.29,
+      "calls": 42.32,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 9,
+      "geometries": 65
+    },
+    {
+      "device": "mobile",
+      "browser": "webkit",
+      "version": "26.5",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "Apple GPU",
+      "quality": "auto",
+      "scene": "walk",
+      "n": 26,
+      "seconds": 9.77,
+      "fps": 2.66,
+      "median": 324.0,
+      "p95": 685,
+      "p99": 687,
+      "over1_5Periods": 26,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 293
+        }
+      ],
+      "submitMs": 184.44,
+      "metres": 27.97,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 38339.37,
+      "calls": 44.44,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 9,
+      "geometries": 65
+    },
+    {
+      "device": "mobile",
+      "browser": "webkit",
+      "version": "26.5",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "Apple GPU",
+      "quality": "auto",
+      "scene": "combined",
+      "n": 27,
+      "seconds": 9.6,
+      "fps": 2.81,
+      "median": 331,
+      "p95": 589,
+      "p99": 604,
+      "over1_5Periods": 27,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 218
+        },
+        {
+          "key": "w",
+          "ms": 191
+        }
+      ],
+      "submitMs": 203.79,
+      "metres": 29.48,
+      "yaw": 12.44,
+      "shadowPct": 0,
+      "triangles": 44624.43,
+      "calls": 49.18,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 9,
+      "geometries": 65
+    },
+    {
+      "device": "desktop",
+      "browser": "webkit",
+      "version": "26.5",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "Apple GPU",
+      "quality": "auto",
+      "scene": "orbit",
+      "n": 33,
+      "seconds": 9.65,
+      "fps": 3.42,
+      "median": 266,
+      "p95": 565,
+      "p99": 587,
+      "over1_5Periods": 33,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 207
+        }
+      ],
+      "submitMs": 164.0,
+      "metres": 0,
+      "yaw": 14.6,
+      "shadowPct": 0,
+      "triangles": 51901.35,
+      "calls": 54.65,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 9,
+      "geometries": 67
+    },
+    {
+      "device": "desktop",
+      "browser": "webkit",
+      "version": "26.5",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "Apple GPU",
+      "quality": "auto",
+      "scene": "walk",
+      "n": 42,
+      "seconds": 9.9,
+      "fps": 4.24,
+      "median": 214.0,
+      "p95": 362,
+      "p99": 401,
+      "over1_5Periods": 42,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 328
+        }
+      ],
+      "submitMs": 131.26,
+      "metres": 36.98,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 52039.7,
+      "calls": 53.51,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 9,
+      "geometries": 67
+    },
+    {
+      "device": "desktop",
+      "browser": "webkit",
+      "version": "26.5",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "Apple GPU",
+      "quality": "auto",
+      "scene": "combined",
+      "n": 40,
+      "seconds": 9.73,
+      "fps": 4.11,
+      "median": 244.5,
+      "p95": 363,
+      "p99": 441,
+      "over1_5Periods": 40,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 205
+        },
+        {
+          "key": "w",
+          "ms": 183
+        }
+      ],
+      "submitMs": 154.83,
+      "metres": 39.53,
+      "yaw": 16.69,
+      "shadowPct": 0,
+      "triangles": 64797.0,
+      "calls": 65.61,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 9,
+      "geometries": 67
+    },
+    {
+      "device": "fullhd",
+      "browser": "webkit",
+      "version": "26.5",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1920,
+        1080,
+        1
+      ],
+      "renderer": "Apple GPU",
+      "quality": "auto",
+      "scene": "orbit",
+      "n": 27,
+      "seconds": 9.76,
+      "fps": 2.77,
+      "median": 299,
+      "p95": 670,
+      "p99": 766,
+      "over1_5Periods": 27,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 264
+        }
+      ],
+      "submitMs": 212.29,
+      "metres": 0,
+      "yaw": 12.25,
+      "shadowPct": 4,
+      "triangles": 55755.57,
+      "calls": 57.14,
+      "last": [
+        1507,
+        847,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        856,
+        481
+      ],
+      "textures": 7,
+      "geometries": 67
+    },
+    {
+      "device": "fullhd",
+      "browser": "webkit",
+      "version": "26.5",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1920,
+        1080,
+        1
+      ],
+      "renderer": "Apple GPU",
+      "quality": "auto",
+      "scene": "walk",
+      "n": 25,
+      "seconds": 10.3,
+      "fps": 2.43,
+      "median": 348,
+      "p95": 900,
+      "p99": 1384,
+      "over1_5Periods": 25,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 217
+        }
+      ],
+      "submitMs": 232.96,
+      "metres": 26.77,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 59808.62,
+      "calls": 66.38,
+      "last": [
+        1507,
+        847,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        856,
+        481
+      ],
+      "textures": 7,
+      "geometries": 67
+    },
+    {
+      "device": "fullhd",
+      "browser": "webkit",
+      "version": "26.5",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1920,
+        1080,
+        1
+      ],
+      "renderer": "Apple GPU",
+      "quality": "auto",
+      "scene": "combined",
+      "n": 27,
+      "seconds": 9.79,
+      "fps": 2.76,
+      "median": 349,
+      "p95": 725,
+      "p99": 891,
+      "over1_5Periods": 27,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 210
+        },
+        {
+          "key": "w",
+          "ms": 197
+        }
+      ],
+      "submitMs": 223.96,
+      "metres": 28.88,
+      "yaw": 12.32,
+      "shadowPct": 0,
+      "triangles": 61167.21,
+      "calls": 62.79,
+      "last": [
+        1507,
+        847,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        856,
+        481
+      ],
+      "textures": 7,
+      "geometries": 67
+    }
+  ],
+  "nodeMs": [
+    {
+      "name": "initial setup",
+      "n": 33,
+      "medianMs": 0.0024,
+      "p95Ms": 0.0434,
+      "p99Ms": 0.0705,
+      "maxMs": 0.0705
+    },
+    {
+      "name": "initial slice",
+      "n": 49,
+      "medianMs": 0.5806,
+      "p95Ms": 3.1616,
+      "p99Ms": 3.7422,
+      "maxMs": 3.7422
+    },
+    {
+      "name": "initial total CPU",
+      "n": 33,
+      "medianMs": 0.5894,
+      "p95Ms": 4.1684,
+      "p99Ms": 4.8934,
+      "maxMs": 4.8934
+    },
+    {
+      "name": "reused setup",
+      "n": 165,
+      "medianMs": 0.0004,
+      "p95Ms": 0.0013,
+      "p99Ms": 0.0085,
+      "maxMs": 0.0177
+    },
+    {
+      "name": "reused slice",
+      "n": 181,
+      "medianMs": 0.0312,
+      "p95Ms": 0.085,
+      "p99Ms": 4.4345,
+      "maxMs": 7.2847
+    },
+    {
+      "name": "reused total CPU",
+      "n": 165,
+      "medianMs": 0.0316,
+      "p95Ms": 0.1281,
+      "p99Ms": 4.4402,
+      "maxMs": 7.3107
+    },
+    {
+      "name": "title slice",
+      "n": 48,
+      "medianMs": 0.0957,
+      "p95Ms": 0.6403,
+      "p99Ms": 0.9476,
+      "maxMs": 0.9476
+    },
+    {
+      "name": "after title setup",
+      "n": 33,
+      "medianMs": 0.0005,
+      "p95Ms": 0.0018,
+      "p99Ms": 0.0036,
+      "maxMs": 0.0036
+    },
+    {
+      "name": "after title slice",
+      "n": 37,
+      "medianMs": 0.0281,
+      "p95Ms": 0.1518,
+      "p99Ms": 1.8953,
+      "maxMs": 1.8953
+    },
+    {
+      "name": "after title total CPU",
+      "n": 33,
+      "medianMs": 0.0291,
+      "p95Ms": 0.396,
+      "p99Ms": 1.9214,
+      "maxMs": 1.9214
+    },
+    {
+      "name": "moving tick",
+      "n": 3600,
+      "medianMs": 0.0062,
+      "p95Ms": 0.0176,
+      "p99Ms": 0.1226,
+      "maxMs": 2.4741
+    },
+    {
+      "name": "save",
+      "n": 300,
+      "medianMs": 0.0168,
+      "p95Ms": 0.0632,
+      "p99Ms": 0.2839,
+      "maxMs": 4.2326
+    },
+    {
+      "name": "unchanged save",
+      "n": 300,
+      "medianMs": 0.0064,
+      "p95Ms": 0.0239,
+      "p99Ms": 0.0762,
+      "maxMs": 15.989
+    }
+  ],
+  "synchronizedStagesMs": {
+    "base": [
+      {
+        "case": "turn",
+        "timerQuery": false,
+        "rest": 1.71,
+        "world": 71.12,
+        "paper": 27.17,
+        "actor": 0,
+        "bytes": 32384.58,
+        "triangles": 36742.79,
+        "draws": 43.75,
+        "shadow": 0,
+        "width": 331
+      },
+      {
+        "case": "sea hidden",
+        "timerQuery": false,
+        "rest": 1.38,
+        "world": 77.25,
+        "paper": 27.08,
+        "actor": 0.38,
+        "bytes": 33963.42,
+        "triangles": 40834.29,
+        "draws": 46,
+        "shadow": 0.04,
+        "width": 331
+      },
+      {
+        "case": "force shadow",
+        "timerQuery": false,
+        "rest": 1.79,
+        "world": 114.21,
+        "paper": 27.83,
+        "actor": 9.08,
+        "bytes": 33963.42,
+        "triangles": 94012.29,
+        "draws": 84.38,
+        "shadow": 1,
+        "width": 331
+      },
+      {
+        "case": "walk and turn",
+        "timerQuery": false,
+        "rest": 1.5,
+        "world": 57.17,
+        "paper": 20.67,
+        "actor": 6.79,
+        "bytes": 32767.08,
+        "triangles": 45435.12,
+        "draws": 51.96,
+        "shadow": 0,
+        "width": 331
+      }
+    ],
+    "candidate": [
+      {
+        "case": "turn",
+        "timerQuery": false,
+        "rest": 1.42,
+        "world": 104.62,
+        "paper": 35.5,
+        "actor": 0,
+        "bytes": 1397.33,
+        "triangles": 36350.79,
+        "draws": 41.54,
+        "shadow": 0,
+        "width": 278
+      },
+      {
+        "case": "sea hidden",
+        "timerQuery": false,
+        "rest": 1.12,
+        "world": 84.12,
+        "paper": 33.83,
+        "actor": 0,
+        "bytes": 1514.67,
+        "triangles": 38039.96,
+        "draws": 42.08,
+        "shadow": 0,
+        "width": 278
+      },
+      {
+        "case": "force shadow",
+        "timerQuery": false,
+        "rest": 7.75,
+        "world": 175.25,
+        "paper": 39.62,
+        "actor": 16.29,
+        "bytes": 1514.67,
+        "triangles": 90815.96,
+        "draws": 71.08,
+        "shadow": 1,
+        "width": 278
+      },
+      {
+        "case": "walk and turn",
+        "timerQuery": false,
+        "rest": 2.08,
+        "world": 127.38,
+        "paper": 25.25,
+        "actor": 11.75,
+        "bytes": 1493.33,
+        "triangles": 45034.12,
+        "draws": 50.08,
+        "shadow": 0,
+        "width": 278
+      }
+    ],
+    "isolated": [
+      {
+        "case": "turn",
+        "timerQuery": false,
+        "rest": 1.75,
+        "world": 98.5,
+        "paper": 24.88,
+        "actor": 0,
+        "bytes": 1514.67,
+        "triangles": 38041.96,
+        "draws": 43.08,
+        "shadow": 0,
+        "width": 278
+      },
+      {
+        "case": "no reflections",
+        "timerQuery": false,
+        "rest": 0.96,
+        "world": 72.04,
+        "paper": 22.04,
+        "actor": 0,
+        "bytes": 1514.67,
+        "triangles": 38041.96,
+        "draws": 43.08,
+        "shadow": 0,
+        "width": 278
+      },
+      {
+        "case": "no foam",
+        "timerQuery": false,
+        "rest": 1.62,
+        "world": 58.38,
+        "paper": 18.04,
+        "actor": 0,
+        "bytes": 1514.67,
+        "triangles": 38041.96,
+        "draws": 43.08,
+        "shadow": 0,
+        "width": 278
+      },
+      {
+        "case": "no aperture",
+        "timerQuery": false,
+        "rest": 0.88,
+        "world": 74.17,
+        "paper": 18.38,
+        "actor": 0,
+        "bytes": 1514.67,
+        "triangles": 38041.96,
+        "draws": 43.08,
+        "shadow": 0,
+        "width": 278
+      },
+      {
+        "case": "restored",
+        "timerQuery": false,
+        "rest": 1.12,
+        "world": 66.58,
+        "paper": 19.08,
+        "actor": 0,
+        "bytes": 1514.67,
+        "triangles": 38041.96,
+        "draws": 43.08,
+        "shadow": 0,
+        "width": 278
+      }
+    ]
+  },
+  "pairColumns": [
+    "drawMs",
+    "triangles",
+    "sceneryDepth",
+    "worldWidth"
+  ],
+  "pairOrder": [
+    "2cdb6ec",
+    "candidate"
+  ],
+  "pairedAngles": [
+    [
+      [
+        69,
+        7560,
+        false,
+        331
+      ],
+      [
+        42,
+        7172,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        140,
+        46831,
+        false,
+        331
+      ],
+      [
+        154,
+        46104,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        179,
+        103094,
+        true,
+        331
+      ],
+      [
+        94,
+        46958,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        106,
+        47512,
+        false,
+        331
+      ],
+      [
+        93,
+        46776,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        105,
+        44131,
+        false,
+        331
+      ],
+      [
+        93,
+        44239,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        103,
+        43420,
+        false,
+        331
+      ],
+      [
+        72,
+        43528,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        115,
+        43115,
+        false,
+        331
+      ],
+      [
+        92,
+        42379,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        120,
+        43109,
+        false,
+        331
+      ],
+      [
+        110,
+        42373,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        279,
+        41415,
+        false,
+        331
+      ],
+      [
+        107,
+        41523,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        79,
+        42175,
+        false,
+        331
+      ],
+      [
+        115,
+        41439,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        95,
+        33758,
+        false,
+        331
+      ],
+      [
+        96,
+        33866,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        131,
+        33160,
+        false,
+        331
+      ],
+      [
+        83,
+        33268,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        161,
+        33576,
+        false,
+        331
+      ],
+      [
+        99,
+        32840,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        90,
+        31707,
+        false,
+        331
+      ],
+      [
+        61,
+        30127,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        94,
+        29626,
+        false,
+        331
+      ],
+      [
+        95,
+        28074,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        81,
+        28349,
+        false,
+        331
+      ],
+      [
+        66,
+        27641,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        190,
+        28813,
+        false,
+        331
+      ],
+      [
+        149,
+        27261,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        148,
+        28787,
+        false,
+        331
+      ],
+      [
+        197,
+        27235,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        133,
+        26158,
+        false,
+        331
+      ],
+      [
+        99,
+        25422,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        85,
+        30619,
+        false,
+        331
+      ],
+      [
+        101,
+        29883,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        87,
+        29021,
+        false,
+        331
+      ],
+      [
+        110,
+        29973,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        111,
+        29339,
+        false,
+        331
+      ],
+      [
+        135,
+        30291,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        141,
+        29569,
+        false,
+        331
+      ],
+      [
+        99,
+        30521,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        102,
+        28492,
+        false,
+        331
+      ],
+      [
+        113,
+        30288,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        121,
+        30853,
+        false,
+        331
+      ],
+      [
+        94,
+        32655,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        139,
+        32575,
+        false,
+        331
+      ],
+      [
+        152,
+        35221,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        93,
+        29076,
+        false,
+        331
+      ],
+      [
+        70,
+        30939,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        105,
+        31051,
+        false,
+        331
+      ],
+      [
+        79,
+        32914,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        100,
+        37624,
+        false,
+        331
+      ],
+      [
+        84,
+        39203,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        105,
+        39731,
+        false,
+        331
+      ],
+      [
+        81,
+        40479,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        152,
+        37847,
+        false,
+        331
+      ],
+      [
+        204,
+        38595,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        195,
+        43683,
+        false,
+        331
+      ],
+      [
+        157,
+        43553,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        284,
+        47168,
+        false,
+        331
+      ],
+      [
+        195,
+        46222,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        145,
+        47656,
+        false,
+        331
+      ],
+      [
+        166,
+        46710,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        207,
+        49578,
+        false,
+        331
+      ],
+      [
+        149,
+        47708,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        122,
+        51373,
+        false,
+        331
+      ],
+      [
+        102,
+        49503,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        180,
+        49039,
+        false,
+        331
+      ],
+      [
+        91,
+        45765,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        88,
+        45472,
+        false,
+        331
+      ],
+      [
+        62,
+        42072,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        86,
+        51547,
+        false,
+        331
+      ],
+      [
+        74,
+        48147,
+        false,
+        278
+      ]
+    ],
+    [
+      [
+        57,
+        51391,
+        false,
+        331
+      ],
+      [
+        104,
+        47991,
+        false,
+        278
+      ]
+    ]
+  ]
+}

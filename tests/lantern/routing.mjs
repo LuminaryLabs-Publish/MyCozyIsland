@@ -69,6 +69,23 @@ cooldown[shell.id]=5
 assert.equal(route(map,{...start,shell:cooldown},shell),null)
 assert.deepEqual(route(map,start,{x:start.x,z:start.z}),[])
 
+const preview=createNavigator(map)
+preview.warm(start)
+preview.cancel()
+assert.equal(preview.advance(),undefined,'Play inherited a title route')
+preview.warm(start)
+preview.request(start,pier)
+assert.equal(preview.warm(start),false,'warmup replaced a live request')
+let visit
+for(let n=0;n<512&&visit===undefined;n++)visit=preview.advance()
+replay(start,pier,visit)
+let count=0
+while(preview.warm(start))assert(++count<1024)
+assert.equal(preview.advance(),undefined)
+assert.equal(store.get(key),original)
+assert.deepEqual(api.read(),JSON.parse(original))
+console.log('Immediate Play, interrupted warmup and full title cache preserved the save')
+
 nav.request(start,pier)
 assert.equal(nav.advance(1),undefined)
 nav.request(start,sites[0])

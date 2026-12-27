@@ -31,3 +31,13 @@ Nexus Authoring now evaluates reusable box, petal, oval and spar forms at build 
 The last three recipes needed a visible reward for finishing the set. Two tabs could also publish different saves on top of each other. Recognize the fourth supper, preserve the garden afterward, reject writes from an older tab and exercise each order. Check that the published game includes its runtime files.
 
 A walking test produced all four recipes without injecting food and verified the festival result. The stale-tab test rejected the older save. The static test checks local paths and JavaScript syntax for the published game.
+
+## Release rechecks
+
+The first clean play check verified the three entry URLs, real-time pointer travel, keyboard tilling and a saved return. The second repeated the gameplay checks and checked title and HUD bounds at nine viewport sizes between 320 × 568 and 1920 × 1080. The Play button briefly moved off screen on rotating into narrow landscape. Limiting its transition to the colour effect fixed that issue. All 18 layout cases passed immediately after resizing.
+
+For the final deployment check, compare the 23 playable resources with the staged static directory, repeat the campaign and optional dishes, rerun the orientation test and confirm the checked revision on Pages. Run browser.py, touch.py and layout.py from tests/lantern using the instructions in the README.
+
+## What still needs human or hardware review
+
+This is a short stylized game with one island, one ending and repeatable recipes. The browser tests use Chromium and software WebGL. They do not measure physical phone thermals or establish frame rates on actual player hardware. Check Safari, Firefox, a physical gamepad and touch devices. Listen to the mix through speakers and headphones. Observe new players discovering the journal, aiming at beds, timing the catch and following the boat. Review silhouette, animation and close-range material quality against the intended commercial art target before promising AAA fidelity.

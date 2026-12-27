@@ -22,7 +22,7 @@ h1,h2{font-family:Fraunces,Georgia,serif}
 h1{font-weight:850;font-size:clamp(62px,min(8.62vw,14vh),155px);line-height:.885;letter-spacing:-.062em;margin:0 0 11%;text-shadow:0 .055em 0 #154842,0 .1em .18em #10332d5c;transform:rotate(-4deg)}
 h1 em{font-style:normal;font-size:1.14em;letter-spacing:-.068em}
 .primary{padding:12px 28px;min-height:51px;font-size:17px;font-weight:1000;border-radius:99px;background:linear-gradient(#ffdf78,#ffc245);border:2px solid #ffe59b;box-shadow:0 4px 0 #bd7434,0 7px 16px #3c301c47;color:#303d28}
-#start{min-width:64%;padding:12px 30px;font-size:clamp(19px,1.7vw,26px);min-height:60px;gap:14px}
+#start{transition:filter .15s;min-width:64%;padding:12px 30px;font-size:clamp(19px,1.7vw,26px);min-height:60px;gap:14px}
 #start svg{width:21px}
 #summary{display:block;max-width:310px;margin:16px auto 0;font-size:14px;text-shadow:0 2px 4px #123}
 #summary:empty{display:none}

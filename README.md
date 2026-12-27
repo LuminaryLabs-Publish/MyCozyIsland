@@ -29,3 +29,5 @@ Run `npm test` with Node 22 or later. Tests use the same checked-in runtime as t
 The island theme is an original instrumental created for this game using Sound. The browser synthesizes surf and action effects. Earlier technical notes under .agent describe the previous edition.
 
 See the [review log](production/reviews.md). The browser tests in tests/lantern use Python Playwright, ISLAND_URL for the served directory and CHROMIUM for the browser executable. They control animation time and do not grant items or replace game rules.
+
+[Play My Cozy Island](https://luminarylabs-publish.github.io/MyCozyIsland/)

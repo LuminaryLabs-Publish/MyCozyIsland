@@ -39,3 +39,20 @@ assert.notEqual(nodes.find(m=>m.geometry.name==='palm-0-eco'),undefined)
 detail(scene,false)
 for(const [i,m] of nodes.entries())assert.equal(m.geometry,baseline[i])
 console.log('All drawing attributes finite and original factory geometry restored after Eco')
+
+function bytes(g) {
+  const positions=g.getAttribute('position'),index=g.index
+  assert(index && index.count%3===0,g.name)
+  for (const i of index.array) assert(i<positions.count,g.name)
+  return index.array.byteLength+Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0)
+}
+const all=Object.entries(assets).flatMap(([name,list])=>list.map((g,i)=>mesh(name,i)))
+const totals=()=>all.reduce((n,node)=>n+bytes(node.geometry),0)
+const complete={traverse:f=>all.forEach(f)}
+const fullBytes=totals()
+detail(complete,true)
+const ecoBytes=totals()
+assert(fullBytes<5600000 && ecoBytes<4400000 && ecoBytes<fullBytes)
+detail(complete,false)
+assert.equal(totals(),fullBytes)
+console.log('Mesh attributes and indices in bytes', {fullBytes,ecoBytes})

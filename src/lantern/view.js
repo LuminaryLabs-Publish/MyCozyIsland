@@ -25,6 +25,10 @@ export async function createView(game,canvas,source){
   const rig=describeSceneCamera({fov:50,near:.12,far:240})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(rig.fov,1,rig.near,rig.far)
   const press=printingPress(renderer,camera)
+  // Depth casters share a fixed world-space sun. The camera, UI, sky,
+  // grain, glints and shader wind do not move this shadow camera.
+  renderer.shadowMap.autoUpdate=false
+  let shadowTime=0,shadowMode='',shadowTail=0,wasWalking=false,shadowVersion=-1
   const env=shore(scene,map,ink)
   scene.fog=new T.Fog(0xffd8ac,24,106)
   const [key,fill]=describeSceneLights([{id:'sun',intensity:2.36,color:'#ffe1ab',position:[-10,14,-8],castsShadow:true},
@@ -126,7 +130,7 @@ export async function createView(game,canvas,source){
     light.scale.set(1.26,.71,1);light.material.blending=T.AdditiveBlending
     return light
   })
-  const cameraTarget=vec(),camPos=vec(),focus=vec()
+  const cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec(),headOffset=vec(0,.95,0)
   const cameraState={angle:0,zoom:1,scale:1,quality:'auto',reduced:false}
   const renderStats={samples:0,frames:0,ratio:0,low:0,high:0}
   let festival=false,frameTime=0,prevSteps=0,t=0,active=false,soak=2,castHold=0
@@ -141,7 +145,6 @@ export async function createView(game,canvas,source){
     const form=profile.forms[compact?1:0]
     for(const {m,total} of foliage)m.count=Math.ceil(total*form.metadata.density)
     clouds.forEach((m,i)=>m.visible=i<clouds.length*form.metadata.sky)
-    renderer.shadowMap.autoUpdate=!compact
     renderer.shadowMap.needsUpdate=true
     Object.assign(renderStats,{ratio:renderer.getPixelRatio(),width:canvas.width,height:canvas.height,detail:form.id})
   }
@@ -252,14 +255,25 @@ export async function createView(game,canvas,source){
     camera.position.lerp(camPos,alpha);focus.lerp(cameraTarget,alpha)
     camera.lookAt(focus);active=true
     crown.visible=beam.visible=beacon.visible=s.lit&&light.visible
-    crown.position.copy(beacon.position).addScaledVector(vec().subVectors(camera.position,beacon.position).normalize(),.86)
+    crown.position.copy(beacon.position).addScaledVector(eyeDirection.subVectors(camera.position,beacon.position).normalize(),.86)
     beam.rotation.y=1.29+.97*sin(t*.72)
     beam.rotation.x=.11
-    if(!renderer.shadowMap.autoUpdate&&(renderStats.frames%4===0||events.length))renderer.shadowMap.needsUpdate=true
+    shadowTime+=Math.max(0,delta)
+    const dirty=events.length>0||mode!==shadowMode||s.revision!==shadowVersion||wasWalking!==walking
+    const moving=walking||s.cast||shadowTail>0||Math.abs(target-boat.position.x)>.045
+    if(events.length)shadowTail=1.25
+    const settle=shadowTail>0&&shadowTail<=dt
+    shadowTail=Math.max(0,shadowTail-dt)
+    if(dirty||settle||shadowTime>=(moving?(cameraState.scale<.8?1/12:1/24):.55)){
+      renderer.shadowMap.needsUpdate=true
+      shadowTime=0
+    }
+    shadowMode=mode;wasWalking=walking;shadowVersion=s.revision
+    renderStats.shadow=renderer.shadowMap.needsUpdate
     camera.updateMatrixWorld()
     ink.dusk.value=env.night.value
     if(menu||ending)ink.subject.value.set(0,0,0)
-    else ink.subject.value.copy(farmer.position).add(vec(0,.95,0)).applyMatrix4(camera.matrixWorldInverse).multiplyScalar(-1)
+    else ink.subject.value.copy(farmer.position).add(headOffset).applyMatrix4(camera.matrixWorldInverse).multiplyScalar(-1)
     press.draw(scene)
     const {calls,triangles}=renderer.info.render
     const {textures,geometries}=renderer.info.memory

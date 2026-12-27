@@ -3,6 +3,16 @@
 import * as T from './vendor/view.js'
 import {random} from './world.js'
 const {sin,cos,PI}=Math
+// Alpha is a periodic value-noise lattice for the ocean. Preserve RGB and
+// its random sequence. Match the old float hash around the near shoreline.
+function lattice(x,y){
+  const f=Math.fround,unit=x=>f(x-Math.floor(x))
+  let a=unit(f(x*f(.1031))),b=unit(f(y*f(.1031)))
+  const k=f(33.33)
+  const v=f(f(f(a*f(b+k))+f(b*f(a+k)))+f(a*f(a+k)))
+  a=f(a+v);b=f(b+v)
+  return Math.round(unit(f(f(a+b)*a))*255)
+}
 let stock
 export function paperStock(){
   if(stock)return stock
@@ -23,7 +33,7 @@ export function paperStock(){
     bytes[i]=(band*.55+rib*.25+.20*sample(3,u,v))*255
     bytes[i+1]=(scratch*.56+.24*tooth+.20*sample(5,u,bend*2))*255
     bytes[i+2]=(tooth*.65+.35*sample(5,u,v))*255
-    bytes[i+3]=255
+    bytes[i+3]=lattice(x>=128?x-256:x,y>=128?y-256:y)
   }
   stock=new T.DataTexture(bytes,n,n)
   stock.wrapS=stock.wrapT=T.RepeatWrapping
@@ -100,17 +110,22 @@ if(vStroke.z>6.5&&soil.z<1.18&&distance(soil.xy,vWet.xy)<.05){
   paint+=vec3(.203,.133,.042)*smoothstep(wetRadius-.09,wetRadius+.065,vWet.z);
 }
 if(abs(vStroke.z-6.)<.5)paint=mix(vec3(.925,.47,.52),vec3(1.,.89,.62),.42+.36*normal.y+1.1*ink);
-if((abs(vStroke.z-5.)<.5||abs(vStroke.z-1.)<.5)&&subject.z>0.&&vViewPosition.z<subject.z-.54){
+#ifdef APERTURE
+if(subject.z>0.&&vViewPosition.z<subject.z-.54){
   // A localized aperture keeps the target readable through leaves and windows.
   vec2 delta=vViewPosition.xy*subject.z/vViewPosition.z-subject.xy;
   float gap=length(delta*vec2(.9,.84));
   if(gap<1.87+.095*(g.r-.5))discard;
 }
+#endif
 paint*=mix(vec3(1.),vec3(.76,.77,.97),dusk);
 gl_FragColor=vec4(clamp(paint,0.,1.),1.);
 `
-export function drawingMaterial(controls){
-  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+// A discard in the shared shader inhibited early depth rejection across
+// the whole island. Only canopy and buildings can open a sight line.
+export function drawingMaterial(controls,kind='solid'){
+  const m=new T.MeshLambertMaterial(kind==='terrain'?{vertexColors:true}:{vertexColors:true,side:T.DoubleSide})
+  if(kind==='occluder')m.defines={...m.defines,APERTURE:1}
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,controls)
     shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet; uniform float clock;\n'+

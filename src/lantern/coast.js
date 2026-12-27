@@ -33,19 +33,19 @@ uniform float t,night,wakePower,lamps;
 uniform vec2 eye;
 uniform sampler2D wax;
 uniform vec3 sun;
-float hash(vec2 x){
-  vec3 a=fract(vec3(x.xyx)*.1031);
-  a+=dot(a,a.yzx+33.33);
-  return fract((a.x+a.y)*a.z);
-}
+// Linear filtering does the four-neighbour blend on the original lattice.
+// Force LOD 0 so derivative jumps at cell boundaries cannot blur the glints.
 float noise(vec2 v){
- vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);
- return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+ vec2 f=fract(v);
+ return textureLod(wax,(floor(v)+f*f*(3.-2.*f)+.5)/256.,0.).a;
 }
 void main(){
  vec2 v=p.xz;
- float a=atan(v.y,v.x);
- float r=length(v/vec2(12.5,10.6))/(1.+.038*sin(a*5.)+.033*cos(a*3.)+.025*sin(a*8.));
+ float r=length(v/vec2(12.5,10.6));
+ if(r<4.2){
+   float a=atan(v.y,v.x);
+   r/=1.+.038*sin(a*5.)+.033*cos(a*3.)+.025*sin(a*8.);
+ }
  vec3 d=normalize(p-cameraPosition);
  float rough=noise(v*vec2(.83,2.3)+vec2(t*.32,-t*.38));
  float bank=noise(v*.62+t*.03)*.12+noise(v*.17-t*.05)*.19;
@@ -54,9 +54,12 @@ void main(){
  float fres=pow(clamp(1.+d.y,.0,1.),4.);
  c=mix(c,vec3(.52,.63,.724),fres*.69);
  c+=.19*(bank-.16)+.062*(rough-.51);
+ float foam=0.;
+ if(r<1.3){
  float wave=sin(33.*r+1.8*t+2.8*rough);
- float foam=(1.-smoothstep(1.022,1.066,r+.046*rough+.023*wave))+
+ foam=(1.-smoothstep(1.022,1.066,r+.046*rough+.023*wave))+
     smoothstep(.84,.97,wave)*(1.-smoothstep(1.04,1.29,r))*.68;
+ }
  vec3 chalk=texture2D(wax,v*vec2(.063,.153)+vec2(.01*t,.005*t)).rgb;
  c+=.13*(chalk.r-.5)+.16*(chalk.g-.5);
  float rip=noise(v*vec2(.64,4.9)+vec2(-.19*t,t*.44))+.13*rough;
@@ -66,13 +69,15 @@ void main(){
  float shine=smoothstep(.64,.84,rip)*(1.-smoothstep(28.,90.,length(p-cameraPosition)));
  c+=refl*shine*vec3(1.,.79,.56);
  vec2 wake=v-eye;
+ if(abs(wake.x)<5.&&abs(wake.y)<5.){
  float hull=length(wake*vec2(.35,.82));
  float trail=smoothstep(-.5,1.1,wake.x)*(1.-smoothstep(1.9,5.,wake.x));
  float crest=abs(abs(wake.y+.52*wake.x)-.30*wake.x);
  foam+=.82*trail*wakePower*(1.-smoothstep(.01,.29,crest+.11*sin(t*3.2-4.3*wake.x)))*rough;
  foam+=.68*(1.-smoothstep(.03,.16,abs(hull-.89-.09*sin(t*2.+v.x*4.))));
  c*=1.-.48*(1.-smoothstep(.57,1.22,hull));
- c+=vec3(.94,.83,.51)*night*lamps*exp(-length((v-vec2(12.,2.6))*vec2(.36,1.21)))*(.34+.56*rough);
+ }
+ if(lamps*night>.0)c+=vec3(.94,.83,.51)*night*lamps*exp(-length((v-vec2(12.,2.6))*vec2(.36,1.21)))*(.34+.56*rough);
  c=mix(c,vec3(.96,1.,.89),clamp(foam+glint,0.,1.));
  c=mix(c,c*vec3(.52,.57,.84)+vec3(.125,.02,.09),night);
  gl_FragColor=vec4(c,1.);
@@ -83,6 +88,8 @@ export function shore(scene,map,ink){
   const skyMesh=new T.Mesh(new T.SphereGeometry(188,32,24),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sky,side:T.BackSide,depthWrite:false}))
   const water=new T.Mesh(new T.PlaneGeometry(385,385),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sea}))
   water.rotation.x=-Math.PI/2
+  // Fill only the pixels still visible beyond the opaque island.
+  water.renderOrder=10;skyMesh.renderOrder=11
   scene.add(skyMesh,water)
   const grid=new T.PlaneGeometry(30,26,155,138)
   grid.rotateX(-Math.PI/2)
@@ -106,7 +113,14 @@ export function shore(scene,map,ink){
   const marks=[]
   for(let i=0;i<q.count;i++)marks.push(.16*q.getX(i)-.059*q.getZ(i),.21*q.getZ(i)+.077*q.getX(i),0)
   grid.setAttribute('stroke',new T.Float32BufferAttribute(marks,3))
-  const land=new T.Mesh(grid,drawingMaterial(ink))
+  // Keep the coastal normals and partially submerged triangles unchanged.
+  const indices=grid.index.array,dryFaces=[]
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i],b=indices[i+1],c=indices[i+2]
+    if(q.getY(a)>=0||q.getY(b)>=0||q.getY(c)>=0)dryFaces.push(a,b,c)
+  }
+  grid.setIndex(dryFaces)
+  const land=new T.Mesh(grid,drawingMaterial(ink,'terrain'))
   land.receiveShadow=true;scene.add(land)
   return uniforms
 }

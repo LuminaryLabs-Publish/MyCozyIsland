@@ -1,16 +1,56 @@
 import {markPart,paperStock,drawingMaterial} from './paper.js'
 import {forms} from './vendor/forms.js'
+// Within a single part, both paper coordinates and paint are functions of
+// position. Share identical corners before adding those attributes. Weld
+// neither across part boundaries (different ink seeds) nor across hard edges.
+function indexPart(g){
+  const {position,normal}=g.attributes,p=position.array,n=normal.array
+  const positions=[],normals=[],indices=[],remap=[],byX=new Map()
+  for(let j=0;j<p.length;j+=3){
+    let bucket=byX.get(p[j])
+    if(!bucket)byX.set(p[j],bucket=[])
+    let k=bucket.find(i=>p[j+1]===positions[i+1]&&p[j+2]===positions[i+2]&&
+      n[j]===normals[i]&&n[j+1]===normals[i+1]&&n[j+2]===normals[i+2])
+    if(k===undefined){
+      k=positions.length
+      bucket.push(k)
+      positions.push(p[j],p[j+1],p[j+2])
+      normals.push(n[j],n[j+1],n[j+2])
+    }
+    remap.push(k/3)
+  }
+  const source=g.index?.array
+  for(let i=0;i<(source?.length??position.count);i+=3){
+    const a=remap[source?source[i]:i],b=remap[source?source[i+1]:i+1],c=remap[source?source[i+2]:i+2]
+    if(a!==b&&b!==c&&a!==c)indices.push(a,b,c)
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  g.clearGroups()
+  return g.setIndex(indices)
+}
+const templates=new Map()
 function form(key){
-  const geo=new T.BufferGeometry(),data=forms[key]
-  geo.setAttribute('position',new T.Float32BufferAttribute(data.positions,3))
-  geo.setAttribute('normal',new T.Float32BufferAttribute(data.normals,3))
-  return geo
+  if(templates.has(key))return new T.BufferGeometry().copy(templates.get(key))
+  let geo
+  // Tiny repeated petals keep the same five-sided outline with one ring.
+  if(key==='floret')geo=new T.SphereGeometry(1,5,2).scale(.866,1,.866)
+  else if(key==='pin')geo=new T.CylinderGeometry(1,1,1,4)
+  else{
+    const data=forms[key]
+    geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(data.positions,3))
+    geo.setAttribute('normal',new T.Float32BufferAttribute(data.normals,3))
+  }
+  geo.deleteAttribute('uv')
+  templates.set(key,indexPart(geo))
+  return new T.BufferGeometry().copy(geo)
 }
 import {createAssetDescriptor,createMaterialDescriptor,sceneInstance,sceneSort} from './vendor/services.js'
 import * as T from './vendor/view.js'
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 function frond([,c,x,y,z,a,l,w,rise,cuts],small,eco){
-  const pts=[],n=cuts?(eco?12:24):small?3:(eco?4:7)
+  const pts=[],n=cuts?(eco?12:24):small?(eco?2:3):(eco?4:7)
   function at(t,s){
     let width=w*Math.pow(Math.sin(Math.PI*t),.66)
     if(cuts&&Math.round(t*n)%4===3&&t>.24)width*=.29
@@ -19,7 +59,9 @@ function frond([,c,x,y,z,a,l,w,rise,cuts],small,eco){
   }
   for(let i=0;i<n;i++)for(let side of [-1,1]){
     const t=i/n,v=(i+1)/n,A=at(t,0),B=at(t,side),C=at(v,0),D=at(v,side)
-    pts.push(...(side>0?[...A,...B,...C,...B,...D,...C]:[...A,...C,...B,...C,...D,...B]))
+    // A tapered blade has one triangle, not two, at either tip.
+    if(i>0)pts.push(...A,...(side>0?B:C),...(side>0?C:B))
+    if(i+1<n)pts.push(...(side>0?B:C),...D,...(side>0?C:B))
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals()
   return g
@@ -36,23 +78,31 @@ export function assemble(asset,eco=false){
     }else if(kind==='frond')g=frond(p,asset.family==='grass'||asset.family==='flowers',eco)
     else if(kind==='beam'){
       const diff=vec(w-x,h-y,d-z)
-      g=form('spar').scale(rx,diff.length()+.015,rx)
+      g=form(eco&&rx<.04?'pin':'spar').scale(rx,diff.length()+.015,rx)
       g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),diff.normalize()))
       g.translate((x+w)/2,(y+h)/2,(z+d)/2)
     }else{
       if(kind==='box')g=form('box').scale(w,h,d)
-      if(kind==='oval')g=form(asset.family==='flowers'||eco||Math.max(w,h,d)<.058?'petal':'oval').scale(w,h,d)
+      if(kind==='oval'){
+        const flower=asset.family==='flowers'
+        const key=flower&&eco?'floret':flower||eco||Math.max(w,h,d)<.058?'petal':'oval'
+        g=form(key).scale(w,h,d)
+      }
       if(kind==='stone')g=new T.IcosahedronGeometry(1,0).scale(w,h,d)
-      if(kind==='round')g=new T.CylinderGeometry(d,w,h,eco?7:Math.max(w,d)<.095?9:16)
+      if(kind==='round'){
+        const r=Math.max(w,d)
+        const sides=eco?(r<.04?4:h<.05?6:7):(r<.095?9:16)
+        g=new T.CylinderGeometry(d,w,h,sides)
+      }
       g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z)
     }
-    if(g.index)g=g.toNonIndexed()
+    if(!g.index||kind==='round')indexPart(g)
     markPart(g,p,asset,groups.length)
     g.deleteAttribute('uv')
-    const colors=[],col=new T.Color(c),pos=g.attributes.position
+    const colors=new Float32Array(g.attributes.position.count*3),col=new T.Color(c),pos=g.attributes.position
     for(let i=0;i<pos.count;i++){
       const ambient=kind==='frond'?.86+.26*Math.min(1,Math.max(0,(pos.getY(i)-y+.8)/1.36)):.98
-      colors.push(col.r*ambient,col.g*ambient,col.b*ambient)
+      colors[3*i]=col.r*ambient;colors[3*i+1]=col.g*ambient;colors[3*i+2]=col.b*ambient
     }
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     groups.push(g)
@@ -70,7 +120,7 @@ export async function library(engine,source){
   const breeze={value:0}
   const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
   const ink={soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
-  const solid=drawingMaterial(ink)
+  const solid=drawingMaterial(ink),occluder=drawingMaterial(ink,'occluder')
   solid.name=finish.id
   for(const [type,n] of Object.entries(types)){
     assets[type]=[]
@@ -82,14 +132,15 @@ export async function library(engine,source){
       assets[type].push(geo)
       // Derive both profiles from the same accepted factory result. Only
       // background and repeating meshes change. Tools and crops stay intact.
-      if(['palm','coconuts','cloud','shell','pier','gull','boulder'].includes(type)){
+      if(['palm','coconuts','cloud','shell','pier','gull','grass','flowers'].includes(type)){
         const coarse=assemble(asset,true)
         coarse.name=descriptor.id+'-eco';coarse.userData.asset=descriptor
         compact.set(geo,coarse);full.set(coarse,geo)
       }
     }
   }
-  const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],solid)
+  const blocking=new Set(['cottage','lighthouse','palm','coconuts'])
+  const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],blocking.has(type)?occluder:solid)
   function batch(scene,type,placements,shadow=true){
     const template=new T.Group(),instancesByVariant=[]
     for(let i=0;i<assets[type].length;i++){

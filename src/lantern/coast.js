@@ -61,7 +61,7 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }`
 export function shore(scene,map){
-  const sun=new T.Vector3(-.06,.082,-1).normalize()
+  const sun=new T.Vector3(-.26,.083,-1).normalize()
   const uniforms={t:{value:0},sun:{value:sun},night:{value:0}}
   const skyMesh=new T.Mesh(new T.SphereGeometry(188,32,24),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sky,side:T.BackSide,depthWrite:false}))
   const water=new T.Mesh(new T.PlaneGeometry(385,385),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sea}))

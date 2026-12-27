@@ -20,7 +20,11 @@ export function assemble(asset){
   for(const p of asset.pieces){
     const [kind,c,x,y,z,w,h,d,rx,ry,rz]=p
     let g
-    if(kind==='frond')g=frond(p)
+    if(kind==='quad'){
+      g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute([...p.slice(2,11),...p.slice(2,5),...p.slice(8,14)],3))
+      g.computeVertexNormals()
+    }else if(kind==='frond')g=frond(p)
     else if(kind==='beam'){
       const diff=vec(w-x,h-y,d-z)
       g=new T.CylinderGeometry(rx,rx,diff.length()+.015,7)
@@ -50,7 +54,7 @@ export function assemble(asset){
 export async function library(engine,source){
   const assets={},session=engine.n.sequence.prepare(source)
   const types={cottage:1,lighthouse:1,boat:1,farmer:1,arm:1,leg:1,pier:1,cloud:3,gull:1,
-    palm:4,coconuts:4,flowers:4,crop:4,bed:4,grass:2,shell:1,step:4,boulder:3,lamp:1,pennant:4}
+    palm:4,coconuts:4,flowers:4,crop:4,bed:4,grass:2,shell:1,step:4,boulder:3,lamp:1,pennant:4,garland:1,ray:1}
   const breeze={value:0}
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const wind=solid.clone()

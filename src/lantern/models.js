@@ -112,18 +112,27 @@ export function sculpt({family,variant:v,seed}){
     }
   }
   if(family==='boat'){
-    for(let i=-5;i<=5;i++){
-      const f=1-Math.pow(i/6,2),x=i*.346
-      box(jade,x,.14,0,.36,.57,1.54*f)
-      box(cream,x,.43,0,.36,.13,1.59*f)
-      box(wood,x,.53,0,.36,.08,1.44*f)
+    // Cross sections share their outer rail so the bow closes at both ends.
+    for(const side of [-1,1]){
+      const rail=(t,y,scale)=>[t*2.08,y+.13*t*t,side*.84*(1-t*t)*scale]
+      for(let i=0;i<20;i++){
+        const a=i*.1-1,b=a+.1
+        for(const [y,z,w,h,c] of [[-.24,.62,.19,1,jade],[.19,1,.33,1,cream],[.33,1,.48,1,pine],[.48,1,.48,0,wood]])
+          pieces.push(['quad',c,...rail(a,y,z),...rail(b,y,z),...rail(b,w,h),...rail(a,w,h)])
+        rod(boards[1],rail(a,.48,1),rail(b,.48,1),.047)
+      }
     }
+    for(let i of [-1,1])box(boards[2],i*.83,.56,0,.37,.095,1.29)
     tub(bark,0,2.16,0,.058,3.65,.043)
     rod(wood,[-1.6,1,0],[1.4,1,0],.05)
-    for(let i=0;i<18;i++){
-      const l=1.56*(1-i/18)
-      box(cream,-l/2-.07,1.14+i*.148,.13*sin(i*.172),l,.153,.046)
-      box(i%5<2?red:0xffd568,l*.38+.09,1.14+i*.115,.12*sin(i*.17),l*.76,.12,.043)
+    for(const s of [-1,1]){
+      const sail=(u,v)=>[s*(.093+u*(1-v)*(s<0?1.68:1.38)),1.087+(s<0?2.73:2.12)*v,.29*sin(u*PI)*(1-v)]
+      for(let j=0;j<12;j++)for(let i=0;i<9;i++){
+        const u=i/9,v=j/12,r=(i+1)/9,q=(j+1)/12
+        pieces.push(['quad',s<0?cream:j%4<2?red:0xffd568,...sail(u,v),...sail(r,v),...sail(r,q),...sail(u,q)])
+      }
+      rod(cream,sail(1,0),sail(1,1),.012)
+      rod(cream,[0,3.66,0],[s*1.91,.56,0],.013)
     }
     box(red,-.32,3.86,0,.66,.24,.04)
   }
@@ -209,6 +218,16 @@ export function sculpt({family,variant:v,seed}){
   }
   if(family==='cloud')for(let i=-3;i<=3;i++)ball(0xfff1d7,i*1.3,rand()*.6,rand(),2.6,1.1+rand()*1.6,1.9)
   if(family==='pennant')add('round',[gold,red,cream,jade][v%4],0,-.21,0,.005,.45,.22)
+  if(family==='garland'){
+    const pos=i=>[-4.2+i*.47,4.06-.86*sin(i/19*PI),-3.26]
+    for(let i=0;i<19;i++)rod(bark,pos(i),pos(i+1),.018)
+    for(let i of [0,19]){
+      let [x,y,z]=pos(i)
+      rod(wood,[x,.65,z],[x,y+.18,z],.057)
+      ball(gold,x,y+.2,z,.093,.09,.093)
+    }
+  }
+  if(family==='ray')tub(0xffe69e,0,0,0,3.2,21,.13)
   if(family==='lamp')bulb(0,0,0)
   return {geometry:{family,variant:v,pieces}}
 }

@@ -139,7 +139,7 @@ function act(s,o,emit){
       if(s.meals&&!s.lit)return emit('info','Take the lantern oil to the tower')
       const m=missing(s),r=recipe(s)
       if(m.some(Boolean))return emit('info','Needed · '+m.map((n,j)=>n?items[j]+' ×'+n:'').filter(Boolean).join(', '))
-      r.need.forEach((n,j)=>s.bag[j]-=n);s.meals++;emit('cook',r.name+' ready · '+r.reward);break
+      r.need.forEach((n,j)=>s.bag[j]-=n);s.meals++;emit('cook',r.name+' ready · '+(s.meals<=4?r.reward:'Supper '+s.meals));break
     }
     case 'beacon':
       if(s.lit){s.visits++;emit('bell','Welcome home!');break}

@@ -53,8 +53,25 @@ export async function createView(game,canvas,source){
   const float=place('lamp',17,.08,1.5);float.visible=false
   const beacon=place('lamp',tower.x,tower.y+6.65,tower.z,0,5.35)
   beacon.material=new T.MeshBasicMaterial({color:0xffe282})
-  const lamps=[0,1,2,3].map(i=>place('lamp',10.2+i*1.45,1.21,2.5))
-  const flags=Array.from({length:20},(_,i)=>place('pennant',-4.2+i*.47,3.87-.86*sin(i/19*PI),-3.26,i))
+  const beam=new T.Group()
+  beam.position.copy(beacon.position);scene.add(beam)
+  const ray=place('ray',0,0,10.5,0,1,0,beam)
+  ray.rotation.x=-Math.PI/2;ray.castShadow=false
+  ray.material=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:'varying float d;void main(){d=position.y/21.+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying float d;void main(){gl_FragColor=vec4(1.,.84,.41,.22*d*d);}'})
+  function halo(o,size){
+    const glow=new T.Mesh(new T.PlaneGeometry(size,size),new T.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:'varying vec2 p;void main(){p=uv-.5;vec4 m=modelViewMatrix*vec4(0.,0.,0.,1.);m.xy+=position.xy;gl_Position=projectionMatrix*m;}',
+      fragmentShader:'varying vec2 p;void main(){float d=length(p);gl_FragColor=vec4(1.,.62,.16,.9*pow(max(0.,1.-2.*d),2.7));}'}))
+    glow.position.copy(o.position);scene.add(glow);return glow
+  }
+  const crown=halo(beacon,6)
+  const string=place('garland',0,0,0)
+  const lamps=[0,1,2,3].map(i=>place('lamp',9.46+i*1.65,1.265,2.5))
+  const blooms=lamps.map(l=>halo(l,1.6))
+  const flags=Array.from({length:20},(_,i)=>place('pennant',-4.2+i*.47,3.85-.86*sin(i/19*PI),-3.26,i))
   const gulls=Array.from({length:6},()=>place('gull',0,0,0))
   const clouds=Array.from({length:13},(_,i)=>{
     const a=i/13*PI*2
@@ -153,13 +170,14 @@ export async function createView(game,canvas,source){
     }
     trees.forEach(([trunk,nuts],i)=>nuts.visible=!s.palm[i]&&trunk.visible)
     stacks.forEach((m,i)=>{m.visible=!s.shell[i+3];m.rotation.y=.15*sin(t+i)+i})
-    for(let f of flags)f.visible=s.meals>1
+    string.visible=s.meals>1
+    for(const [i,f] of flags.entries()){f.visible=string.visible;f.rotation.x=.11*sin(3*t+i*.4)}
     for(let f of border)f.visible=s.meals>2
-    for(let f of lamps)f.visible=s.meals>3
+    for(let f of [...lamps,...blooms])f.visible=s.meals>3
     beacon.visible=s.lit
     const target=s.lit?13.6:18.4
-    boat.position.x+=(target-boat.position.x)*Math.min(1,dt*.69)
-    boat.position.z+=((s.lit?-.52:-5)-boat.position.z)*Math.min(1,dt*.69)
+    boat.position.x+=(target-boat.position.x)*(reduced?1:Math.min(1,dt*1.06))
+    boat.position.z+=((s.lit?-.52:-5)-boat.position.z)*(reduced?1:Math.min(1,dt*1.06))
     boat.position.y=.075+.081*sin(t*1.62);boat.rotation.z=.047*sin(t*1.12)
     float.visible=!!s.cast;float.position.y=s.cast>=1.6&&s.cast<=2.95?.035+.065*sin(t*20):.225+.04*sin(t*3)
     gulls.forEach((m,i)=>{let a=t*.104+i*.46
@@ -202,7 +220,7 @@ export async function createView(game,canvas,source){
       camPos.set(portrait?6:8+offset,portrait?14:9,portrait?29:22)
       cameraTarget.set(portrait?0:-4.5,portrait?4.7:2.6,0)
     }else if(ending){
-      camPos.set(22,7.6,10);cameraTarget.set(8,3.72,-3)
+      camPos.set(portrait?22:20,portrait?12:7.6,portrait?22:12);cameraTarget.set(9,4,-3)
     }else{
       const l=(portrait?10.9:8.8)*zoom
       camPos.set(s.x+sin(a)*l,y+l*1.05,s.z+cos(a)*l)
@@ -222,7 +240,10 @@ export async function createView(game,canvas,source){
       const depth=dx*sin(a)+dz*cos(a)
       m.visible=menu||ending||!(depth>1.25&&depth<(m===house?5.6:9)&&Math.abs(dx*cos(a)-dz*sin(a))<(m===house?2.81:1.63))
     }
-    beacon.visible=s.lit&&light.visible
+    crown.visible=beam.visible=beacon.visible=s.lit&&light.visible
+    crown.position.copy(beacon.position).addScaledVector(vec().subVectors(camera.position,beacon.position).normalize(),.86)
+    beam.rotation.y=1.29+.97*sin(t*.72)
+    beam.rotation.x=.11
     renderer.render(scene,camera)
     renderStats.calls=renderer.info.render.calls;renderStats.triangles=renderer.info.render.triangles
   }
@@ -230,10 +251,10 @@ export async function createView(game,canvas,source){
     const p=vec(o.x,(o.y??floor(o.x,o.z))+dy,o.z).project(camera)
     return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2]
   }
-  const ray=new T.Raycaster()
+  const picker=new T.Raycaster()
   function hit(x,y){
-    ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-2*y/innerHeight),camera)
-    return ray.ray.intersectPlane(new T.Plane(vec(0,1,0),-.74),vec())
+    picker.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-2*y/innerHeight),camera)
+    return picker.ray.intersectPlane(new T.Plane(vec(0,1,0),-.74),vec())
   }
   return {draw,hit,project,cameraState,quality,renderStats,resize}
 }

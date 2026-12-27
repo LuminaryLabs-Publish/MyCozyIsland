@@ -62,7 +62,7 @@ function walkingLight(renderer,scene,farmer,sun,ink){
   return {enable,draw}
 }
 
-export async function createView(game,canvas,source){
+export async function createView(game,canvas,source,initialQuality='auto'){
   const {engine,map}=game
   const touch=matchMedia('(pointer:coarse)').matches||
     navigator.maxTouchPoints>0&&matchMedia('(hover:none)').matches
@@ -255,7 +255,11 @@ export async function createView(game,canvas,source){
     cameraState.quality=mode
     budget.reset(mode);resize()
   }
-  addEventListener('resize',resize);resize()
+  // Set up just the selected profile and upload the shared stock before
+  // the title draw warms the garden and the final paper pass.
+  renderer.initTexture(ink.wax.value)
+  quality(initialQuality)
+  addEventListener('resize',resize)
   function draw(s,mode,delta,events,near=nearest(s,map),a=cameraState.angle){
     const reduced=cameraState.reduced,dt=Math.min(delta,.12)
     if(budget.sample(delta,renderStats))resize()

@@ -39,7 +39,7 @@ async function boot(){
       version:'1.0.0',stability:'stable',services,createApi:()=>api}))
     return engine.n[name]
   }
-  const view=install('seaside',['camera','render','picking','quality'],await createView(game,canvas,models))
+  const view=install('seaside',['camera','render','picking','quality'],await createView(game,canvas,models,prefs.quality))
   const audio=install('soundscape',['music','surf','feedback'],audioKit())
   const nav=install('trails',['request','advance','cancel'],createNavigator(map))
   const cs=view.cameraState
@@ -56,7 +56,7 @@ async function boot(){
     }).join('')
     return '<details id="timing"><summary>Frame rate · '+stats.target+' fps target</summary><p>'+rate+'</p>'+travel+detail+'</details>'
   }
-  cs.reduced=prefs.reduced;view.quality(prefs.quality)
+  cs.reduced=prefs.reduced
   let mode='menu',returnTo='menu',saved=['saved','backup'].includes(game.status),saving=true
   let lastSave=0,last=0,acc=0,toastTime=0,endingTime=0,path=[],stuck=0,lastGoal='',lastAction=null,lastSeed=-1
   const bindings=sceneInputBindings({keyboard:{activate:['KeyE','Space'],restart:[],jump:[]}})
@@ -148,7 +148,7 @@ async function boot(){
       '<label class="row">Detail<select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Eco</option></select></label>'+
       '<div class="row">Reduce motion'+button('motion',prefs.reduced?'On':'Off')+'</div>'+
       '<div class="row">Sound'+button('audio',prefs.sound?'On':'Off')+'</div>'+
-      timingNote()+'<details><summary>How to play</summary><p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Drag to turn, use Q / R to rotate or scroll to zoom.</p>'+
+      timingNote()+'<details><summary>How to play</summary><p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Turn by dragging, using Q / R or moving the right stick. Scroll to zoom.</p>'+
       '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are unlimited. Opening the journal puts your fishing line away.</p></details>'+
       button('back',live?'Resume':'Back','primary wide')+
       (live?button('home',saving?'Save & return to title':'Return to title','secondary wide'):'')+
@@ -161,8 +161,10 @@ async function boot(){
       meter?.clear();remember()
       if(meter)el('timing').outerHTML=timingNote()
     }
-    el('motion').onclick=e=>{cs.reduced=prefs.reduced=!prefs.reduced;remember();e.target.textContent=prefs.reduced?'On':'Off'}
-    el('audio').onclick=e=>{el('sound').click();e.target.textContent=prefs.sound?'On':'Off'}
+    el('motion').setAttribute('aria-pressed',String(prefs.reduced))
+    el('audio').setAttribute('aria-pressed',String(prefs.sound))
+    el('motion').onclick=e=>{cs.reduced=prefs.reduced=!prefs.reduced;remember();e.currentTarget.setAttribute('aria-pressed',String(prefs.reduced));e.currentTarget.textContent=prefs.reduced?'On':'Off'}
+    el('audio').onclick=e=>{el('sound').click();e.currentTarget.setAttribute('aria-pressed',String(prefs.sound));e.currentTarget.textContent=prefs.sound?'On':'Off'}
     el('back').onclick=close
     if(live)el('home').onclick=()=>{panel.close();title()}
     if(api.conflict()){
@@ -190,7 +192,8 @@ async function boot(){
     const cells=s.beds.map((b,i)=>{
       const label=['Empty','Tilled','Water',Math.ceil(b.wait)+'s','Ready'][b.stage]
       const pic=b.crop<0?'<span class="earth"></span>':produce(b.crop)
-      return '<button class="tile stage'+b.stage+'" id="bed'+i+'" aria-label="Bed '+(i+1)+' '+(crops[b.crop]||'')+' '+label+'"><small>'+(i+1)+'</small>'+pic+label+'</button>'
+      const here=o?.kind==='plot'&&o.id===i?' aria-current="location"':''
+      return '<button'+here+' class="tile stage'+b.stage+'" id="bed'+i+'" aria-label="Bed '+(i+1)+' '+(crops[b.crop]||'')+' '+label+'"><small>'+(i+1)+'</small>'+pic+label+'</button>'
     }).join('')
     const clear=o?.kind==='plot'&&s.beds[o.id].stage>=2
     dialog('Your garden','<p>Choose a bed to walk to it. Stand near a planted bed to clear it.</p><div class="garden">'+cells+'</div>'+
@@ -286,6 +289,7 @@ async function boot(){
       lastGoal=goal;el('goal').textContent=goal;el('chapter').textContent=s.lit?'Island journal':s.meals?'The homecoming':'Lantern supper'
     }
     if(verb!==lastAction){
+      action.classList.toggle('ripe',bite||n?.kind==='plot'&&s.beds[n.id].stage===4)
       lastAction=verb;action.hidden=!verb;action.setAttribute('aria-label',verb);action.innerHTML='<kbd>E</kbd>'+verb
     }
     if(s.seed!==lastSeed){

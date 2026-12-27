@@ -7,7 +7,7 @@ root = os.getenv("ISLAND_URL","http://127.0.0.1:8044/")
 duration = float(os.getenv('SECONDS_PER_SCENE','16'))
 quality = os.getenv('ISLAND_QUALITY','auto')
 assert quality in ('auto','low','high')
-sizes = {'desktop': (1280,720,1), 'mobile': (390,844,2)}
+sizes = {'desktop': (1280,720,1), 'fullhd': (1920,1080,1), 'mobile': (390,844,2)}
 with sync_playwright() as p:
     browser = launch(p)
     for name in os.getenv('DEVICES','desktop mobile').split():
@@ -27,11 +27,25 @@ with sync_playwright() as p:
   const submit=view.draw
   window.sampleLog=[]
   window.routeTime=0;window.drive=""
+  // Browser event to first matching submitted pose. Excludes device and scanout latency.
+  window.responses=[]
+  const waiting=new Map()
+  addEventListener('keydown',e=>{
+    if(!e.repeat&&['q','w','d'].includes(e.key))
+      waiting.set(e.key,{ms:performance.now(),yaw:cs.angle,steps:api.read().steps})
+  },true)
+  addEventListener('keyup',e=>waiting.delete(e.key),true)
   view.draw=(...args)=>{
     const at=performance.now()
     submit(...args)
     const elapsed=performance.now()-at
     const state=api.read()
+    for(const [key,event] of waiting){
+      if(key==='q'?cs.angle!==event.yaw:args[0].steps!==event.steps){
+        window.responses.push({key,ms:Math.round((performance.now()-event.ms)*10)/10})
+        waiting.delete(key)
+      }
+    }
     window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,mode:args[1],clock:state.time,distance:state.steps,yaw:cs.angle})
     if(window.drive==='walk'){
       const left=(state.time-window.routeTime)%2.4>=1.2
@@ -51,7 +65,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(8500 if quality=='auto' else 1800)
         for scenario in os.getenv('SCENES','walk orbit combined').split():
             assert scenario in ['garden','walk','orbit','combined']
-            page.evaluate("s=>{window.routeTime=sampleLog.at(-1)?.clock||0;window.drive=s}",scenario)
+            page.evaluate("s=>{window.routeTime=sampleLog.at(-1)?.clock||0;window.drive=s;window.responses=[]}",scenario)
             if scenario in ('orbit','combined'):page.keyboard.down('q')
             if scenario=='combined':page.keyboard.down('w')
             if scenario=='walk':page.keyboard.down('d')
@@ -68,12 +82,17 @@ with sync_playwright() as p:
             if scenario in ('orbit','combined'):assert turn>.5,turn
             times=[b['at']-a['at'] for a,b in zip(samples,samples[1:])]
             assert not errors and all(x['mode']=='play' for x in samples),errors
-            p95=sorted(times)[math.ceil(len(times)*.95)-1]
+            ordered=sorted(times)
+            p95=ordered[math.ceil(len(times)*.95)-1]
+            p99=ordered[math.ceil(len(times)*.99)-1]
+            response=page.evaluate("responses.slice()")
+            target=samples[-1]['target']
+            over=sum(ms>1500/target for ms in times)
             avg=lambda k:round(statistics.mean(float(s[k]) for s in samples),2)
             end=samples[-1]
             print(json.dumps(dict(device=name,browser=browser.browser_type.name,renderer=renderer,quality=quality,scene=scenario,
                 n=len(times),seconds=round(sum(times)/1000,2),fps=round(1000/statistics.mean(times),2),
-                median=round(statistics.median(times),2),p95=round(p95,2),submitMs=avg('submitMs'),
+                median=round(statistics.median(times),2),p95=round(p95,2),p99=round(p99,2),over1_5Periods=over,firstSubmit=response,submitMs=avg('submitMs'),
                 metres=round(travelled,2),yaw=round(turn,2),shadowPct=round(100*avg('shadow')),triangles=avg('triangles'),calls=avg('calls'),last=[end['width'],end['height'],end['detail']],
                 target=end.get('target'),retained=round(sum(bool(r.get('retained')) for r in samples)/len(samples),3),world=[end.get('worldWidth'),end.get('worldHeight')],textures=end['textures'],geometries=end['geometries'])),flush=True)
         page.close()

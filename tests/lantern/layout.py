@@ -17,9 +17,14 @@ with sync_playwright() as p:
     boxes.slice(i+1).forEach((b,j)=>{
       if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)issues.push([items[i],items[i+j+1],"overlap"])
     })
-   });return issues
+   })
+   for(const el of document.querySelectorAll('nav button,#start,#journal,#seeds button,#action,#pad')){
+    const r=el.getBoundingClientRect()
+    if(r.width&&(el.offsetWidth<48||el.offsetHeight<48))issues.push([el.id||el.className,'small target',el.offsetWidth,el.offsetHeight])
+   }
+   return issues
   }""",items)
- for mode,items in [('menu',['h1','#start','nav']),('play',['#journal','nav','#pad','#action','#seeds'])]:
+ for mode,items in [('menu',['h1','#start','nav']),('play',['#journal','nav','#pad','#action','#seeds','#toast'])]:
   if mode=='play':page.evaluate('document.querySelector("#start").click();window.pump()')
   for w,h in [(320,568),(360,640),(390,844),(568,320),(667,375),(844,390),(768,1024),(1280,720),(1920,1080)]:
    page.set_viewport_size({'width':w,'height':h})

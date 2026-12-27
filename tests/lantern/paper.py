@@ -65,6 +65,8 @@ with sync_playwright() as p:
     assert page.locator(".ticket").count() == 6
     click("#beds")
     assert page.locator(".tile").count() == 12
+    assert page.locator('.tile[aria-current="location"].stage3').get_attribute("id") == "bed9"
+    assert page.locator(".tile").evaluate_all("xs=>xs.every(x=>x.offsetWidth>=48 && x.offsetHeight>=48)")
     click("#clear")
     assert page.evaluate("document.activeElement.id") == "keepPlant"
     click("#keepPlant")
@@ -77,7 +79,7 @@ with sync_playwright() as p:
     assert saved()["beds"][9] == before["beds"][9]
     assert saved()["seed"] == 3
     frames(58)
-    assert "Harvest Taro" in page.locator("#action").text_content()
+    assert "Harvest Taro" in page.locator("#action.ripe").text_content()
     key("e")
     assert saved()["bag"][0] == 2 and saved()["beds"][9]["stage"] == 0
     key("Escape")

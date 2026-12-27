@@ -114,6 +114,25 @@ def desktop(browser):
         zoomed = advance()
         stationary(released, zoomed)
         assert math.isclose(zoomed["zoom"], limit), zoomed
+    # A pending route must yield on the very next manual sample.
+    page.keyboard.press("j")
+    page.locator("#way2").evaluate("b=>b.click()")
+    page.keyboard.down("a")
+    takeover = advance(2)
+    page.keyboard.up("a")
+    assert takeover["steps"] > released["steps"] + .5
+    stationary(takeover, advance(5))
+    page.evaluate("""() => {
+      window.rightStick = -.75
+      Object.defineProperty(navigator,"getGamepads",{configurable:true,
+        value:()=>[{mapping:"standard",axes:[0,0,rightStick,0],buttons:[]}]})
+    }""")
+    turn = advance(2)
+    stationary(takeover, turn)
+    assert .24 < rotation(takeover,turn) < .34
+    page.evaluate("rightStick=0")
+    assert advance(2)["angle"] == turn["angle"]
+    print("Pending path cancellation and right stick release passed")
     print("Keyboard travel, orbit, combined motion, pause, pointer drag and zoom bounds passed")
     page.close()
 

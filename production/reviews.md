@@ -19,3 +19,9 @@ Night-view inspection also exposed stepped sails. Replaced the boat blocks with 
 The journal could interrupt a cast while the fishing rule locked the walker. Clear focus and pointer state on switching modes, let the player cancel a cast, and return focus to the island. Use Nexus input bindings for keyboard and controller, make the camera and lights consume engine descriptors, and route obstruction tests through the engine physics query. Check the navigation fixture and a touch-only route.
 
 The touch test passed with localStorage deliberately unavailable, including management of a coconut palm, portrait-to-landscape change, cancel and rebinding a walk after casting. The movement test passed with engine collision queries. A physical controller has not been tested.
+
+## Pass 4 · Model cost and quality recovery
+
+The title submitted more than 300,000 triangles, including high-resolution tiny petals. Eco only changed render scale. Reduce invisible tessellation, keep denser flora in the high profile, thin background cover in Eco, and restore every setting on recovery. Check actual frame counts and the drawing buffer after a resize.
+
+Nexus Authoring now evaluates reusable box, petal, oval and spar forms at build time. The runtime consumes fidelity, effect and compute buffer descriptors. At 1152 × 720, one Chromium title frame submitted 239,260 triangles at High, 217,180 at Eco and 239,260 after restoring High. The drawing buffer moved from 1152 × 720 to 806 × 503, then 672 × 420 at a resized 960 × 600 viewport and back to 1152 × 720. This verifies render-state recovery. Frame rates on player hardware still need measurement.

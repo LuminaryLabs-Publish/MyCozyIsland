@@ -11,3 +11,16 @@ for (const [name,source] of Object.entries({
 for(const [pkg,name] of [['nexusengine','NexusEngine'],['three','Three'],['@fontsource-variable/nunito','Nunito'],['@fontsource-variable/fraunces','Fraunces']])
   copyFileSync('node_modules/'+pkg+'/LICENSE',dir+name+'-LICENSE.txt')
 for(const f of ['fraunces','nunito']) copyFileSync('node_modules/@fontsource-variable/'+f+'/files/'+f+'-latin-wght-normal.woff2','src/lantern/media/'+f+'.woff2')
+// Evaluate reusable base forms offline. Keep mesh editing code out of the browser.
+import {writeFileSync} from 'node:fs'
+import {createAuthoringPrimitive} from '../node_modules/nexusengine/src/core-domains/authoring/mesh/primitives.js'
+import {evaluateAuthoringMesh} from '../node_modules/nexusengine/src/core-domains/authoring/mesh/evaluate.js'
+const forms={}
+for(const [id,spec] of Object.entries({
+  box:{type:'box',size:1},petal:{type:'sphere',radius:1,segments:5,rings:3},
+  oval:{type:'sphere',radius:1,segments:10,rings:7},spar:{type:'cylinder',radius:1,height:1,segments:7}
+})){
+  const {positions,normals}=evaluateAuthoringMesh(createAuthoringPrimitive(spec),{smooth:spec.type==='sphere',sharpAngle:2.25})
+  forms[id]={positions,normals}
+}
+writeFileSync(dir+'forms.js','// Evaluated by NexusEngine authoring. See build/vendor.mjs.\nexport const forms='+JSON.stringify(forms,(_,v)=>typeof v==='number'?+v.toFixed(6):v)+'\n')

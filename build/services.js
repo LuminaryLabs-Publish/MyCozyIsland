@@ -8,3 +8,6 @@ export {sceneInstance,sceneSort} from '../node_modules/nexusengine/src/core-doma
 export {latticeHash} from '../node_modules/nexusengine/src/core-domains/spatial/noise/operations.js'
 export {pointQuery} from '../node_modules/nexusengine/src/core-domains/physics/queries/queries.js'
 export {assertPortableValue} from '../node_modules/nexusengine/src/core-domains/world/portable.js'
+export {createObjectFidelityProfile} from '../node_modules/nexusengine/src/core-domains/object/fidelity/kits/object-fidelity-kit/descriptors.js'
+export {createVFXDescriptor} from '../node_modules/nexusengine/src/core-domains/presentation/requests/vfx-descriptors.js'
+export {createComputeBufferDescriptor} from '../node_modules/nexusengine/src/core-domains/compute/kits/compute-kit/descriptors.js'

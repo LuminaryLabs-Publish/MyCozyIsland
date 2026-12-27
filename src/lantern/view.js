@@ -1,4 +1,4 @@
-import {describeSceneLights,describeSceneCamera,latticeHash} from './vendor/services.js'
+import {createObjectFidelityProfile,createVFXDescriptor,createComputeBufferDescriptor,describeSceneLights,describeSceneCamera,latticeHash} from './vendor/services.js'
 import * as T from './vendor/view.js'
 import {library} from './geometry.js'
 import {shore} from './coast.js'
@@ -103,22 +103,27 @@ export async function createView(game,canvas,source){
     const x=side*(5.27+.3*sin(i)),z=-.62+i*.8
     road.push({x,z,y:ground(x,z)+.015,v:i,scale:.97})
   }
-  batch(scene,'grass',grass,false);batch(scene,'flowers',flowers,false)
+  const foliage=[...batch(scene,'grass',grass,false),...batch(scene,'flowers',flowers,false)]
+  const profile=createObjectFidelityProfile({id:'coastal-detail',forms:[
+    {id:'full',qualities:['high'],metadata:{density:1,sky:1}},
+    {id:'compact',qualities:['low'],metadata:{density:.34,sky:.54}}]})
   batch(scene,'step',road,false);batch(scene,'boulder',rocks)
   const fields=map.plots.map(o=>[place('bed',o.x,o.y,o.z),place('crop',o.x,o.y+.104,o.z)])
   const farmer=new T.Group(),body=place(game.actor.creatureId,0,0,0,0,1,0,farmer)
   const limbs=[-1,1].map(s=>[place('leg',s*.146,.421,0,0,1,0,farmer),place('arm',s*.329,.891,0,0,1,0,farmer)])
   farmer.name=game.actor.id;scene.add(farmer)
   const shadow=shade(0,0,0,.59,.49),ring=disk(scene,0xffef89,true)
-  const glows=new T.BufferGeometry(),pts=new Float32Array(100*3),colors=new Float32Array(100*3)
+  const buffer=createComputeBufferDescriptor({id:'feedback',elementCount:100,byteLength:1200,stride:12,usage:['vertex']})
+  const glows=new T.BufferGeometry(),pts=new Float32Array(buffer.byteLength/4),colors=new Float32Array(pts.length)
   glows.setAttribute('position',new T.Float32BufferAttribute(pts,3));glows.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   const dots=new T.Points(glows,new T.PointsMaterial({vertexColors:true,size:.091,transparent:true,depthWrite:false}))
   dots.frustumCulled=false;scene.add(dots)
   const particles=[]
   function burst(o,type){
     const color=type==='water'||type==='bite'||type==='cast'?0x72e6ff:type==='till'?0xa65e34:type==='plant'?0x9ddc34:0xffe14a
-    for(let i=0;i<21;i++)particles.push({x:o.x,y:(o.y??floor(o.x,o.z))+.4,z:o.z,
-      vx:(rnd()-.5)*3,vy:rnd()*2.9+1,vz:(rnd()-.5)*3,c:new T.Color(color),life:.58+rnd()*.3})
+    const fx=createVFXDescriptor({kind:'burst',trigger:type,durationSeconds:.58,payload:{count:cameraState.scale<.8?12:21}})
+    for(let i=0;i<fx.payload.count;i++)particles.push({x:o.x,y:(o.y??floor(o.x,o.z))+.4,z:o.z,
+      vx:(rnd()-.5)*3,vy:rnd()*2.9+1,vz:(rnd()-.5)*3,c:new T.Color(color),life:fx.durationSeconds+rnd()*.3})
     if(particles.length>80)particles.splice(0,particles.length-80)
   }
   const cameraTarget=vec(),camPos=vec(),focus=vec()
@@ -130,14 +135,21 @@ export async function createView(game,canvas,source){
     camera.aspect=w/h;camera.updateProjectionMatrix()
     const dpr=Math.min(devicePixelRatio,1.7,Math.sqrt(2050000/(w*h)))
     renderer.setPixelRatio(dpr*cameraState.scale);renderer.setSize(w,h,false)
-    renderStats.ratio=renderer.getPixelRatio()
+    const compact=cameraState.scale<.8
+    const form=profile.forms[compact?1:0]
+    for(const {m,total} of foliage)m.count=Math.ceil(total*form.metadata.density)
+    clouds.forEach((m,i)=>m.visible=i<clouds.length*form.metadata.sky)
+    renderer.shadowMap.autoUpdate=!compact
+    renderer.shadowMap.needsUpdate=true
+    Object.assign(renderStats,{ratio:renderer.getPixelRatio(),width:canvas.width,height:canvas.height,detail:form.id})
   }
   function quality(mode){
     cameraState.quality=mode;cameraState.scale=mode==='low'?.7:1
     renderStats.low=renderStats.high=0;resize()
   }
   function adapt(dt){
-    if(cameraState.quality!=='auto'||dt>.6||dt<=0)return
+    if(cameraState.quality!=='auto'||dt<=0)return
+    dt=Math.min(.5,dt)
     frameTime+=dt;renderStats.samples++
     if(frameTime>2){
       const rate=renderStats.samples/frameTime;renderStats.fps=+rate.toFixed(1)
@@ -248,6 +260,7 @@ export async function createView(game,canvas,source){
     crown.position.copy(beacon.position).addScaledVector(vec().subVectors(camera.position,beacon.position).normalize(),.86)
     beam.rotation.y=1.29+.97*sin(t*.72)
     beam.rotation.x=.11
+    if(!renderer.shadowMap.autoUpdate&&(renderStats.frames%4===0||events.length))renderer.shadowMap.needsUpdate=true
     renderer.render(scene,camera)
     renderStats.calls=renderer.info.render.calls;renderStats.triangles=renderer.info.render.triangles
   }

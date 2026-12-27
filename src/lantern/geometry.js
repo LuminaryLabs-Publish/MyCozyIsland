@@ -1,8 +1,15 @@
+import {forms} from './vendor/forms.js'
+function form(key){
+  const geo=new T.BufferGeometry(),data=forms[key]
+  geo.setAttribute('position',new T.Float32BufferAttribute(data.positions,3))
+  geo.setAttribute('normal',new T.Float32BufferAttribute(data.normals,3))
+  return geo
+}
 import {createAssetDescriptor,createMaterialDescriptor,sceneInstance,sceneSort} from './vendor/services.js'
 import * as T from './vendor/view.js'
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
-function frond([,c,x,y,z,a,l,w,rise,cuts]){
-  const pts=[],n=cuts?24:7
+function frond([,c,x,y,z,a,l,w,rise,cuts],small){
+  const pts=[],n=cuts?24:small?3:7
   function at(t,s){
     let width=w*Math.pow(Math.sin(Math.PI*t),.66)
     if(cuts&&Math.round(t*n)%4===3&&t>.24)width*=.29
@@ -25,15 +32,15 @@ export function assemble(asset){
       g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute([...p.slice(2,11),...p.slice(2,5),...p.slice(8,14)],3))
       g.computeVertexNormals()
-    }else if(kind==='frond')g=frond(p)
+    }else if(kind==='frond')g=frond(p,asset.family==='grass'||asset.family==='flowers')
     else if(kind==='beam'){
       const diff=vec(w-x,h-y,d-z)
-      g=new T.CylinderGeometry(rx,rx,diff.length()+.015,7)
+      g=form('spar').scale(rx,diff.length()+.015,rx)
       g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),diff.normalize()))
       g.translate((x+w)/2,(y+h)/2,(z+d)/2)
     }else{
-      if(kind==='box')g=new T.BoxGeometry(w,h,d)
-      if(kind==='oval')g=new T.SphereGeometry(1,10,7).scale(w,h,d)
+      if(kind==='box')g=form('box').scale(w,h,d)
+      if(kind==='oval')g=form(asset.family==='flowers'?'petal':'oval').scale(w,h,d)
       if(kind==='stone')g=new T.IcosahedronGeometry(1,0).scale(w,h,d)
       if(kind==='round')g=new T.CylinderGeometry(d,w,h,16)
       g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z)
@@ -82,7 +89,7 @@ export async function library(engine,source){
   }
   const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],type==='palm'?wind:['farmer','boat','lighthouse','cottage'].includes(type)?glazed:solid)
   function batch(scene,type,placements,shadow=true){
-    const template=new T.Group()
+    const template=new T.Group(),instancesByVariant=[]
     for(let i=0;i<assets[type].length;i++){
       const rows=placements.filter(p=>(p.v||0)%assets[type].length===i)
       if(!rows.length)continue
@@ -93,8 +100,9 @@ export async function library(engine,source){
         template.position.set(x,y,z);template.rotation.y=angle;template.scale.setScalar(scale)
         template.updateMatrix();m.setMatrixAt(idx,template.matrix)
       })
-      m.castShadow=shadow;m.receiveShadow=true;scene.add(m)
+      m.castShadow=shadow;m.receiveShadow=true;scene.add(m);instancesByVariant.push({m,total:m.count})
     }
+    return instancesByVariant
   }
   return {assets,mesh,batch,breeze}
 }

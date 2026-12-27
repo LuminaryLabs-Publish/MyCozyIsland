@@ -1,19 +1,42 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#e8b47d">
-  <title>My Cozy Island</title>
-  <style>
-    html,body { width:100%; height:100%; margin:0; background:#e8b47d; }
-  </style>
-  <script>
-    const target = new URL("./menu.html", location.href);
-    target.search = location.search;
-    target.hash = location.hash;
-    location.replace(target.href);
-  </script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#164c48">
+<title>My Cozy Island</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ctext y='17' font-size='17'%3E🌴%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/lantern/style.css">
 </head>
-<body></body>
-</html>
+<body>
+<canvas id="island" aria-label="My Cozy Island. Walk with WASD or the arrow keys. Press E to interact, J to open the journal." tabindex="0"></canvas>
+<div id="shade"></div>
+<main id="cover">
+  <div class="brand">
+    <svg class="crest" viewBox="0 0 192 48" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"><path d="M2 34Q25 29 60 34M132 34Q167 29 190 34M95 4V10M71 11L76 17M120 11L115 17M60 22L67 25M132 22L125 25"/><path d="M68 35q7 5 14 0t14 0t14 0t14 0M83 43q7 4 13 0t13 0"/></g>
+      <path d="M78 30a18 16 0 0 1 36 0z" fill="currentColor"/>
+    </svg>
+    <h1>My Cozy<br><em>Island</em></h1>
+    <button class="primary" id="start" disabled>Preparing…</button>
+    <small id="summary"></small>
+  </div>
+</main>
+<section id="hud" hidden>
+  <button id="journal" class="card"><span data-icon="book"></span><span><small id="chapter">Lantern supper</small><b id="goal"></b></span></button>
+  <div id="toast" role="status"></div>
+  <div id="catch" hidden><div><i></i></div></div>
+  <div id="bottom">
+    <button id="action" class="primary"></button>
+    <div id="seeds" class="card" role="group" aria-label="Choose crop"></div>
+  </div>
+  <div id="pad" aria-hidden="true"><i></i></div>
+</section>
+<nav>
+  <button id="sound" aria-label="Toggle sound" class="round"></button>
+  <button id="settings" aria-label="Settings and help" class="round" data-icon="settings"></button>
+</nav>
+<dialog id="panel" aria-labelledby="heading"></dialog>
+<noscript>Please turn on JavaScript to play My Cozy Island.</noscript>
+<script type="module" src="./src/lantern/host.js"></script>
+</body></html>

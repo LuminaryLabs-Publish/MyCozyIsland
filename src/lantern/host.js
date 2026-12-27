@@ -1,0 +1,256 @@
+import {createGame,nearest,prompt,hint,crops,items,recipe,castProgress} from './game.js'
+import {atelier} from './models.js'
+import {createView} from './view.js'
+import {route} from './navigation.js'
+import {audioKit} from './audio.js'
+import {icon,produce} from './icons.js'
+import {distance} from './world.js'
+import {defineDomainServiceKit} from './vendor/core.js'
+const el=id=>document.getElementById(id)
+const canvas=el('island'),panel=el('panel'),start=el('start'),action=el('action'),summary=el('summary')
+for(const b of document.querySelectorAll('[data-icon]'))b.innerHTML=icon(b.dataset.icon)
+const fetchDoc=async name=>{
+  const response=await fetch(new URL('factories/'+name+'.nexus',import.meta.url))
+  if(!response.ok)throw Error(name+' could not load')
+  return response.text()
+}
+let store
+try{store=window.localStorage}catch{}
+const prefKey='lantern.options'
+let prefs={sound:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,quality:'auto'}
+try{const p=JSON.parse(store.getItem(prefKey));if(p&&typeof p.sound==='boolean'&&typeof p.reduced==='boolean'&&['auto','high','low'].includes(p.quality))prefs=p}catch{}
+function remember(){try{store.setItem(prefKey,JSON.stringify(prefs))}catch{}}
+function fail(e){
+  console.error(e);start.disabled=false;start.textContent='Try again'
+  start.onclick=()=>location.reload()
+  summary.textContent='The island could not load. Check WebGL 2 and refresh.'
+}
+async function boot(){
+  const [layout,models]=await Promise.all(['Atoll','Model'].map(fetchDoc))
+  const game=await createGame(layout,{storage:store,models:atelier})
+  const {api,map,engine}=game
+  function install(name,services,api){
+    engine.installKit(defineDomainServiceKit({id:'lantern-'+name,domain:name,domainPath:'n:'+name,apiName:name,
+      version:'1.0.0',stability:'stable',services,createApi:()=>api}))
+    return engine.n[name]
+  }
+  const view=install('seaside',['camera','render','picking','quality'],await createView(game,canvas,models))
+  const audio=install('soundscape',['music','surf','feedback'],audioKit())
+  const nav=install('trails',['route'],{route:o=>route(map,api.read(),o)})
+  const cs=view.cameraState
+  cs.reduced=prefs.reduced;view.quality(prefs.quality)
+  let mode='menu',returnTo='menu',saved=['saved','backup'].includes(game.status),saving=true
+  let lastSave=0,last=0,acc=0,toastTime=0,endingTime=0,path=[],stuck=0,lastGoal='',lastAction='',lastSeed=-1
+  const held=new Set(),axis={x:0,z:0}
+  const pad=el('pad'),knob=pad.firstElementChild
+  const toast=(text,time=2.5)=>{el('toast').textContent=text;toastTime=time}
+  const wipe=()=>{
+    held.clear();axis.x=axis.z=0;knob.style.transform='';path=[];api.move(0,0)
+  }
+  function save(){
+    if(mode==='menu')return
+    const ok=api.save()
+    if(saving&&!ok)toast('Storage unavailable · Progress lasts this session',5)
+    saving=ok;saved=true;lastSave=api.read().time
+  }
+  function title(){
+    start.innerHTML=icon('play')+(saved?'Continue':'Play')
+    start.disabled=false
+    summary.textContent=!saving?'Session only':saved?(api.read().lit?'Lantern lit · '+api.read().meals+' served':'Lantern supper in progress'):''
+    el('hud').hidden=true;el('cover').hidden=false;el('shade').hidden=false;mode='menu'
+  }
+  const setAudio=()=>{
+    el('sound').innerHTML=icon(prefs.sound?'sound':'mute')
+    el('sound').setAttribute('aria-pressed',String(prefs.sound))
+  }
+  setAudio()
+  el('sound').onclick=()=>{prefs.sound=!prefs.sound;setAudio();remember();audio.toggle(prefs.sound)}
+  function play(){
+    panel.close();mode='play';el('cover').hidden=el('shade').hidden=true;el('hud').hidden=false
+    audio.toggle(prefs.sound);wipe();canvas.focus({preventScroll:true})
+    if(!saved)toast('Grow food for the sailors. Open the journal for directions.',5)
+    else if(game.status==='backup')toast('Restored your last good save')
+    save()
+  }
+  start.onclick=play
+  function close(){
+    panel.close();wipe()
+    if(returnTo==='menu')title()
+    else{mode='play';canvas.focus({preventScroll:true})}
+  }
+  function dialog(heading,body,label='My Cozy Island'){
+    if(mode!=='panel')returnTo=mode==='menu'?'menu':'play'
+    mode='panel';wipe()
+    panel.innerHTML='<button class="close" aria-label="Close">'+icon('close')+'</button><span class="label">'+label+'</span><h2 id="heading">'+heading+'</h2>'+body
+    if(!panel.open)panel.showModal()
+    panel.querySelector('.close').onclick=close;panel.scrollTop=0
+  }
+  panel.oncancel=e=>{e.preventDefault();close()}
+  const button=(id,text,style='secondary')=>'<button class="'+style+'" id="'+id+'">'+text+'</button>'
+  function settings(){
+    if(mode==='ending')return
+    const live=mode==='play'||mode==='panel'&&returnTo==='play'
+    if(live)save()
+    dialog('Island settings',
+      '<p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Drag to turn, use Q / R to rotate or scroll to zoom.</p>'+
+      '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are always available.</p>'+
+      '<label class="row">Detail<select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Eco</option></select></label>'+
+      '<div class="row">Reduce motion'+button('motion',prefs.reduced?'On':'Off')+'</div>'+
+      '<div class="row">Sound'+button('audio',prefs.sound?'On':'Off')+'</div>'+
+      button('back',live?'Resume':'Back','primary wide')+
+      (live?button('home',saving?'Save & return to title':'Return to title','secondary wide'):'')+
+      (saved?button('reset','Start a new island','link'):''))
+    el('quality').value=prefs.quality
+    el('quality').onchange=e=>{prefs.quality=e.target.value;view.quality(prefs.quality);remember()}
+    el('motion').onclick=e=>{cs.reduced=prefs.reduced=!prefs.reduced;remember();e.target.textContent=prefs.reduced?'On':'Off'}
+    el('audio').onclick=e=>{el('sound').click();e.target.textContent=prefs.sound?'On':'Off'}
+    el('back').onclick=close
+    if(live)el('home').onclick=()=>{panel.close();title()}
+    if(saved)el('reset').onclick=()=>{
+      dialog('Start over?','<p>This replaces the current garden, supplies and lantern supper progress.</p>'+button('keep','Keep this island','primary wide')+button('replace','Replace this island','link'))
+      el('keep').onclick=close
+      el('replace').onclick=()=>{
+        saving=api.restart();saved=false;lastSeed=-1;lastGoal='';cs.angle=0;cs.zoom=1;play()
+      }
+    }
+  }
+  el('settings').onclick=settings
+  function go(o){
+    if(!o){toast('Nothing ready nearby yet');return}
+    const p=nav.route(o)
+    if(!p){toast('Choose a spot on the island');return}
+    path=p;stuck=0
+  }
+  function journal(){
+    if(mode!=='play')return
+    const s=api.read(),r=recipe(s),light=s.meals&&!s.lit
+    const rows=items.map((name,i)=>{
+      const n=light?(i===5?3:0):r.need[i]
+      return '<div class="row">'+produce(i)+'<span>'+name+'</span><b class="'+(s.bag[i]>=n?'enough':'')+'">'+s.bag[i]+(n?' / '+n:'')+'</b></div>'
+    }).join('')
+    const tips=light?'Gather three shells along the tide line. Bring them and the lantern oil to the tower.':
+      s.lit?'Cook another dish at the cottage. '+(s.meals<4?'Next reward · '+r.reward:'The sailors are staying for supper.') :
+      'Grow the three crops, gather a coconut and catch a fish. Cook at the cottage to earn lantern oil.'
+    dialog(light?'Light the tower':r.name,'<p>'+tips+'</p>'+rows+'<div class="sep"><p>Walk to a destination</p><div class="route">'+
+      ['Garden','Wild palm','Fishing pier','Cottage','Beach shell','Lighthouse'].map((name,i)=>button('way'+i,name)).join('')+'</div></div><p>'+(saving?'Progress saved on this device':'Session only · Storage unavailable')+'</p>','Island journal')
+    const closest=arr=>arr.sort((a,b)=>distance(s,a)-distance(s,b))[0]
+    const targets=[map.plots[9],closest(map.palms.filter(p=>!s.palm[p.id])),map.stations[2],map.stations[0],closest(map.stations.filter(o=>o.kind==='shell'&&!s.shell[o.id])),map.stations[1]]
+    targets.forEach((p,i)=>el('way'+i).onclick=()=>{close();if(s.cast)toast('Finish fishing first');else go(p)})
+  }
+  el('journal').onclick=()=>{save();journal()}
+  function ending(){
+    dialog('Welcome home','<p>The light guides the sailboat into the cove. The first supper is on the table, and someone has left a note under your bowl.</p><p>“Keep a place for us tomorrow. We’ll bring the stories.”</p><p>'+api.read().harvest.reduce((a,b)=>a+b,0)+' crops gathered · 1 lantern restored</p>'+button('stay','Keep gardening','primary wide')+button('exit','Return to title','link'),'Lantern supper complete')
+    el('stay').onclick=close;el('exit').onclick=()=>{panel.close();title()}
+  }
+  function use(){if(mode==='play'){path=[];api.command('act')}}
+  action.onclick=use
+  el('seeds').innerHTML=crops.map((name,i)=>'<button class="seed" aria-pressed="false"><b>'+(i+1)+'</b>'+produce(i)+name+'</button>').join('')
+  const seeds=[...document.querySelectorAll('.seed')]
+  seeds.forEach((b,i)=>b.onclick=()=>{if(mode==='play'){api.command(i);canvas.focus()}})
+  function hud(s){
+    const goal=hint(s),n=nearest(s,map),verb=prompt(s,n)
+    if(goal!==lastGoal){
+      lastGoal=goal;el('goal').textContent=goal;el('chapter').textContent=s.lit?'Island journal':s.meals?'The homecoming':'Lantern supper'
+    }
+    if(verb!==lastAction){
+      lastAction=verb;action.hidden=!verb;action.innerHTML='<kbd>E</kbd>'+verb
+    }
+    if(s.seed!==lastSeed){lastSeed=s.seed;seeds.forEach((b,i)=>b.setAttribute('aria-pressed',i===s.seed))}
+    el('catch').hidden=!s.cast
+    if(s.cast)el('catch').querySelector('i').style.left=castProgress(s)*98+'%'
+  }
+  addEventListener('keydown',e=>{
+    const k=e.key.toLowerCase()
+    if(mode==='menu'&&e.key==='Enter'&&document.activeElement.tagName!=='BUTTON'){start.click();return}
+    if(mode==='panel'&&k==='j'&&el('way0')){close();return}
+    if(mode!=='play'||e.ctrlKey||e.altKey||e.metaKey)return
+    if((e.key===' '||e.key==='Enter')&&document.activeElement.tagName==='BUTTON')return
+    if(!['w','s','a','d','q','r','e',' ','1','2','3','4','j','escape','arrowleft','arrowright','arrowup','arrowdown'].includes(k))return
+    e.preventDefault();if(e.repeat)return
+    held.add(k)
+    if(k==='e'||k===' ')use()
+    if('1234'.includes(k))api.command(+k-1)
+    if(k==='j'){save();journal()}
+    if(k==='escape')settings()
+  })
+  addEventListener('keyup',e=>held.delete(e.key.toLowerCase()))
+  addEventListener('blur',wipe)
+  addEventListener('pagehide',()=>{if(mode==='play')save()})
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){if(mode==='play'){save();settings()}audio.toggle(false);wipe()}
+    else {last=performance.now();if(mode!=='menu')audio.toggle(prefs.sound)}
+  })
+  let drag
+  canvas.onpointerdown=e=>{
+    if(mode!=='play')return
+    canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:cs.angle}
+  }
+  canvas.onpointermove=e=>{if(drag)cs.angle=drag.a-(e.clientX-drag.x)*.008}
+  canvas.onpointerup=e=>{
+    if(drag&&mode==='play'&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8){
+      const o=view.hit(e.clientX,e.clientY)
+      if(o&&!api.read().cast)go(o)
+    }
+    drag=null
+  }
+  canvas.onpointercancel=()=>drag=null
+  canvas.onwheel=e=>{if(mode==='play')cs.zoom=Math.max(.71,Math.min(1.65,cs.zoom+.001*e.deltaY))}
+  function padMove(e){
+    if(!pad.hasPointerCapture(e.pointerId))return
+    const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,d=Math.max(25,Math.hypot(x,z))
+    axis.x=x/d;axis.z=z/d;knob.style.transform='translate('+axis.x*24+'px,'+axis.z*24+'px)'
+  }
+  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);padMove(e)}
+  pad.onpointermove=padMove;pad.onlostpointercapture=()=>{axis.x=axis.z=0;knob.style.transform=''}
+  function motion(dt){
+    const input=(k,k2)=>+(held.has(k)||held.has(k2))
+    cs.angle+=(input('q')-input('r'))*dt*1.9
+    const x=axis.x+input('d','arrowright')-input('a','arrowleft'),z=axis.z+input('s','arrowdown')-input('w','arrowup')
+    const c=Math.cos(cs.angle),r=Math.sin(cs.angle)
+    if(Math.hypot(x,z)>.04)path=[]
+    const s=api.read()
+    while(path.length&&distance(s,path[0])<.009)path.shift()
+    if(!path.length)return api.move(x*c+z*r,z*c-x*r)
+    if((stuck+=dt)>1){path=[];toast('Path blocked · Walk around the obstacle');return api.move(0,0)}
+    const p=path[0],k=Math.max(4.5*dt,distance(s,p))
+    api.move((p.x-s.x)/k,(p.z-s.z)/k)
+  }
+  function loop(ms){
+    const elapsed=Math.max(0,(ms-last)/1000);last=ms
+    const dt=Math.min(.25,elapsed)
+    if(mode==='panel'||document.hidden){requestAnimationFrame(loop);return}
+    let feedback=[]
+    if(mode==='play'){
+      acc+=dt
+      while(acc>=1/60){
+        const old=api.read().steps
+        motion(1/60);engine.tick(1/60)
+        if(api.read().steps-old>.001)stuck=0
+        acc-=1/60
+      }
+      feedback=api.drain()
+      if((toastTime-=dt)<=0)el('toast').textContent=''
+      for(const event of feedback){
+        audio.fx(event.type);toast(event.text,event.type==='info'?3.5:2.2)
+        if(event.type==='ending'){
+          wipe();mode='ending';endingTime=cs.reduced?.1:4.2
+          el('hud').hidden=true
+        }
+      }
+      const s=api.read();hud(s)
+      if(feedback.length||s.time-lastSave>6)save()
+    }else if(mode==='ending'&&(endingTime-=dt)<=0){
+      el('hud').hidden=false;ending()
+    }
+    view.draw(api.read(),mode,elapsed,feedback)
+    requestAnimationFrame(loop)
+  }
+  canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault();if(mode==='play')save()
+    dialog('Graphics paused','<p>Reload to reconnect to the island.</p>'+button('reload','Reload','primary wide'))
+    el('reload').onclick=()=>location.reload()
+  })
+  view.draw(api.read(),'menu',0,[])
+  title();hud(api.read());requestAnimationFrame(loop)
+}
+boot().catch(fail)

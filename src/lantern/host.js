@@ -269,6 +269,7 @@ async function boot(){
     }
     if(gauge.hidden===!!s.cast)gauge.hidden=!s.cast
     if(s.cast)needle.style.transform='translateX('+castProgress(s)*100+'%)'
+    return n
   }
   addEventListener('keydown',e=>{
     const k=e.key.toLowerCase()
@@ -371,7 +372,7 @@ async function boot(){
     if(pendingDetail){view.quality(prefs.quality);pendingDetail=false}
     const elapsed=Math.max(0,(ms-last)/1000);last=ms
     const dt=Math.min(.25,elapsed)
-    let feedback=[]
+    let feedback=[],near
     if(mode==='play'){
       acc+=dt
       if(acc>=1/60)sampleInput()
@@ -390,14 +391,14 @@ async function boot(){
           el('hud').hidden=true
         }
       }
-      const s=api.read();hud(s)
+      const s=api.read();near=hud(s)
       if(feedback.length||s.time-lastSave>6)save()
     }else if(mode==='ending'&&(endingTime-=dt)<=0){
       el('hud').hidden=false;ending()
     }
     const state=api.read(),smooth=mode==='play'&&!cs.reduced&&!feedback.length
     const frame=smooth?travelPose(pose,previous,state,acc*60):state
-    view.draw(frame,mode,elapsed,feedback,nearest(state,map),cs.angle-(smooth?yawStep*(1-acc*60):0))
+    view.draw(frame,mode,elapsed,feedback,near,cs.angle-(smooth?yawStep*(1-acc*60):0))
     if(meter){
       if(mode==='play')meter.record(performance.now())
       else meter.pause()

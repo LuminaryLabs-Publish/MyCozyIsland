@@ -1,4 +1,5 @@
 import {frameBudget,orbitPoint} from './cadence.js'
+import {instanceWindow,visibleSphere} from './visibility.js'
 import {feedback} from './feedback.js'
 import {makeActing} from './acting.js'
 import {printingPress} from './paper.js'
@@ -12,12 +13,55 @@ const {sin,cos,PI}=Math,vec=(...v)=>new T.Vector3(...v)
 function disk(scene,color,ring=false){
   const mesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:{tint:{value:new T.Color(color)}},
-    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    vertexShader:`varying vec2 v;void main(){
+      v=uv;vec4 pos=vec4(position,1.);
+      #ifdef USE_INSTANCING
+        pos=instanceMatrix*pos;
+      #endif
+      gl_Position=projectionMatrix*modelViewMatrix*pos;
+    }`,
     fragmentShader:'uniform vec3 tint;varying vec2 v;void main(){float d=length(v-.5)*2.;gl_FragColor=vec4(tint,'+(ring?'smoothstep(.88,.915,d)*(1.-smoothstep(.955,.99,d))':'.31*(1.-smoothstep(.1,1.,d))')+');}'
   }))
   mesh.rotation.x=-PI/2;scene.add(mesh)
   return mesh
 }
+// Keep the island depth in the sun map. Layer two draws just the farmer
+// and held tools into a 4.8 m square with the same texel density and bias.
+// Full quality retains the original wide penumbra for the entire scene.
+function walkingLight(renderer,scene,farmer,sun,ink){
+  const eye=new T.OrthographicCamera(-2.4,2.4,2.4,-2.4,.1,10.1)
+  eye.layers.set(2)
+  const offset=sun.position.clone().normalize().multiplyScalar(5)
+  const pivot=vec(),depth=new T.DepthTexture(128,128)
+  depth.minFilter=depth.magFilter=T.LinearFilter
+  depth.compareFunction=renderer.getContext().LEQUAL
+  const tile=new T.WebGLRenderTarget(128,128,{depthTexture:depth})
+  const surface=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
+  const cast=[]
+  farmer.traverse(m=>{
+    if(m.castShadow){m.layers.enable(2);cast.push(m)}
+  })
+  function enable(local){
+    ink.localShade.value=local
+    for(const mesh of cast)mesh.castShadow=!local
+  }
+  function draw(){
+    pivot.copy(farmer.position);pivot.y+=.95
+    eye.position.copy(pivot).add(offset)
+    eye.lookAt(pivot)
+    const pending=renderer.shadowMap.needsUpdate
+    renderer.shadowMap.needsUpdate=false
+    scene.overrideMaterial=surface
+    renderer.setRenderTarget(tile)
+    renderer.render(scene,eye)
+    scene.overrideMaterial=null
+    renderer.shadowMap.needsUpdate=pending
+    ink.actorLight.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+    ink.actorDepth.value=tile.depthTexture
+  }
+  return {enable,draw}
+}
+
 export async function createView(game,canvas,source){
   const {engine,map}=game
   const touch=matchMedia('(pointer:coarse)').matches||
@@ -32,7 +76,7 @@ export async function createView(game,canvas,source){
   // Depth casters share a fixed world-space sun. The camera, UI, sky,
   // grain, glints and shader wind do not move this shadow camera.
   renderer.shadowMap.autoUpdate=false
-  let shadowTime=0,shadowMode='',shadowTail=0,wasWalking=false,shadowVersion=-1
+  let shadowTime=0,shadowMode='',shadowTail=0,wasWalking=false,shadowVersion=-1,localTime=0
   const env=shore(scene,map,ink)
   scene.fog=new T.Fog(0xffd8ac,24,106)
   const [key,fill]=describeSceneLights([{id:'sun',intensity:2.36,color:'#ffe1ab',position:[-10,14,-8],castsShadow:true},
@@ -54,11 +98,15 @@ export async function createView(game,canvas,source){
     m.position.set(x,y,z);m.rotation.y=angle;m.scale.setScalar(scale)
     parent.add(m);return m
   }
-  function shade(x,y,z,w,d,backdrop=true){
-    const m=disk(scene,0x472b37)
-    if(backdrop)m.layers.set(1)
-    m.position.set(x,y+.022,z);m.scale.set(w,d,1)
-    return m
+  // All fixed, feathered contact marks share one instanced draw. Keep
+  // the animated boot contact independent of the retained background.
+  const shadow=disk(scene,0x472b37)
+  const marks=new T.InstancedMesh(shadow.geometry,shadow.material,map.palms.length+2)
+  marks.layers.set(1);scene.add(marks)
+  let nextMark=0
+  function shade(x,y,z,w,d){
+    shadow.position.set(x,y+.022,z);shadow.scale.set(w,d,1)
+    shadow.updateMatrix();marks.setMatrixAt(nextMark++,shadow.matrix)
   }
   const cabin=map.anchors.cottage,tower=map.anchors.tower
   place('cottage',cabin.x,cabin.y,cabin.z)
@@ -124,13 +172,18 @@ export async function createView(game,canvas,source){
   const profile=createObjectFidelityProfile({id:'coastal-detail',forms:[
     {id:'full',qualities:['high'],metadata:{density:1,sky:1}},
     {id:'compact',qualities:['low'],metadata:{density:.34,sky:.54}}]})
-  batch(scene,'step',road,false);batch(scene,'boulder',rocks)
+  const plants=foliage.map(instanceWindow),stones=batch(scene,'step',road,false).map(instanceWindow)
+  batch(scene,'boulder',rocks)
+  const lastView=new T.Matrix4()
+  let density=1,frustumDirty=true
   const fields=map.plots.map(o=>[place('bed',o.x,o.y,o.z),place('crop',o.x,o.y+.104,o.z)])
   const farmer=new T.Group(),body=place(game.actor.creatureId,0,0,0,0,1,0,farmer)
   const limbs=[-1,1].map(s=>[place('leg',s*.146,.421,0,0,1,0,farmer),place('arm',s*.329,.891,0,0,1,0,farmer)])
   const animate=makeActing({place,scene,farmer,body,limbs,vec,assets,cabin})
   farmer.name=game.actor.id;scene.add(farmer)
-  const shadow=shade(0,0,0,.59,.49,false),ring=disk(scene,0xffef89,true)
+  const walkingSun=walkingLight(renderer,scene,farmer,sun,ink)
+  shadow.scale.set(.59,.49,1)
+  const ring=disk(scene,0xffef89,true)
   const drawSize={height:1}
   const effects=feedback(scene,drawSize,cabin,stacks,float)
   const glints=lamps.map(l=>{
@@ -152,6 +205,7 @@ export async function createView(game,canvas,source){
     if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
       renderer.setDrawingBufferSize(w,h,ratio)
     const compact=budget.compact
+    walkingSun.enable(cameraState.quality!=='high')
     detail(scene,compact)
     env.detail(compact)
     drawSize.height=worldHeight
@@ -159,7 +213,7 @@ export async function createView(game,canvas,source){
     press.resize(w,h,worldWidth,worldHeight,samples)
     Object.assign(renderStats,{worldWidth,worldHeight,samples})
     const form=profile.forms[compact?1:0]
-    for(const {m,total} of foliage)m.count=Math.ceil(total*form.metadata.density)
+    density=form.metadata.density;frustumDirty=true
     clouds.forEach((m,i)=>m.visible=i<clouds.length*form.metadata.sky)
     renderer.shadowMap.needsUpdate=true
     Object.assign(renderStats,{ratio:renderer.getPixelRatio(),width:canvas.width,height:canvas.height,detail:form.id})
@@ -269,15 +323,22 @@ export async function createView(game,canvas,source){
     beam.rotation.y=1.29+.97*sin(t*.72)
     beam.rotation.x=.11
     shadowTime+=Math.max(0,delta)
-    const dirty=events.length>0||mode!==shadowMode||s.revision!==shadowVersion||wasWalking!==walking
+    const local=ink.localShade.value
+    const changed=events.length>0||mode!==shadowMode||s.revision!==shadowVersion
+    const dirty=changed||wasWalking!==walking
     const moving=walking||s.cast||shadowTail>0||Math.abs(target-boat.position.x)>.045
     if(events.length)shadowTail=1.25
     const settle=shadowTail>0&&shadowTail<=dt
     shadowTail=Math.max(0,shadowTail-dt)
-    if(dirty||settle||shadowTime>=(moving?(budget.compact?1/12:1/24):budget.compact?1.6:.55)){
-      renderer.shadowMap.needsUpdate=true
-      shadowTime=0
-    }
+    // Boat bob and crop sway are independent of camera and walker speed.
+    const redraw=local?changed||shadowTime>=(budget.compact?1.6:.55):
+      dirty||settle||shadowTime>=(moving?1/24:.55)
+    if(redraw)renderer.shadowMap.needsUpdate=true
+    if(renderer.shadowMap.needsUpdate)shadowTime=0
+    renderer.info.reset()
+    localTime+=Math.max(0,delta)
+    renderStats.actorShadow=local&&(renderer.shadowMap.needsUpdate||dirty||walking||s.cast>0||shadowTail>0||settle||localTime>=.25)
+    if(renderStats.actorShadow){walkingSun.draw();localTime=0}
     shadowMode=mode;wasWalking=walking;shadowVersion=s.revision
     renderStats.shadow=renderer.shadowMap.needsUpdate
     camera.updateMatrixWorld()
@@ -285,6 +346,14 @@ export async function createView(game,canvas,source){
     if(menu||ending)ink.subject.value.set(0,0,0)
     else ink.subject.value.copy(farmer.position).add(headOffset).applyMatrix4(camera.matrixWorldInverse).multiplyScalar(-1)
     const dragged=a!==priorAngle||zoom!==priorZoom||s.x!==priorX||s.z!==priorZ
+    if(frustumDirty||!lastView.equals(camera.matrixWorld)){
+      lastView.copy(camera.matrixWorld)
+      frustumDirty=false
+      const visible=visibleSphere(camera)
+      env.cull(visible)
+      for(const cull of plants)cull(visible,density)
+      for(const cull of stones)cull(visible)
+    }
     priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
     const still=budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003

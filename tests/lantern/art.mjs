@@ -56,3 +56,55 @@ assert(fullBytes<5600000 && ecoBytes<4400000 && ecoBytes<fullBytes)
 detail(complete,false)
 assert.equal(totals(),fullBytes)
 console.log('Mesh attributes and indices in bytes', {fullBytes,ecoBytes})
+
+// Independent clip-space check of both terrain topologies at the two zoom
+// stops. Keep all faces that have a projected vertex inside the viewport.
+const T=await import('../../src/lantern/vendor/view.js')
+const {visibleSphere,terrainWindow,instanceWindow}=await import('../../src/lantern/visibility.js')
+const {shore}=await import('../../src/lantern/coast.js')
+const coast=new T.Scene(),water=shore(coast,{terrain:{seed:19}},{wax:{value:null}})
+const land=coast.children.find(m=>m.receiveShadow)
+const v=new T.Vector3(),camera=new T.PerspectiveCamera(50,1,.12,240)
+let views=0
+for(const compact of [false,true]){
+  water.detail(compact)
+  const g=land.geometry,q=g.attributes.position,original=g.index.array.slice()
+  const clip=terrainWindow(g),faces=new Set()
+  const key=(a,i)=>(a[i]*65536+a[i+1])*65536+a[i+2]
+  const seen=new Uint8Array(q.count)
+  for(const aspect of [390/844,16/9])for(const radius of [6,17])for(let i=0;i<12;i++){
+    camera.aspect=aspect;camera.updateProjectionMatrix()
+    const angle=i*Math.PI/6
+    camera.position.set(3+radius*Math.sin(angle),radius*.54,2+radius*Math.cos(angle))
+    camera.lookAt(3,1,2);camera.updateMatrixWorld()
+    clip(visibleSphere(camera))
+    const n=g.drawRange.count
+    assert(n>0&&n<=original.length)
+    faces.clear()
+    for(let j=0;j<n;j+=3)faces.add(key(g.index.array,j))
+    for(let j=0;j<q.count;j++){
+      v.fromBufferAttribute(q,j).project(camera)
+      seen[j]=Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))<=1
+    }
+    for(let j=0;j<original.length;j+=3){
+      if(seen[original[j]]||seen[original[j+1]]||seen[original[j+2]])
+        assert(faces.has(key(original,j)),'visible triangle dropped')
+    }
+    const version=g.index.version
+    clip(visibleSphere(camera));assert.equal(g.index.version,version)
+    views++
+  }
+  clip(()=>true)
+  assert.equal(g.drawRange.count,original.length)
+}
+const clump=new T.InstancedMesh(assets.grass[0],mesh('grass').material,12)
+for(let i=0;i<12;i++)clump.setMatrixAt(i,new T.Matrix4().makeTranslation(i,0,2))
+const original=clump.instanceMatrix.array.slice()
+const cull=instanceWindow({m:clump,total:12})
+cull(x=>x>5);assert.equal(clump.count,6)
+assert.equal(clump.instanceMatrix.array[12],6)
+cull(()=>false);assert(!clump.visible)
+cull(()=>true,.34);assert.equal(clump.count,5)
+cull(()=>true);assert.equal(clump.count,12)
+assert.deepEqual(clump.instanceMatrix.array,original)
+console.log(views,'terrain views, stable buffers and reversible instance clipping passed')

@@ -1,3 +1,4 @@
+import {terrainWindow} from './visibility.js'
 import {drawingMaterial} from './paper.js'
 import * as T from './vendor/view.js'
 import {ground,radius,random} from './world.js'
@@ -85,7 +86,16 @@ void main(){
 export function shore(scene,map,ink){
   const sun=new T.Vector3(.061,.117,-1).normalize()
   const uniforms={wakePower:{value:0},lamps:{value:0},eye:{value:new T.Vector2()},wax:ink.wax,t:{value:0},sun:{value:sun},night:{value:0}}
-  const skyMesh=new T.Mesh(new T.SphereGeometry(188,32,24),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sky,side:T.BackSide,depthWrite:false}))
+  // Reconstruct the world ray at the far plane. The chalk and sun are
+  // still evaluated per pixel, with no tessellated sky dome or seams.
+  const skyMesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,
+    vertexShader:`varying vec3 p;
+      void main(){
+        vec2 slope=position.xy/vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+        p=cameraPosition+vec3(slope,-1.)*mat3(viewMatrix);
+        gl_Position=vec4(position.xy,1.,1.);
+      }`,fragmentShader:sky,depthWrite:false}))
+  skyMesh.frustumCulled=false
   const water=new T.Mesh(new T.PlaneGeometry(385,385),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sea}))
   water.rotation.x=-Math.PI/2
   // Fill only the pixels still visible beyond the opaque island.
@@ -155,5 +165,7 @@ export function shore(scene,map,ink){
   // Share the vertex attributes. Only the index buffers differ.
   const lean=new T.BufferGeometry().setIndex(coarse)
   for(const [name,attribute] of Object.entries(grid.attributes))lean.setAttribute(name,attribute)
-  return {...uniforms,detail:compact=>land.geometry=compact?lean:grid}
+  const fullView=terrainWindow(grid),leanView=terrainWindow(lean)
+  return {...uniforms,detail:compact=>land.geometry=compact?lean:grid,
+    cull:visible=>(land.geometry===grid?fullView:leanView)(visible)}
 }

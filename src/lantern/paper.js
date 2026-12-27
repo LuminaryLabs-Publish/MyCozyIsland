@@ -85,6 +85,18 @@ if(stroke.z==1.){
 }else if(stroke.z==4.){
   transformed.z+=.10*sin(position.y*2.+phase)*smoothstep(.0,.25,abs(position.z));
 }`
+const aperture=`
+#include <clipping_planes_fragment>
+#ifdef APERTURE
+if(subject.z>0.&&vViewPosition.z<subject.z-.54){
+  // A localized aperture keeps the target readable through leaves and windows.
+  vec2 delta=vViewPosition.xy*subject.z/vViewPosition.z-subject.xy;
+  float gap=length(delta*vec2(.9,.84));
+  if(gap<1.82)discard;
+  if(gap<1.92&&gap<1.87+.095*(texture2D(wax,vStroke.xy).r-.5))discard;
+}
+#endif
+`
 const shade=`
 vec3 g=texture2D(wax,vStroke.xy).rgb;
 vec3 second=texture2D(wax,mat2(.61,.36,-.27,.62)*vStroke.xy+.33).rgb;
@@ -110,14 +122,6 @@ if(vStroke.z>6.5&&soil.z<1.18&&distance(soil.xy,vWet.xy)<.05){
   paint+=vec3(.203,.133,.042)*smoothstep(wetRadius-.09,wetRadius+.065,vWet.z);
 }
 if(abs(vStroke.z-6.)<.5)paint=mix(vec3(.925,.47,.52),vec3(1.,.89,.62),.42+.36*normal.y+1.1*ink);
-#ifdef APERTURE
-if(subject.z>0.&&vViewPosition.z<subject.z-.54){
-  // A localized aperture keeps the target readable through leaves and windows.
-  vec2 delta=vViewPosition.xy*subject.z/vViewPosition.z-subject.xy;
-  float gap=length(delta*vec2(.9,.84));
-  if(gap<1.87+.095*(g.r-.5))discard;
-}
-#endif
 paint*=mix(vec3(1.),vec3(.76,.77,.97),dusk);
 gl_FragColor=vec4(clamp(paint,0.,1.),1.);
 `
@@ -128,26 +132,44 @@ gl_FragColor=vec4(clamp(paint,0.,1.),1.);
 const shadowFilter=`
 #include <shadowmap_pars_fragment>
 #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF)
- uniform bool fastShadow;
+ uniform bool fastShadow,localShade;
+ uniform highp sampler2DShadow actorDepth;
+ varying vec3 vActor;
  float contactShade(sampler2DShadow depthMap, vec2 size, float strength, float bias, float radius, vec4 point){
-   if(!fastShadow)return getShadow(depthMap,size,strength,bias,radius,point);
-   vec3 q=point.xyz/point.w;
-   q.z+=bias;
-   if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.)return 1.;
-   return mix(1.,texture(depthMap,q),strength);
+   float visibility=1.;
+   if(fastShadow){
+     vec3 q=point.xyz/point.w;
+     q.z+=bias;
+     if(q.x>=0.&&q.x<=1.&&q.y>=0.&&q.y<=1.&&q.z<=1.)
+       visibility=mix(1.,texture(depthMap,q),strength);
+   }else visibility=getShadow(depthMap,size,strength,bias,radius,point);
+   // Both maps see the same light. Combine occlusion once at overlaps.
+   if(localShade&&max(abs(vActor.x),abs(vActor.y))<1.&&abs(vActor.z)<1.){
+     vec3 uvz=vActor*.5+.5;
+     uvz.z-=.00175;
+     visibility=min(visibility,mix(1.,texture(actorDepth,uvz),strength));
+   }
+   return visibility;
  }
  #define getShadow contactShade
 #endif
 `
 export function drawingMaterial(controls,kind='solid'){
-  const m=new T.MeshLambertMaterial(kind==='terrain'?{vertexColors:true}:{vertexColors:true,side:T.DoubleSide})
+  const m=new T.MeshLambertMaterial({vertexColors:true})
+  if(kind==='solid'||kind==='occluder')m.side=T.DoubleSide
+  if(kind==='closed')m.shadowSide=T.DoubleSide
   if(kind==='occluder')m.defines={...m.defines,APERTURE:1}
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,controls)
-    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet; uniform float clock;\n'+
+    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet,vActor; uniform mat4 actorLight; uniform float clock;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',deform)
+        .replace('#include <shadowmap_vertex>',`#include <shadowmap_vertex>
+          #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+            vActor=(actorLight*shadowWorldPosition).xyz;
+          #endif`)
     shader.fragmentShader='varying vec3 vStroke,vWet; uniform sampler2D wax; uniform vec3 subject; uniform float dusk; uniform vec3 soil;\n'+
       shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',shadowFilter)
+        .replace('#include <clipping_planes_fragment>',aperture)
         .replace('#include <colorspace_fragment>',shade)
   }
   return m
@@ -221,7 +243,6 @@ export function printingPress(renderer,camera){
   }
   const normal=3,scenery=2,action=1
   function draw(scene,hold=0,dt=0){
-    renderer.info.reset()
     const reuse=hold>0&&!renderer.shadowMap.needsUpdate
     let refreshed=false
     if(reuse){

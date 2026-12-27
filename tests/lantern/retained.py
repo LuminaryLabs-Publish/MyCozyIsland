@@ -56,13 +56,22 @@ with sync_playwright() as p:
     page.evaluate("inspected.cameraState.angle=1.9")
     turn=frames()
     assert not turn['retained'] and turn['hash']!=action['hash']
+    page.keyboard.down('w')
+    page.keyboard.down('q')
+    moving=frames(2)
+    page.keyboard.up('w')
+    page.keyboard.up('q')
+    assert moving['actorShadow'] and not moving['shadow'] and not moving['retained'],moving
+    assert moving['hash']!=turn['hash']
     for i in range(2):
         page.evaluate("inspected.quality('high')")
         high=frames()
         assert high['detail']=='full' and not high['retained']
+        assert not high['actorShadow'] and high['shadow']
         assert high['textures']<=retained['textures']
         page.evaluate("inspected.quality('low')")
         low=frames()
+        assert low['actorShadow'] and low['shadow']
         assert low['detail']=='compact' and not low['retained']
     assert not errors, errors
     print('Live canvas colours, retained depth, action, orbit and repeated High/Eco swaps passed')

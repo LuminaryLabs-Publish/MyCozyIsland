@@ -119,8 +119,9 @@ export async function library(engine,source){
     can:1,hoe:1,pouch:1,rod:1,float:1,oil:1,pot:1,table:1,forearm:1,drop:1,ripple:1,ripe:1,thread:2}
   const breeze={value:0}
   const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
-  const ink={fastShadow:{value:false},soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
-  const solid=drawingMaterial(ink),occluder=drawingMaterial(ink,'occluder')
+  const ink={localShade:{value:false},actorDepth:{value:null},actorLight:{value:new T.Matrix4()},
+    fastShadow:{value:false},soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
+  const solid=drawingMaterial(ink),occluder=drawingMaterial(ink,'occluder'),closed=drawingMaterial(ink,'closed')
   solid.name=finish.id
   for(const [type,n] of Object.entries(types)){
     assets[type]=[]
@@ -140,13 +141,16 @@ export async function library(engine,source){
     }
   }
   const blocking=new Set(['cottage','lighthouse','palm','coconuts'])
-  const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],blocking.has(type)?occluder:solid)
+  // Keep the two faces of leaves, fabric, open surfaces and apertures.
+  const open=new Set(['boat','gull','flowers','crop','bed','grass','pennant'])
+  const material=type=>blocking.has(type)?occluder:open.has(type)?solid:closed
+  const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],material(type))
   function batch(scene,type,placements,shadow=true){
     const template=new T.Group(),instancesByVariant=[]
     for(let i=0;i<assets[type].length;i++){
       const rows=placements.filter(p=>(p.v||0)%assets[type].length===i)
       if(!rows.length)continue
-      const m=new T.InstancedMesh(assets[type][i],solid,rows.length)
+      const m=new T.InstancedMesh(assets[type][i],material(type),rows.length)
       const instances=sceneSort(rows.map(({x,y,z},index)=>sceneInstance({id:String(index),assetId:m.geometry.name,materialId:finish.id,depth:0,position:[x,y,z]})))
       instances.forEach(({id,position:[x,y,z]},idx)=>{
         const {angle=0,scale=1}=rows[Number(id)]

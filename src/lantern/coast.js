@@ -30,7 +30,7 @@ void main(){
 }`
 const sea=`
 varying vec3 p;
-uniform float t,night,wakePower,lamps;
+uniform float t,night,wakePower,lamps,lineOut,lean;
 uniform vec2 eye;
 uniform sampler2D wax;
 uniform vec3 sun;
@@ -48,11 +48,24 @@ void main(){
    r/=1.+.038*sin(a*5.)+.033*cos(a*3.)+.025*sin(a*8.);
  }
  vec3 d=normalize(p-cameraPosition);
+ // Distant water keeps its marker wash and paper tooth. Expensive
+ // crest, wake and sparkle work stays around the playable shoreline.
+ if(lean>0.&&r>4.1){
+   vec2 chalk=texture2D(wax,v*vec2(.063,.153)+vec2(.01*t,.005*t)).rg;
+   vec3 wash=vec3(.078,.47,.655);
+   float rim=clamp(1.+d.y,0.,1.);rim*=rim;
+   wash=mix(wash,vec3(.52,.63,.724),rim*rim*.69);
+   wash+=.13*(chalk.r-.5)+.16*(chalk.g-.5);
+   float sunwash=pow(max(dot(normalize(d.xz),normalize(sun.xz)),0.),34.)*rim;
+   wash=mix(wash,vec3(1.,.65,.29),sunwash*.71);
+   gl_FragColor=vec4(mix(wash,wash*vec3(.52,.57,.84)+vec3(.125,.02,.09),night),1.);
+   return;
+ }
  float rough=noise(v*vec2(.83,2.3)+vec2(t*.32,-t*.38));
  float bank=noise(v*.62+t*.03)*.12+noise(v*.17-t*.05)*.19;
  vec3 c=mix(vec3(.43,.94,.795),vec3(.02,.69,.737),smoothstep(.88,1.69,r-bank));
  c=mix(c,vec3(.078,.47,.655),smoothstep(1.5,3.4,r-bank));
- float fres=pow(clamp(1.+d.y,.0,1.),4.);
+ float fres=clamp(1.+d.y,.0,1.);fres*=fres;fres*=fres;
  c=mix(c,vec3(.52,.63,.724),fres*.69);
  c+=.19*(bank-.16)+.062*(rough-.51);
  float foam=0.;
@@ -65,7 +78,11 @@ void main(){
  c+=.13*(chalk.r-.5)+.16*(chalk.g-.5);
  float rip=noise(v*vec2(.64,4.9)+vec2(-.19*t,t*.44))+.13*rough;
  float glint=smoothstep(.955,1.063,rip)*smoothstep(.45,.85,rough);
- float refl=pow(max(dot(normalize(d.xz),normalize(sun.xz)),0.),34.)*pow(1.+d.y,1.9);
+ // Avoid sparkles masking the bite. Leave the wave and colour underneath.
+ float glare=1.;
+ if(lineOut>0.)glare=smoothstep(.44,1.48,length((v-vec2(17.,1.5))*vec2(.78,1.)));
+ glint*=glare;
+ float refl=pow(max(dot(normalize(d.xz),normalize(sun.xz)),0.),34.)*pow(1.+d.y,1.9)*glare;
  c=mix(c,vec3(1.,.65,.29),refl*(.43+.57*rough));
  float shine=smoothstep(.64,.84,rip)*(1.-smoothstep(28.,90.,length(p-cameraPosition)));
  c+=refl*shine*vec3(1.,.79,.56);
@@ -85,7 +102,7 @@ void main(){
 }`
 export function shore(scene,map,ink){
   const sun=new T.Vector3(.061,.117,-1).normalize()
-  const uniforms={wakePower:{value:0},lamps:{value:0},eye:{value:new T.Vector2()},wax:ink.wax,t:{value:0},sun:{value:sun},night:{value:0}}
+  const uniforms={lean:{value:0},lineOut:{value:0},wakePower:{value:0},lamps:{value:0},eye:{value:new T.Vector2()},wax:ink.wax,t:{value:0},sun:{value:sun},night:{value:0}}
   // Reconstruct the world ray at the far plane. The chalk and sun are
   // still evaluated per pixel, with no tessellated sky dome or seams.
   const skyMesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,
@@ -130,7 +147,7 @@ export function shore(scene,map,ink){
     if(q.getY(a)>=0||q.getY(b)>=0||q.getY(c)>=0)dryFaces.push(a,b,c)
   }
   grid.setIndex(dryFaces)
-  const land=new T.Mesh(grid,drawingMaterial(ink,'terrain'))
+  const land=new T.Mesh(grid,[drawingMaterial(ink,'terrain')])
   land.layers.set(1);land.receiveShadow=true;scene.add(land)
   // Reuse vertices on a coarser interior grid. Preserve the entire outside
   // ring, including the shoreline and every shared junction with fine cells.

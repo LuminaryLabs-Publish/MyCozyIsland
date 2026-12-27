@@ -7,6 +7,9 @@ function indexPart(g){
   const {position,normal}=g.attributes,p=position.array,n=normal.array
   const positions=[],normals=[],indices=[],remap=[],byX=new Map()
   for(let j=0;j<p.length;j+=3){
+    // Sail tips and bow quads collapse to a single triangle. Discard the
+    // zero-area half before it leaves an unused vertex in every buffer.
+    if(n[j]===0&&n[j+1]===0&&n[j+2]===0){remap.push(-1);continue}
     let bucket=byX.get(p[j])
     if(!bucket)byX.set(p[j],bucket=[])
     let k=bucket.find(i=>p[j+1]===positions[i+1]&&p[j+2]===positions[i+2]&&
@@ -22,7 +25,7 @@ function indexPart(g){
   const source=g.index?.array
   for(let i=0;i<(source?.length??position.count);i+=3){
     const a=remap[source?source[i]:i],b=remap[source?source[i+1]:i+1],c=remap[source?source[i+2]:i+2]
-    if(a!==b&&b!==c&&a!==c)indices.push(a,b,c)
+    if(a>=0&&b>=0&&c>=0&&a!==b&&b!==c&&a!==c)indices.push(a,b,c)
   }
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
@@ -35,6 +38,11 @@ function form(key){
   let geo
   // Tiny repeated petals keep the same five-sided outline with one ring.
   if(key==='floret')geo=new T.SphereGeometry(1,5,2).scale(.866,1,.866)
+  else if(key==='crumb'){
+    // Five angular facets along each hemisphere of an Eco soil crumb.
+    geo=new T.SphereGeometry(1,5,2).toNonIndexed()
+    geo.computeVertexNormals()
+  }
   else if(key==='pin')geo=new T.CylinderGeometry(1,1,1,4)
   else{
     const data=forms[key]
@@ -49,21 +57,35 @@ function form(key){
 import {createAssetDescriptor,createMaterialDescriptor,sceneInstance,sceneSort} from './vendor/services.js'
 import * as T from './vendor/view.js'
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
-function frond([,c,x,y,z,a,l,w,rise,cuts],small,eco){
-  const pts=[],n=cuts?(eco?12:24):small?(eco?2:3):(eco?4:7)
+function frond([kind,c,x,y,z,a,l,w,rise,cuts],small,eco){
+  const pts=[],indices=[],n=cuts?(eco?12:24):small?(eco?2:3):(eco?4:7)
+  const vein=kind==='vein',ca=Math.cos(a),sa=Math.sin(a)
   function at(t,s){
-    let width=w*Math.pow(Math.sin(Math.PI*t),.66)
-    if(cuts&&Math.round(t*n)%4===3&&t>.24)width*=.29
-    const k=t*l,dy=t*rise+Math.sin(Math.PI*t)*l*.29
-    return [x+k*Math.cos(a)-Math.sin(a)*s*width,y+dy-Math.abs(s)*width*.52,z+k*Math.sin(a)+Math.cos(a)*s*width]
+    const arc=Math.sin(Math.PI*t)
+    let width=vein?w*(1-t):w*Math.pow(arc,.66)
+    // The same three notches survive a quality change, including the tip.
+    if(cuts&&Math.round(t*24)%8===6)width*=.29
+    const k=t*l,dy=t*rise+arc*l*.29
+    pts.push(x+k*ca-sa*s*width,y+dy+(vein?.011:-Math.abs(s)*width*.52),z+k*sa+ca*s*width)
+    return pts.length/3-1
   }
-  for(let i=0;i<n;i++)for(let side of [-1,1]){
-    const t=i/n,v=(i+1)/n,A=at(t,0),B=at(t,side),C=at(v,0),D=at(v,side)
-    // A tapered blade has one triangle, not two, at either tip.
-    if(i>0)pts.push(...A,...(side>0?B:C),...(side>0?C:B))
-    if(i+1<n)pts.push(...(side>0?B:C),...D,...(side>0?C:B))
+  if(vein){
+    for(let i=1;i<=11;i++){
+      const a=at(i/12,-1),b=at(i/12,1)
+      if(i>1)indices.push(a-2,b-2,a,b-2,b,a)
+    }
+  }else for(let side of [-1,1]){
+    // Share knots along each blade half. Split only the central crease.
+    let a=at(0,0),b=a
+    for(let i=1;i<=n;i++){
+      const c=at(i/n,0),d=i===n?c:at(i/n,side)
+      if(a!==b)indices.push(a,side>0?b:c,side>0?c:b)
+      if(c!==d)indices.push(side>0?b:c,d,side>0?c:b)
+      a=c;b=d
+    }
   }
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals()
+  const g=new T.BufferGeometry().setIndex(indices)
+  g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals()
   return g
 }
 export function assemble(asset,eco=false){
@@ -75,10 +97,10 @@ export function assemble(asset,eco=false){
       g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute([...p.slice(2,11),...p.slice(2,5),...p.slice(8,14)],3))
       g.computeVertexNormals()
-    }else if(kind==='frond')g=frond(p,asset.family==='grass'||asset.family==='flowers',eco)
+    }else if(kind==='frond'||kind==='vein')g=frond(p,asset.family==='grass'||asset.family==='flowers',eco)
     else if(kind==='beam'){
       const diff=vec(w-x,h-y,d-z)
-      g=form(eco&&rx<.04?'pin':'spar').scale(rx,diff.length()+.015,rx)
+      g=form(rx<.015||eco&&rx<.04?'pin':'spar').scale(rx,diff.length()+.015,rx)
       g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),diff.normalize()))
       g.translate((x+w)/2,(y+h)/2,(z+d)/2)
     }else{
@@ -86,9 +108,13 @@ export function assemble(asset,eco=false){
       if(kind==='oval'){
         const flower=asset.family==='flowers'
         const key=flower&&eco?'floret':flower||eco||Math.max(w,h,d)<.058?'petal':'oval'
-        g=form(key).scale(w,h,d)
+        g=form(key)
+        // Align the low-poly poles down each scallop rib so the fine tips
+        // retain their length and a turn cannot invert the highlight.
+        if(eco&&asset.family==='shell'&&d>2*w)g.rotateX(Math.PI/2)
+        g.scale(w,h,d)
       }
-      if(kind==='stone')g=new T.IcosahedronGeometry(1,0).scale(w,h,d)
+      if(kind==='stone')g=(eco&&asset.family==='bed'&&w<.1?form('crumb'):new T.IcosahedronGeometry(1,0)).scale(w,h,d)
       if(kind==='round'){
         const r=Math.max(w,d)
         const sides=eco?(r<.04?4:h<.05?6:7):(r<.095?9:16)
@@ -97,11 +123,16 @@ export function assemble(asset,eco=false){
       g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z)
     }
     if(!g.index||kind==='round')indexPart(g)
-    markPart(g,p,asset,groups.length)
+    markPart(g,kind==='vein'?['frond',...p.slice(1)]:p,asset,groups.length)
     g.deleteAttribute('uv')
     const colors=new Float32Array(g.attributes.position.count*3),col=new T.Color(c),pos=g.attributes.position
     for(let i=0;i<pos.count;i++){
-      const ambient=kind==='frond'?.86+.26*Math.min(1,Math.max(0,(pos.getY(i)-y+.8)/1.36)):.98
+      let ambient=kind==='frond'?.86+.26*Math.min(1,Math.max(0,(pos.getY(i)-y+.8)/1.36)):.98
+      // Darken the cut end grain and the vertical face of the soil roll.
+      if(asset.family==='pier'&&kind==='box'&&d>2&&Math.abs(g.attributes.normal.getZ(i))>.9)
+        ambient=pos.getY(i)<-.05?.34:.72
+      if(asset.family==='bed'&&kind==='quad'&&Math.max(Math.abs(pos.getX(i)),Math.abs(pos.getZ(i)))>.80)
+        ambient=.68
       colors[3*i]=col.r*ambient;colors[3*i+1]=col.g*ambient;colors[3*i+2]=col.b*ambient
     }
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3))

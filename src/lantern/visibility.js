@@ -13,7 +13,8 @@ export function visibleSphere(camera){
 }
 
 // The terrain is fixed. Cluster the original faces once, using bounds of
-// all three vertices, and draw visible clusters through one index buffer.
+// all three vertices. Store cells in row order, then change only the
+// visible ranges. A moving camera never rebuilds an index buffer.
 export function terrainWindow(geometry){
   const position=geometry.attributes.position,index=geometry.index
   const groups=new Map()
@@ -24,7 +25,9 @@ export function terrainWindow(geometry){
     groups.get(tile).push(a,index.array[i+1],index.array[i+2])
   }
   const cells=[]
-  for(const list of groups.values()){
+  let offset=0
+  for(const key of Array.from(groups.keys()).sort((a,b)=>a-b)){
+    const list=groups.get(key)
     let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
     for(const v of list){
       const x=position.getX(v),y=position.getY(v),z=position.getZ(v)
@@ -32,23 +35,27 @@ export function terrainWindow(geometry){
       x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)
     }
     const r=.5*Math.hypot(x1-x0,y1-y0,z1-z0)+.001
-    cells.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r,ids:new index.array.constructor(list)})
+    index.array.set(list,offset)
+    cells.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r,start:offset,end:offset+list.length})
+    offset+=list.length
   }
+  index.needsUpdate=true
+  const runs=geometry.groups
+  const pool=[]
   return visible=>{
-    let dirty=false
-    for(const cell of cells){
-      const show=visible(cell.x,cell.y,cell.z,cell.r)
-      if(cell.show!==show){cell.show=show;dirty=true}
+    let n=0,last=null
+    for(const c of cells){
+      if(!visible(c.x,c.y,c.z,c.r))continue
+      // A short bridge over a few clipped shore faces costs less than
+      // breaking the strip into two draws. No geometry changes ownership.
+      if(!last||c.start-last.start-last.count>288){
+        last=pool[n]??={materialIndex:0}
+        last.start=c.start
+        runs[n++]=last
+      }
+      last.count=c.end-last.start
     }
-    if(!dirty)return
-    let end=0
-    for(const cell of cells)if(cell.show){
-      index.array.set(cell.ids,end);end+=cell.ids.length
-    }
-    geometry.setDrawRange(0,end)
-    if(end){
-      index.clearUpdateRanges();index.addUpdateRange(0,end);index.needsUpdate=true
-    }
+    runs.length=n
   }
 }
 

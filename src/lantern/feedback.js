@@ -4,17 +4,24 @@ import * as T from './vendor/view.js'
 import {createVFXDescriptor,createComputeBufferDescriptor} from './vendor/services.js'
 import {random} from './world.js'
 const {sin,cos,PI}=Math
+// Reserve the rest of the point stream for the shell accents and steam.
+const capacity=76
 const styles={
   till:[0,.128,.53,13],plant:[1,.089,.49,8],harvest:[1,.166,.77,14],gather:[1,.135,.84,11],
   bite:[2,.107,.47,16],cast:[2,.068,.42,8],catch:[2,.14,.53,18],miss:[2,.069,.39,7],
   shell:[3,.18,.67,8],cook:[3,.18,.97,14],bell:[3,.19,.86,13],festival:[3,.23,1.32,26],ending:[3,.22,1.21,20]
+}
+const bursts=Object.create(null)
+for(const [trigger,[kind,size,durationSeconds,count]] of Object.entries(styles)){
+  const fx=createVFXDescriptor({kind:'burst',trigger,durationSeconds,payload:{count,compact:Math.ceil(count*.58)}})
+  bursts[trigger]={kind,size,duration:fx.durationSeconds,count:fx.payload.count,compact:fx.payload.compact}
 }
 export function feedback(scene,canvas,cabin,stacks,float){
   const buffer=createComputeBufferDescriptor({id:'feedback',elementCount:96,byteLength:1152,stride:12,usage:['vertex']})
   const part=()=>new T.Float32BufferAttribute(new Float32Array(buffer.byteLength/4),3)
   const marks=new T.BufferGeometry(),pos=part(),shape=part(),randomN=random(52027)
   marks.setAttribute('position',pos);marks.setAttribute('shape',shape)
-  const height={value:1}
+  const height={value:1},positions={start:0,count:0},shapes={start:0,count:0}
   const cloud=new T.Points(marks,new T.ShaderMaterial({
     uniforms:{height},transparent:true,depthWrite:false,
     vertexShader:`
@@ -54,35 +61,50 @@ export function feedback(scene,canvas,cabin,stacks,float){
       gl_FragColor=vec4(c,alpha*(1.-smoothstep(.72,1.,d)));
     }`}))
   cloud.frustumCulled=false;scene.add(cloud)
-  const pool=[]
+  const pool=Array.from({length:capacity},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,kind:0,size:0,age:0,duration:0}))
+  const kitchen={x:cabin.x+1.1,y:cabin.y+1.1,z:cabin.z+2.35}
+  let end=0,count=0,n=0
+  function point(x,y,z,id,width,phase){
+    pos.setXYZ(n,x,y,z);shape.setXYZ(n,id,width,phase);n++
+  }
   function emit(type,o,eco){
-    const [kind,size,duration,n]=styles[type]
-    const fx=createVFXDescriptor({kind:'burst',trigger:type,durationSeconds:duration,payload:{count:eco?Math.ceil(n*.58):n}})
+    const fx=bursts[type]
+    if(!fx)return
+    const {kind,size,duration}=fx,total=eco?fx.compact:fx.count
     if(kind===2)o=float.position
-    if(type==='cook'||type==='festival')o={x:cabin.x+1.1,y:cabin.y+1.1,z:cabin.z+2.35}
-    for(let i=0;i<fx.payload.count;i++){
+    if(type==='cook'||type==='festival')o=kitchen
+    for(let i=0;i<total;i++){
       const a=randomN()*PI*2,r=(randomN()*.72+.32)*(kind===3?1.74:1.06)
-      pool.push({x:o.x,y:(o.y??.74)+(kind===2?.03:.22),z:o.z,kind,size:size*(.71+randomN()*.61),
-        vx:r*cos(a),vy:1.06+randomN()*2.83,vz:r*sin(a),age:type==='till'?-.25:0,duration:fx.durationSeconds})
+      const v=pool[end]
+      v.x=o.x;v.y=(o.y??.74)+(kind===2?.03:.22);v.z=o.z
+      v.kind=kind;v.size=size*(.71+randomN()*.61)
+      v.vx=r*cos(a);v.vy=1.06+randomN()*2.83;v.vz=r*sin(a)
+      v.age=type==='till'?-.25:0;v.duration=duration
+      end=(end+1)%capacity
     }
-    if(pool.length>76)pool.splice(0,pool.length-76)
+    count=Math.min(capacity,count+total)
   }
   return ({s,dt,t,near,events,eco,reduced})=>{
     height.value=canvas.height
-    if(reduced)pool.length=0
-    else for(const {type} of events)if(Object.hasOwn(styles,type))emit(type,near||s,eco)
-    let n=0
-    function point(x,y,z,id,width,phase){
-      pos.setXYZ(n,x,y,z);shape.setXYZ(n,id,width,phase);n++
-    }
-    for(let i=pool.length-1;i>=0;i--){
-      const v=pool[i],age=v.age+=dt
-      if(age>=v.duration){pool.splice(i,1);continue}
+    if(reduced)count=0
+    else for(const {type} of events)emit(type,near||s,eco)
+    n=0
+    // Pack survivors toward the newest end, preserving alpha blend order.
+    let alive=0
+    for(let i=0;i<count;i++){
+      const index=(end+capacity-1-i)%capacity,v=pool[index],age=v.age+=dt
+      if(age>=v.duration)continue
+      if(i!==alive){
+        const dst=(end+capacity-1-alive)%capacity
+        pool[index]=pool[dst];pool[dst]=v
+      }
+      alive++
       if(age<0)continue
       const py=v.y+age*(v.vy-age*(v.kind===3?1.1:4.7))
       if(py<0)continue
       point(v.x+age*v.vx,py,v.z+age*v.vz,v.kind,v.size,age/v.duration)
     }
+    count=alive
     for(const m of stacks)if(m.visible){
       const a=reduced?.5:Math.max(0,sin(t*2.48+m.position.x))
       if(a>.1)point(m.position.x,m.position.y+.236,m.position.z,3,.245*a,.13)
@@ -96,7 +118,12 @@ export function feedback(scene,canvas,cabin,stacks,float){
       }
     }
     marks.setDrawRange(0,n)
-    pos.needsUpdate=shape.needsUpdate=true
+    if(n){
+      // The renderer clears the ranges after upload. Only stream live triples.
+      positions.count=shapes.count=n*3
+      pos.updateRanges[0]=positions;shape.updateRanges[0]=shapes
+      pos.needsUpdate=shape.needsUpdate=true
+    }
     cloud.visible=n!==0
   }
 }

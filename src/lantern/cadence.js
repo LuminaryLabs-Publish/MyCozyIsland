@@ -15,18 +15,20 @@ export function displayClock(hz){
 }
 export function frameBudget(touch){
   const target=touch?30:60
-  const scales=[touch?.56:.60,.69,.79,.9,1]
+  // The last-resort tier is only used under severe sustained pressure.
+  // The paper and text are always composed at their original resolution.
+  const scales=[touch?.47:.5,touch?.56:.60,.69,.79,.9,1]
   let mode,level,sum,elapsed,count,misses,recover,delay,retained
   function clear(){sum=elapsed=count=misses=retained=0}
   function reset(quality){
-    mode=quality;level=mode==='high'?4:mode==='low'?1:touch?2:3
+    mode=quality;level=mode==='high'?5:mode==='low'?2:touch?3:4
     clear();recover=delay=0
   }
   reset('auto')
   return {
     target, reset,
     get scale(){return scales[level]},
-    get compact(){return level<=1},
+    get compact(){return level<=2},
     // Canvas and world have separate budgets. Preserve paper grain and the
     // DOM at the output resolution while reducing 3D fragment work first.
     size(w,h,deviceRatio){
@@ -61,10 +63,12 @@ export function frameBudget(touch){
       recover=stable?recover+1:0
       if(delay>0)delay--
       if(slow&&level>0){
-        level=Math.max(0,level-(rate<target*.60?2:1))
+        // A single small miss should never take the last detail step.
+        const severe=rate<target*.68
+        level=Math.max(severe?0:1,level-(rate<target*.60?2:1))
         // Do not alternate tiers on a device at its limit.
         delay=12
-      }else if(!delay&&recover>=6&&level<4){
+      }else if(!delay&&recover>=6&&level<5){
         level++;recover=0
       }
       return before!==level

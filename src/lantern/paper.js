@@ -71,6 +71,7 @@ const deform=`
 vStroke=stroke;
 vWet=vec3(modelMatrix[3].xz,length(position.xz));
 #ifdef USE_INSTANCING
+ vWet.xy=instanceMatrix[3].xz;
  vStroke.xy+=fract(instanceMatrix[3].xz*.715);
 #endif
 float phase=clock*1.6+modelMatrix[3].x*1.92;

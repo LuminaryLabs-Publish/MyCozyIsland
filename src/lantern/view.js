@@ -67,7 +67,7 @@ export async function createView(game,canvas,source){
   const touch=matchMedia('(pointer:coarse)').matches||
     navigator.maxTouchPoints>0&&matchMedia('(hover:none)').matches
   const budget=frameBudget(touch)
-  const {assets,mesh,batch,breeze,ink,detail,geometryFor}=await library(engine,source)
+  const {assets,mesh,batch,breeze,ink,detail}=await library(engine,source)
   const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   const rig=describeSceneCamera({fov:50,near:.12,far:240})
@@ -176,7 +176,38 @@ export async function createView(game,canvas,source){
   batch(scene,'boulder',rocks)
   const lastView=new T.Matrix4()
   let density=1,frustumDirty=true
-  const fields=map.plots.map(o=>[place('bed',o.x,o.y,o.z),place('crop',o.x,o.y+.104,o.z)])
+  // The pose solver owns one logical base per plot. Present like bases in
+  // a single batch and rebuild only on a stage change, including mid-pour.
+  const fields=map.plots.map(o=>{
+    const anchor=mesh('bed')
+    anchor.position.set(o.x,o.y,o.z);anchor.updateMatrix()
+    return [anchor,place('crop',o.x,o.y+.104,o.z)]
+  })
+  const patches=assets.bed.map(g=>{
+    const m=new T.InstancedMesh(g,fields[0][0].material,fields.length)
+    m.castShadow=m.receiveShadow=true;m.layers.set(1)
+    scene.add(m)
+    return m
+  })
+  const stages=new Int8Array(fields.length).fill(-1)
+  function updatePatches(){
+    let dirty=false
+    for(let i=0;i<fields.length;i++){
+      const k=assets.bed.indexOf(fields[i][0].geometry)
+      if(stages[i]!==k){dirty=true;stages[i]=k}
+    }
+    if(!dirty)return
+    for(const m of patches)m.count=0
+    for(let i=0;i<fields.length;i++){
+      const m=patches[stages[i]]
+      m.setMatrixAt(m.count++,fields[i][0].matrix)
+    }
+    for(const m of patches){
+      m.visible=!!m.count
+      if(m.visible){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere()}
+    }
+    renderer.shadowMap.needsUpdate=true
+  }
   const farmer=new T.Group(),body=place(game.actor.creatureId,0,0,0,0,1,0,farmer)
   const limbs=[-1,1].map(s=>[place('leg',s*.146,.421,0,0,1,0,farmer),place('arm',s*.329,.891,0,0,1,0,farmer)])
   const animate=makeActing({place,scene,farmer,body,limbs,vec,assets,cabin})
@@ -208,13 +239,15 @@ export async function createView(game,canvas,source){
     walkingSun.enable(cameraState.quality!=='high')
     detail(scene,compact)
     env.detail(compact)
+    env.lean.value=compact?1:0
     drawSize.height=worldHeight
     ink.fastShadow.value=budget.scale<.9
     press.resize(w,h,worldWidth,worldHeight,samples)
     Object.assign(renderStats,{worldWidth,worldHeight,samples})
     const form=profile.forms[compact?1:0]
     density=form.metadata.density;frustumDirty=true
-    clouds.forEach((m,i)=>m.visible=i<clouds.length*form.metadata.sky)
+    const coverage=budget.scale<=.5?.39:form.metadata.sky
+    clouds.forEach((m,i)=>m.visible=i<clouds.length*coverage)
     renderer.shadowMap.needsUpdate=true
     Object.assign(renderStats,{ratio:renderer.getPixelRatio(),width:canvas.width,height:canvas.height,detail:form.id})
   }
@@ -235,9 +268,11 @@ export async function createView(game,canvas,source){
     env.night.value+=(aim-env.night.value)*(reduced?1:Math.min(dt*.75,1))
     sun.intensity=key.intensity-env.night.value*1.12
     sky.intensity=fill.intensity-env.night.value*.42
+    let growing=false
     for(let i=0;i<fields.length;i++){
       const b=s.beds[i],[base,crop]=fields[i]
-      base.geometry=geometryFor(assets.bed[b.stage===0?0:b.stage>=3?3:b.stage],budget.compact)
+      if(b.stage===3)growing=true
+      base.geometry=assets.bed[Math.min(3,b.stage)]
       crop.visible=b.stage>=2
       if(crop.visible){
         crop.geometry=assets.crop[b.crop]
@@ -259,6 +294,7 @@ export async function createView(game,canvas,source){
     env.eye.value.set(boat.position.x,boat.position.z)
     env.wakePower.value=reduced?0:Math.min(1,Math.abs(target-boat.position.x)*1.65)
     env.lamps.value=s.meals>3?1:0
+    env.lineOut.value=s.cast?1:0
     env.sun.value.set(menu?-.21:.032,menu?.096:.083,-1).normalize()
     float.visible=!!s.cast;float.position.y=s.cast>=1.6&&s.cast<=2.95?-.106+.036*sin(t*20):.014+.029*sin(t*3)
     gulls.forEach((m,i)=>{let a=t*.104+i*.46
@@ -274,8 +310,8 @@ export async function createView(game,canvas,source){
     }
     soak=reduced||menu?2:soak+dt
     ink.soil.value.z=soak
-    for(let i=0;i<limbs.length;i++)limbs[i][0].rotation.x=(i?1:-1)*swing*.68
     animate({s,near,events,t,dt,reduced,walking,menu,ending,swing,float,fields})
+    updatePatches()
     shadow.position.set(s.x,farmer.position.y+.006,s.z)
     ring.visible=!!near&&!menu&&!ending&&!s.cast
     if(near){
@@ -339,13 +375,16 @@ export async function createView(game,canvas,source){
     const settle=shadowTail>0&&shadowTail<=dt
     shadowTail=Math.max(0,shadowTail-dt)
     // Boat bob and crop sway are independent of camera and walker speed.
-    const redraw=local?changed||shadowTime>=(budget.compact?1.6:.55):
+    // The sun is fixed. Refresh static depth for actual cutovers, crop
+    // growth and the approaching hull. Wind and waves are vertex effects.
+    const travelingBoat=Math.abs(target-boat.position.x)>.045
+    const redraw=local?changed||settle||((growing||travelingBoat)&&shadowTime>=(budget.compact?1.6:.55)):
       dirty||settle||shadowTime>=(moving?1/24:.55)
     if(redraw)renderer.shadowMap.needsUpdate=true
     if(renderer.shadowMap.needsUpdate)shadowTime=0
     renderer.info.reset()
     // Camera yaw alone cannot change a world-space shadow. Sample the
-    // idle breathing pose with the island, and explicitly catch a turn
+    // resting pose with the island, and explicitly catch a turn
     // against an obstacle even if the boots have not translated.
     renderStats.actorShadow=local&&(renderer.shadowMap.needsUpdate||dirty||walking||
       s.cast>0||shadowTail>0||settle||farmer.rotation.y!==shadowYaw)

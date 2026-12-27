@@ -35,13 +35,8 @@ export function sculpt({family,variant:v,seed}){
       const yaw=a+rand()*.18,span=low?2.09+rand()*.61:1.57+rand()*.75
       const drape=low?-.77-rand()*.477:.37+rand()*.711
       leaf(bend,h,0,yaw,span,low?.517:.414,drape,low?pick([0x32843a,0x177446,0x5aa42d]):pick(greens.slice(2)),1)
-      // A continuous midrib sits just above the arched leaf. The centre
-      // strip follows the same knots as the flexible frond surface.
-      const rib=(n,side)=>{
-        const u=n/12,across=side*.026*(1-u)
-        return [bend+span*u*cos(yaw)-across*sin(yaw),h+drape*u+sin(u*PI)*span*.29+.009,span*u*sin(yaw)+across*cos(yaw)]
-      }
-      for(let n=1;n<11;n++)pieces.push(['quad',low?0x86b633:0xc3d43b,...rib(n,-1),...rib(n,1),...rib(n+1,1),...rib(n+1,-1)])
+      // The rib is one curved stroke with one paper seed from root to tip.
+      pieces.push(['vein',low?0x92be3e:0xcddd51,bend,h,0,yaw,span,.033,drape,0])
     })
     circle(4,a=>leaf(bend,h,0,a+.33,.74,.18,1.42,pick(greens.slice(2))))
   }
@@ -62,7 +57,11 @@ export function sculpt({family,variant:v,seed}){
     circle(16,a=>{rod(pine,[1.13*cos(a),6.1,1.13*sin(a)],[1.13*cos(a),6.65,1.13*sin(a)],.024)
       rod(pine,[1.13*cos(a),6.65,1.13*sin(a)],[1.13*cos(a+PI/8),6.65,1.13*sin(a+PI/8)],.034)})
     circle(8,a=>rod(pine,[.7*cos(a),6,.7*sin(a)],[.7*cos(a),7.22,.7*sin(a)],.044))
-    tub(0x4c9c9a,0,6.63,0,.52,1);tub(pine,0,7.18,0,.98,.15);tub(red,0,7.54,0,1.03,.65,.13)
+    tub(0x56b1a7,0,6.63,0,.52,1)
+    // Dark rail and a brass reflector around the glass keep the beacon
+    // legible against both pink clouds and the evening blue.
+    tub(0xf6b443,0,6.246,0,.635,.056)
+    tub(0x123f44,0,7.18,0,.98,.15);tub(red,0,7.54,0,1.03,.65,.13)
     circle(8,a=>rod(0xb2341d,[.929*cos(a),7.284,.929*sin(a)],[.125*cos(a),7.872,.125*sin(a)],.023))
     tub(gold,0,8,0,.052,.44);ball(gold,0,8.2,0,.107,.107,.107)
     tub(0xf8c981,0,.407,0,1.452,.114,1.367)
@@ -145,7 +144,11 @@ export function sculpt({family,variant:v,seed}){
       box(bark,3.4,-.27,s*.72,7.2,.25,.21)
       for(let i=0;i<5;i++){
         const x=i*1.65+.21
-        tub(wood,x,-.36,s, .118,1.61)
+        // The water surface is at -.63 in pier space. Keep a wet tide
+        // mark above it and continue the post below the water plane.
+        tub(wood,x,.0075,s,.118,.875)
+        tub(0x674137,x,-.65,s,.119,.448)
+        tub(0x558377,x,-.444,s,.122,.052)
         for(let j=0;j<3;j++)tub(cream,x,.22+j*.055,s,.136,.043)
         tub(boards[1],x,.46,s,.14,.07)
         if(i===4)bulb(x,.644,s)
@@ -162,7 +165,7 @@ export function sculpt({family,variant:v,seed}){
     for(const side of [-1,1]){
       const rail=(t,y,scale)=>[t*2.08,y+.13*t*t,side*.84*(1-t*t)*scale]
       for(let i=0;i<20;i++){
-        const a=i*.1-1,b=a+.1
+        const a=i/10-1,b=(i+1)/10-1
         for(const [y,z,w,h,c] of [[-.24,.62,.19,1,jade],[.19,1,.33,1,cream],[.33,1,.48,1,pine],[.48,1,.48,0,wood]])
           pieces.push(['quad',c,...rail(a,y,z),...rail(b,y,z),...rail(b,w,h),...rail(a,w,h)])
         rod(boards[1],rail(a,.48,1),rail(b,.48,1),.047)
@@ -232,6 +235,9 @@ export function sculpt({family,variant:v,seed}){
     tub(0xcf3825,0,1.657,0,.402,.114,.385)
     tub(0xec5831,0,1.697,0,.392,.021,.386)
     for(let k=0;k<3;k++)tub(0xffdf77,0,1.517+.031*k,0,.621-.075*k,.009,.603-.075*k)
+    // Folded tails break up the broad back of the brim in the travel view.
+    for(const s of [-1,1])box(s>0?0xb72f24:red,s*.071,1.613,-.421,.092,.173,.031,.86,0,s*.57)
+    ball(gold,0,1.661,-.405,.053,.051,.034)
     circle(22,(a,i)=>{
       const p=(r,h,j)=>[cos(a+j)*r,h,sin(a+j)*r]
       rod(i%2?0xef9927:0xffda76,p(.525,1.555,0),p(.596,1.53,.051),.009)
@@ -307,8 +313,8 @@ export function sculpt({family,variant:v,seed}){
   if(family==='float'){
     tub(bark,0,.032,0,.022,.36)
     tub(cream,0,.023,0,.036,.172,.093)
-    tub(red,0,.182,0,.092,.15,.041)
-    tub(gold,0,.113,0,.099,.026)
+    tub(0xf23f24,0,.182,0,.092,.15,.041)
+    tub(0x193c43,0,.113,0,.101,.031)
     rod(bark,[0,.216,0],[0,.326,0],.013)
     ball(gold,0,.32,0,.03,.031,.031)
   }
@@ -446,9 +452,14 @@ export function sculpt({family,variant:v,seed}){
       }
     }
     const n=8,rows=v?12:6
+    // Cluster the outside sample rows against the boards. A raised roll
+    // of earth slopes back down where it meets the inside of the frame.
+    const station=(i,n)=>i===0?-.832:i===n?.832:.706*(2*(i-1)/(n-2)-1)
     const surface=Array.from({length:rows+1},(_,j)=>Array.from({length:n+1},(_,i)=>{
-      const x=i*1.664/n-.832,z=j*1.666/rows-.833
-      const height=.101+(j%2&&v?.037:.002)+rand()*.013
+      const x=station(i,n),z=station(j,rows)
+      const edge=i===0||i===n||j===0||j===rows
+      const lip=i===1||i===n-1||j===1||j===rows-1
+      const height=.098+(edge?0:lip?.031+(v?.009:0):j%2&&v?.037:.005)+rand()*.013
       return [x,height,i===0||i===n?z:z+.021*sin(i*1.13+j*8.2)]
     }))
     for(let j=0;j<rows;j++)for(let i=0;i<n;i++){

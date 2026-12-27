@@ -29,30 +29,42 @@ export function valid(s,map){
     list(s.shell,map.stations.length,positive)&&list(s.beds,12,b=>b&&count(b.stage)&&b.stage<=4&&
       (b.stage<2?b.crop===-1:count(b.crop)&&b.crop<4)&&positive(b.wait))
 }
-export function load(storage,map){
-  let status='new'
+function snapshot(storage,map){
+  let status='new',original=null
   for(const k of [key,key+'.backup']){
     try{
       const raw=storage.getItem(k)
+      if(k===key)original=raw
       if(raw===null)continue
       const s=JSON.parse(raw)
-      if(valid(s,map))return {s:{...s,cast:0},status:k===key?'saved':'backup'}
+      if(valid(s,map))return {s:{...s,cast:0},status:k===key?'saved':'backup',original}
       status='invalid'
     }catch{status='unavailable'}
   }
-  return {s:fresh(map),status}
+  return {s:fresh(map),status,original}
+}
+export function load(storage,map){
+  const {s,status}=snapshot(storage,map)
+  return {s,status}
+}
+function write(storage,s,map,reset,old){
+  if(!valid(s,map))return null
+  const data=JSON.stringify({...s,cast:0})
+  // A second save from a panel or page hide must keep the last distinct backup.
+  if(old!==data){
+    if(!reset&&old){
+      let p
+      try{p=JSON.parse(old)}catch{}
+      if(valid(p,map))storage.setItem(key+'.backup',old)
+    }
+    storage.setItem(key,data)
+    if(storage.getItem(key)!==data)return null
+  }
+  if(reset)storage.removeItem(key+'.backup')
+  return data
 }
 export function persist(storage,s,map,reset=false){
-  if(!valid(s,map))return false
-  try{
-    const old=storage.getItem(key)
-    if(reset)storage.removeItem(key+'.backup')
-    else if(old){let p;try{p=JSON.parse(old)}catch{}
-      if(valid(p,map))storage.setItem(key+'.backup',old)}
-    const data=JSON.stringify({...s,cast:0})
-    storage.setItem(key,data)
-    return storage.getItem(key)===data
-  }catch{return false}
+  try{return write(storage,s,map,reset,storage.getItem(key))!==null}catch{return false}
 }
 export const recipe=s=>orders[s.meals===0?0:1+(s.meals-1)%3]
 export const missing=s=>recipe(s).need.map((n,i)=>Math.max(0,n-s.bag[i]))
@@ -97,9 +109,12 @@ export function prompt(s,o){
   if(o.kind==='palm')return s.palm[o.id]?'Coconuts · '+Math.ceil(s.palm[o.id])+'s':'Gather coconuts'
   return {kitchen:'Cook '+recipe(s).name,beacon:s.lit?'Ring the bell':'Light the tower',fish:'Cast a line',shell:'Pick up shell'}[o.kind]
 }
+function cool(arr,dt){
+  for(let i=0;i<arr.length;i++)if(arr[i]>0)arr[i]=Math.max(0,arr[i]-dt)
+}
 function grow(s,dt,emit){
   s.time+=dt
-  for(const arr of [s.palm,s.shell])for(let i=0;i<arr.length;i++)if(arr[i]>0)arr[i]=Math.max(0,arr[i]-dt)
+  cool(s.palm,dt);cool(s.shell,dt)
   for(const b of s.beds)if(b.stage===3){
     b.wait=Math.max(0,b.wait-dt)
     if(!b.wait){b.stage=4;emit('ripe',crops[b.crop]+' is ready')}
@@ -157,14 +172,15 @@ export async function createGame(source,{storage,models=[],seed=1967}={}){
   const {island:map}=await engine.n.sequence.run(source,{seed})
   assertPortableValue(map,'Island')
   const actor=createCharacterDescriptor({id:'gardener',creatureId:'farmer',status:'active',bindings:{motionActorId:'walker',poseId:'stride'}})
-  const saved=storage?load(storage,map):{s:fresh(map),status:'new'}
-  let original=null,conflict=false
-  try{original=storage?.getItem(key)}catch{}
+  const saved=storage?snapshot(storage,map):{s:fresh(map),status:'new'}
+  let original=saved.original,conflict=false
   function commit(s,reset=false){
+    if(!storage||conflict)return false
     try{
-      if(storage?.getItem(key)!==original){conflict=true;return false}
-      if(!persist(storage,s,map,reset))return false
-      original=storage.getItem(key);return true
+      if(storage.getItem(key)!==original){conflict=true;return false}
+      const data=write(storage,s,map,reset,original)
+      if(data===null)return false
+      original=data;return true
     }catch{return false}
   }
   const State=defineResource('island.save'), control={x:0,z:0,commands:[],events:[]}

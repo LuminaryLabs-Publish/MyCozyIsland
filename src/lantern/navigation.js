@@ -1,4 +1,4 @@
-import {walkable,onLand,distance} from './world.js'
+import {walkable,onLand} from './world.js'
 import {nearest} from './game.js'
 
 // A 32 cm grid covers the Atoll, including the eastern pier (x < 15.9).
@@ -7,7 +7,8 @@ const step=.32,extent=50,width=extent*2+1,size=width*width
 const X=i=>(i%width-extent)*step,Z=i=>(Math.floor(i/width)-extent)*step
 const index=(x,z)=>(Math.round(z/step)+extent)*width+Math.round(x/step)+extent
 const offsets=[1,-1,width,-width,width+1,-width-1,width-1,1-width]
-const diagonal=step*Math.SQRT2
+const diagonal=step*Math.SQRT2,stride=4.5/60,deadzone=stride*.01
+const straight=[]
 
 // The walker resolves X before Z. Check the whole swept box against each
 // footprint and keep diagonal links on shore, even at the mouth of the pier.
@@ -17,21 +18,60 @@ function clears(map,x,z,u,v){
     const dx=Math.max(0,left-o.x,o.x-right),dz=Math.max(0,top-o.z,o.z-bottom)
     if(dx*dx+dz*dz<=(o.r+.24)**2)return false
   }
-  return (x===u||z===v||onLand(x,v)&&onLand(u,z))&&onLand((x+u)/2,(z+v)/2)
+  return Math.max(x*x,u*u)+Math.max(z*z,v*v)<64||
+    (x===u||z===v||onLand(x,v)&&onLand(u,z))&&onLand((x+u)/2,(z+v)/2)
 }
 
 // Off-grid starts and taps can sit on a curved bank or against a trunk.
 // Check their actual X-then-Z strides. The whole cell's bounding box may
 // overlap a footprint even when each individual stride is safe.
 function connects(map,x,z,u,v){
-  const d=Math.hypot(u-x,v-z),stride=4.5/60
+  // The inner eight metres of the Atoll have no shoreline. There, one
+  // conservative box test certifies all strides of a clear connection.
+  if(Math.max(x*x,u*u)+Math.max(z*z,v*v)<64&&clears(map,x,z,u,v))return true
+  const d=Math.hypot(u-x,v-z)
   let a=x,b=z
-  for(let t=stride;t<d+stride;t+=stride){
-    const k=Math.min(1,t/d),c=x+(u-x)*k,e=z+(v-z)*k
+  for(let t=0;t<d;t+=stride){
+    const k=Math.min(1,(t+stride)/d),c=x+(u-x)*k,e=z+(v-z)*k
     if(!onLand(c,b)||!onLand(c,e)||!clears(map,a,b,c,e))return false
     a=c;b=e
   }
   return true
+}
+
+// A legal save can sit between two touching footprints, where no one-bend
+// path reaches a grid node. Work outwards from that exact point in bounded
+// axis steps. Each leg also works in reverse for a tap inside the gap.
+function narrowExit(map,x,z,u,v){
+  const bends=[]
+  let previousAxis
+  for(let n=0;n<16;n++){
+    let dx=u-x,dz=v-z
+    while(Math.max(Math.abs(dx),Math.abs(dz))>=deadzone){
+      if(previousAxis!=='x'&&Math.abs(dx)%stride>=deadzone&&connects(map,x,z,x+dx,z)){
+        x+=dx;previousAxis='x';break
+      }
+      if(previousAxis!=='z'&&Math.abs(dz)%stride>=deadzone&&connects(map,x,z,x,z+dz)){
+        z+=dz;previousAxis='z';break
+      }
+      dx*=.5;dz*=.5
+    }
+    if(x===u&&z===v)return bends
+    if(Math.max(Math.abs(dx),Math.abs(dz))<deadzone)return null
+    bends.push({x,z})
+  }
+  return null
+}
+
+// Near a concave bank a direct approach can fail. Try a single right-angle
+// bend, checking both legs, and record the chosen shape for reconstruction.
+function connection(map,x,z,u,v){
+  if(connects(map,x,z,u,v))return straight
+  // A turn cannot rely on the last fraction of a stride if the walker
+  // would skip it as below the 1% input deadzone.
+  if(Math.abs(x-u)%stride>=deadzone&&connects(map,x,z,u,z)&&connects(map,u,z,u,v))return [{x:u,z}]
+  if(Math.abs(z-v)%stride>=deadzone&&connects(map,x,z,x,v)&&connects(map,x,v,u,v))return [{x,z:v}]
+  return null
 }
 
 // Build only the part of this factory's graph the player actually visits.
@@ -104,20 +144,32 @@ function frontier(){
 
 // Preserve every bend, including the two off-grid connections. Keeping all
 // intermediate points would brake the walker every 32 cm on a straight.
-function trace(parent,i,start,goal){
-  const path=goal.kind?[]:[{x:goal.x,z:goal.z}]
-  while(i>=0){
-    const p={x:X(i),z:Z(i)}
-    i=parent[i]
-    const prev=i<0?start:{x:X(i),z:Z(i)},next=path.at(-1)
-    const x=p.x-prev.x,z=p.z-prev.z
-    if(!x&&!z)continue
-    if(next){
-      const u=next.x-p.x,v=next.z-p.z
-      if(Math.abs(x*v-z*u)<1e-10&&x*u+z*v>=0)continue
+function trace(parent,i,start,goal,arrival,departures){
+  const path=[]
+  function append(x,z){
+    const p=path.at(-1),q=path.at(-2)
+    if(p&&p.x===x&&p.z===z)return
+    if(q){
+      const u=p.x-q.x,v=p.z-q.z,a=x-p.x,b=z-p.z
+      if(Math.abs(u*b-v*a)<1e-10&&u*a+v*b>=0)path.pop()
     }
-    path.push(p)
+    path.push({x,z})
   }
+  if(!goal.kind){
+    append(goal.x,goal.z)
+    for(const p of arrival)append(p.x,p.z)
+  }
+  while(i>=0){
+    append(X(i),Z(i))
+    i=parent[i]
+    // Negative parents identify the off-grid link used to enter the grid.
+    if(i<0){
+      const bends=departures[-1-i]
+      for(let k=bends.length-1;k>=0;k--)append(bends[k].x,bends[k].z)
+    }
+  }
+  append(start.x,start.z)
+  path.pop()
   return path.reverse()
 }
 
@@ -125,41 +177,59 @@ function trace(parent,i,start,goal){
 // search. Neither the graph nor the frontier is part of the saved game.
 export function createNavigator(map){
   const grid=graph(map),open=frontier()
+  const departures=new Array(9)
   let start,goal,reach,pending=false
   function request(s,target){
     start=s;goal=target;pending=true
-    reach=target.kind==='plot'||target.kind==='shell'?.67:1.12
+    reach=(target.kind==='plot'||target.kind==='shell') ? .67 : 1.12
   }
   function cancel(){start=goal=undefined}
   function arrived(x,z){
     const d=Math.hypot(x-goal.x,z-goal.z)
-    return goal.kind?d<reach&&nearest({x,z,shell:start.shell},map)===goal:
-      d<=diagonal&&connects(map,x,z,goal.x,goal.z)
+    if(goal.kind)return d<reach&&nearest({x,z,shell:start.shell},map)===goal
+    return d<=1.5*diagonal&&(connection(map,x,z,goal.x,goal.z)||narrowExit(map,goal.x,goal.z,x,z))
   }
   function finish(path){cancel();return path}
   function advance(maxNodes=64){
     if(!goal)return
     // Keep the node limit even on fast machines. Also yield early during
     // cold graph discovery, where terrain and collision queries cost more.
-    const deadline=performance.now()+1
+    const deadline=performance.now()+.8
     if(pending){
       pending=false
       if(!walkable(map,start.x,start.z)||!goal.kind&&!walkable(map,goal.x,goal.z)||
         goal.kind==='shell'&&start.shell[goal.id])return finish(null)
-      if(arrived(start.x,start.z))return finish(goal.kind||!distance(start,goal)?[]:[{x:goal.x,z:goal.z}])
+      const direct=arrived(start.x,start.z)
+      if(direct)return finish(trace(open.parent,-1,start,goal,direct))
       open.reset()
       const center=index(start.x,start.z)
+      let linked=false
       for(let k=-1;k<8;k++){
         const i=k<0?center:center+offsets[k],x=X(i),z=Z(i)
-        if(grid.legal(i)&&connects(map,start.x,start.z,x,z))
-          open.offer(i,-1,Math.hypot(x-start.x,z-start.z),goal)
+        if(!grid.legal(i))continue
+        const shape=connection(map,start.x,start.z,x,z)
+        if(!shape)continue
+        departures[k+1]=shape
+        const g=!shape.length?Math.hypot(x-start.x,z-start.z):Math.abs(x-start.x)+Math.abs(z-start.z)
+        open.offer(i,-2-k,g,goal)
+        linked=true
+      }
+      if(!linked)for(let k=-1;k<8;k++){
+        const i=k<0?center:center+offsets[k],x=X(i),z=Z(i)
+        if(!grid.legal(i))continue
+        departures[0]=narrowExit(map,start.x,start.z,x,z)
+        if(departures[0]){
+          open.offer(i,-1,Math.abs(x-start.x)+Math.abs(z-start.z),goal)
+          break
+        }
       }
     }
     for(let n=0;n<maxNodes;n++){
-      if(n%8===0&&performance.now()>=deadline)return
+      if(n%4===0&&performance.now()>=deadline)return
       const i=open.pop()
       if(i<0)return finish(null)
-      if(arrived(X(i),Z(i)))return finish(trace(open.parent,i,start,goal))
+      const arrival=arrived(X(i),Z(i))
+      if(arrival)return finish(trace(open.parent,i,start,goal,arrival,departures))
       const links=grid.neighbors(i)
       for(let k=0;k<8;k++)if(links&(1<<k))
         open.offer(i+offsets[k],i,open.cost[i]+(k<4?step:diagonal),goal)

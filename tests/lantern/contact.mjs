@@ -3,6 +3,7 @@ import * as T from '../../src/lantern/vendor/view.js'
 import {assemble} from '../../src/lantern/geometry.js'
 import {sculpt} from '../../src/lantern/models.js'
 import {makeActing} from '../../src/lantern/acting.js'
+import {floor} from '../../src/lantern/world.js'
 const vec=(...a)=>new T.Vector3(...a)
 const scene=new T.Scene()
 const assets={}
@@ -68,3 +69,69 @@ assert(checks>=980&&dist<1e-6)
 assert(seenWater&&seenRing&&seenTable)
 assert(maxReach<1.4)
 console.log(checks,'hand and line checks. Max endpoint error',dist,'max upper arm scale',maxReach)
+
+// Inspect the actual rendered vertices after parent transforms. A curve
+// exercises yaw changes during a stance as well as the move to a new step.
+function bottom(mesh){
+ const p=mesh.geometry.attributes.position
+ let k=0
+ for(let i=1;i<p.count;i++)if(p.getY(i)<p.getY(k))k=i
+ return vec().fromBufferAttribute(p,k)
+}
+const sole=bottom(limbs[0][0]),hoe=farmer.children.find(m=>m.name==='hoe'),edge=bottom(hoe)
+const walker={steps:0,x:0,z:0,time:12,meals:0,lit:false,cast:0,beds:[{stage:1,crop:-1}]}
+function pose(yaw,walking,dt,near=null,events=[],reduced=false){
+ farmer.position.set(walker.x,floor(walker.x,walker.z)+.04,walker.z)
+ farmer.rotation.y=yaw
+ body.position.y=0
+ animate({s:walker,near,events,t:walker.time,dt,reduced,walking,menu:false,ending:false,
+   swing:walking?Math.sin(walker.steps*4.4):0,float,fields})
+ scene.updateMatrixWorld(true)
+}
+let planted=0,travelError=0,strikes=0
+for(const rate of [30,60])for(const pier of [false,true]){
+ const dt=1/rate,previous=[null,null]
+ for(let frame=0;frame<rate;frame++){
+   const d=frame*dt*(pier?3.1:4.5),a=pier?Math.PI/2:d/2.4
+   walker.steps=d
+   walker.x=pier?12.4+d:2.4*(1-Math.cos(a))
+   walker.z=pier?1.5:2.4*Math.sin(a)
+   pose(a,true,dt)
+   for(let i=0;i<2;i++){
+     const v=sole.clone().applyMatrix4(limbs[i][0].matrixWorld)
+     const height=v.y-floor(v.x,v.z)
+     assert(height>=-1e-6&&height<.09,'boot above ground during stride')
+     if(Math.abs(height)<1e-7){
+       if(previous[i]){
+         travelError=Math.max(travelError,v.distanceTo(previous[i]))
+         planted++
+       }
+       previous[i]=v
+     }else previous[i]=null
+   }
+ }
+ pose(0,false,dt)
+ for(const [leg] of limbs){
+   actual.copy(sole).applyMatrix4(leg.matrixWorld)
+   assert(Math.abs(actual.y-floor(actual.x,actual.z))<1e-6,'both feet down after release')
+ }
+}
+assert(planted>60&&travelError<1e-6)
+const plot={kind:'plot',x:0,y:floor(0,0),z:0,id:0}
+for(let step=0;step<=32;step++)for(const reduced of [false,true]){
+ const radius=step*.05
+ const yaw=radius*2.2
+ walker.x=-Math.sin(yaw)*radius;walker.z=-Math.cos(yaw)*radius
+ for(let frame=0;frame<28;frame++){
+   pose(yaw,false,1/60,plot,frame?[]:[{type:'till'}],reduced)
+   for(const [,upper] of limbs)maxReach=Math.max(maxReach,upper.scale.y)
+   if(frame===21){
+     actual.copy(edge).applyMatrix4(hoe.matrixWorld)
+     assert(hoe.visible&&Math.abs(actual.y-plot.y-.125)<1e-6,'blade reaches the soil')
+     assert(Math.max(Math.abs(actual.x),Math.abs(actual.z))<.832,'blade stays inside the bed')
+     strikes++
+   }
+ }
+}
+assert(maxReach<1.4)
+console.log({planted,travelError,strikes,maxReach})

@@ -69,7 +69,7 @@ let views=0
 for(const compact of [false,true]){
   water.detail(compact)
   const g=land.geometry,q=g.attributes.position,original=g.index.array.slice()
-  const clip=terrainWindow(g),faces=new Set()
+  const clip=terrainWindow(g),faces=new Set(),stable=g.index.version
   const key=(a,i)=>(a[i]*65536+a[i+1])*65536+a[i+2]
   const seen=new Uint8Array(q.count)
   for(const aspect of [390/844,16/9])for(const radius of [6,17])for(let i=0;i<12;i++){
@@ -78,10 +78,17 @@ for(const compact of [false,true]){
     camera.position.set(3+radius*Math.sin(angle),radius*.54,2+radius*Math.cos(angle))
     camera.lookAt(3,1,2);camera.updateMatrixWorld()
     clip(visibleSphere(camera))
-    const n=g.drawRange.count
+    const n=g.groups.reduce((sum,r)=>sum+r.count,0)
     assert(n>0&&n<=original.length)
     faces.clear()
-    for(let j=0;j<n;j+=3)faces.add(key(g.index.array,j))
+    let end=0
+    for(const run of g.groups){
+      assert(run.start>=end&&run.count%3===0&&run.start%3===0)
+      end=run.start+run.count
+      assert(end<=original.length)
+      for(let j=run.start;j<end;j+=3)faces.add(key(g.index.array,j))
+    }
+    assert.equal(faces.size,n/3)
     for(let j=0;j<q.count;j++){
       v.fromBufferAttribute(q,j).project(camera)
       seen[j]=Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))<=1
@@ -95,7 +102,9 @@ for(const compact of [false,true]){
     views++
   }
   clip(()=>true)
-  assert.equal(g.drawRange.count,original.length)
+  assert.equal(g.groups.length,1)
+  assert.equal(g.groups[0].count,original.length)
+  assert.equal(g.index.version,stable)
 }
 const clump=new T.InstancedMesh(assets.grass[0],mesh('grass').material,12)
 for(let i=0;i<12;i++)clump.setMatrixAt(i,new T.Matrix4().makeTranslation(i,0,2))

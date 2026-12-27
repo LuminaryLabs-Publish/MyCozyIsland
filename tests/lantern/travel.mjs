@@ -1,3 +1,4 @@
+import './routing.mjs'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
 import {createGame,nearest,valid} from '../../src/lantern/game.js'
@@ -18,10 +19,11 @@ function walk(o){
   }
   let n=0
   for(const p of waypoints){
-    while(distance(s(),p)>=.009){
-      const d=Math.max(4.5/60,distance(s(),p))
+    while(distance(s(),p)>=.00075){
+      const {steps}=s(),left=distance(s(),p),d=Math.max(4.5/60,left)
       api.move((p.x-s().x)/d,(p.z-s().z)/d);tick()
       assert(valid(s(),map))
+      assert(Math.abs(s().steps-steps-Math.min(4.5/60,left))<1e-8,'route slowed or slipped')
       assert(++n<1000,'stuck on '+JSON.stringify([o,p,s().x,s().z]))
     }
   }

@@ -36,3 +36,19 @@ for(let i=0;i<3;i++){walk(map.plots[8+i]);assert.equal(use(),'harvest')}
 walk(map.stations[0]);assert.equal(use(),'cook')
 walk(map.stations[1]);assert.equal(use(),'ending')
 console.log('Walked all sites and finished the campaign.',s().steps.toFixed(1),'metres')
+// No resource injection. Cook the additional recipes from the same saved garden.
+for(let meal=2;meal<=4;meal++){
+  for(let i=0;i<3;i++){
+    walk(map.plots[i]);api.command(i);use();use();use()
+  }
+  walk(map.palms[meal]);assert.equal(use(),'gather')
+  walk(map.stations[2]);assert.equal(use(),'cast')
+  for(let i=0;i<125;i++)tick()
+  assert.equal(use(),'catch')
+  for(let i=0;i<1700;i++)tick()
+  for(let i=0;i<3;i++){walk(map.plots[i]);assert.equal(use(),'harvest')}
+  walk(map.stations[0]);assert.equal(use(),meal===4?'festival':'cook')
+  assert.equal(s().meals,meal)
+}
+assert(s().lit&&valid(s(),map))
+console.log('Cooked every postgame dish from grown, gathered and caught ingredients.')

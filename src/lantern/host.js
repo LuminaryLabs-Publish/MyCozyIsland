@@ -51,9 +51,9 @@ async function boot(){
     drag=null;held.clear();axis.x=axis.z=0;knob.style.transform='';path=[];api.move(0,0)
   }
   function save(){
-    if(mode==='menu')return
+    if(mode==='menu'||mode==='panel'&&returnTo==='menu')return
     const ok=api.save()
-    if(saving&&!ok)toast('Storage unavailable · Progress lasts this session',5)
+    if(saving&&!ok)toast(api.conflict()?'Another tab saved first. This tab is now session only.':'Storage unavailable · Progress lasts this session',5)
     saving=ok;saved=true;lastSave=api.read().time
   }
   function title(){
@@ -93,7 +93,7 @@ async function boot(){
   function settings(){
     if(mode==='ending')return
     const live=mode==='play'||mode==='panel'&&returnTo==='play'
-    if(live)save()
+    if(live&&mode==='play')save()
     dialog('Island settings',
       '<p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Drag to turn, use Q / R to rotate or scroll to zoom.</p>'+
       '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are unlimited. Opening the journal puts your fishing line away.</p>'+
@@ -109,7 +109,12 @@ async function boot(){
     el('audio').onclick=e=>{el('sound').click();e.target.textContent=prefs.sound?'On':'Off'}
     el('back').onclick=close
     if(live)el('home').onclick=()=>{panel.close();title()}
-    if(saved)el('reset').onclick=()=>{
+    if(api.conflict()){
+      panel.insertAdjacentHTML('beforeend','<p>Another tab has changed this garden. Reload to open the latest save. Changes in this tab will be lost.</p>'+button('latest','Load latest save','secondary wide'))
+      el('latest').onclick=()=>location.reload()
+      el('reset')?.remove()
+    }
+    if(saved&&!api.conflict())el('reset').onclick=()=>{
       dialog('Start over?','<p>This replaces the current garden, supplies and lantern supper progress.</p>'+button('keep','Keep this island','primary wide')+button('replace','Replace this island','link'))
       el('keep').onclick=close
       el('replace').onclick=()=>{
@@ -164,6 +169,11 @@ async function boot(){
   }
   el('journal').onclick=()=>{save();journal()}
   function ending(){
+    if(api.read().meals===4){
+      dialog('A table for everyone','<p>Four dishes, four stories. The crew has hung lanterns on the pier so no one has to walk home in the dark.</p><p>Your garden stays open. Revisit the cottage to cook for another crossing.</p>'+button('stay','Stay on the island','primary wide'),'All recipes complete')
+      el('stay').onclick=close
+      return
+    }
     dialog('Welcome home','<p>The light guides the sailboat into the cove. The first supper is on the table, and someone has left a note under your bowl.</p><p>“Keep a place for us tomorrow. We’ll bring the stories.”</p><p>'+api.read().harvest.reduce((a,b)=>a+b,0)+' crops gathered · 1 lantern restored</p>'+button('stay','Keep gardening','primary wide')+button('exit','Return to title','link'),'Lantern supper complete')
     el('stay').onclick=close;el('exit').onclick=()=>{panel.close();title()}
   }
@@ -266,7 +276,7 @@ async function boot(){
       if((toastTime-=dt)<=0)el('toast').textContent=''
       for(const event of feedback){
         audio.fx(event.type);toast(event.text,event.type==='info'?3.5:2.2)
-        if(event.type==='ending'){
+        if(event.type==='ending'||event.type==='festival'){
           wipe();mode='ending';endingTime=cs.reduced?.1:4.2
           el('hud').hidden=true
         }

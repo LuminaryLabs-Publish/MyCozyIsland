@@ -27,3 +27,5 @@ Run `npm test` with Node 22 or later. Tests use the same checked-in runtime as t
 * To regenerate the vendor files in a clean checkout, install esbuild 0.28.2, three 0.185.0, @fontsource-variable/fraunces 6.0.1 and @fontsource-variable/nunito 6.0.1 with npm using --no-save. Place a checkout of the pinned NexusEngine source at node_modules/nexusengine, then run `npm run vendor`. No generated bundle is fetched during play.
 
 The island theme is an original instrumental created for this game using Sound. The browser synthesizes surf and action effects. Earlier technical notes under .agent describe the previous edition.
+
+See the [review log](production/reviews.md). The browser tests in tests/lantern use Python Playwright, ISLAND_URL for the served directory and CHROMIUM for the browser executable. They control animation time and do not grant items or replace game rules.

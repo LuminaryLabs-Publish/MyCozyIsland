@@ -25,3 +25,9 @@ The touch test passed with localStorage deliberately unavailable, including mana
 The title submitted more than 300,000 triangles, including high-resolution tiny petals. Eco only changed render scale. Reduce invisible tessellation, keep denser flora in the high profile, thin background cover in Eco, and restore every setting on recovery. Check actual frame counts and the drawing buffer after a resize.
 
 Nexus Authoring now evaluates reusable box, petal, oval and spar forms at build time. The runtime consumes fidelity, effect and compute buffer descriptors. At 1152 × 720, one Chromium title frame submitted 239,260 triangles at High, 217,180 at Eco and 239,260 after restoring High. The drawing buffer moved from 1152 × 720 to 806 × 503, then 672 × 420 at a resized 960 × 600 viewport and back to 1152 × 720. This verifies render-state recovery. Frame rates on player hardware still need measurement.
+
+## Pass 5 · Last recipe, session recovery and release scope
+
+The last three recipes needed a visible reward for finishing the set. Two tabs could also publish different saves on top of each other. Recognize the fourth supper, preserve the garden afterward, reject writes from an older tab and exercise each order. Check that the published game includes its runtime files.
+
+A walking test produced all four recipes without injecting food and verified the festival result. The stale-tab test rejected the older save. The static test checks local paths and JavaScript syntax for the published game.

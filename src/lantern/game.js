@@ -73,7 +73,7 @@ export function hint(s){
     return 'Cook at the cottage'
   }
   if(!s.lit)return s.bag[5]<3?'Collect shells · '+s.bag[5]+' / 3':'Light the tower'
-  return recipe(s).name+' · '+s.meals+' served'
+  return s.meals>=4?'All dishes served · '+s.meals:recipe(s).name+' · '+s.meals+' / 4'
 }
 export function nearest(s,map){
   const all=[...map.plots,...map.palms,...map.stations.filter(o=>o.kind!=='shell'||!s.shell[o.id])]
@@ -140,7 +140,7 @@ function act(s,o,emit){
       if(s.meals&&!s.lit)return emit('info','Take the lantern oil to the tower')
       const m=missing(s),r=recipe(s)
       if(m.some(Boolean))return emit('info','Needed · '+m.map((n,j)=>n?items[j]+' ×'+n:'').filter(Boolean).join(', '))
-      r.need.forEach((n,j)=>s.bag[j]-=n);s.meals++;emit('cook',r.name+' ready · '+(s.meals<=4?r.reward:'Supper '+s.meals));break
+      r.need.forEach((n,j)=>s.bag[j]-=n);s.meals++;emit(s.meals===4?'festival':'cook',r.name+' ready · '+(s.meals<=4?r.reward:'Supper '+s.meals));break
     }
     case 'beacon':
       if(s.lit){s.visits++;emit('bell','Welcome home!');break}
@@ -155,6 +155,15 @@ export async function createGame(source,{storage,models=[],seed=1967}={}){
   assertPortableValue(map,'Island')
   const actor=createCharacterDescriptor({id:'gardener',creatureId:'farmer',status:'active',bindings:{motionActorId:'walker',poseId:'stride'}})
   const saved=storage?load(storage,map):{s:fresh(map),status:'new'}
+  let original=null,conflict=false
+  try{original=storage?.getItem(key)}catch{}
+  function commit(s,reset=false){
+    try{
+      if(storage?.getItem(key)!==original){conflict=true;return false}
+      if(!persist(storage,s,map,reset))return false
+      original=storage.getItem(key);return true
+    }catch{return false}
+  }
   const State=defineResource('island.save'), control={x:0,z:0,commands:[],events:[]}
   const read=()=>engine.world.getResource(State)
   const emit=(type,text)=>control.events.push({type,text})
@@ -172,8 +181,8 @@ export async function createGame(source,{storage,models=[],seed=1967}={}){
     w.setResource(State,s)
   },{resources:{State},initWorld:({world})=>world.setResource(State,saved.s),
     createApi:()=>({read,move:(x,z)=>{control.x=x;control.z=z},command:c=>control.commands.push(c),
-      drain:()=>control.events.splice(0),save:()=>persist(storage,read(),map),
-      restart:()=>{const s=fresh(map);engine.world.setResource(State,s);control.commands.length=0;control.events.length=0;return persist(storage,s,map,true)}})})
+      drain:()=>control.events.splice(0),save:()=>commit(read()),conflict:()=>conflict,
+      restart:()=>{const s=fresh(map);engine.world.setResource(State,s);control.commands.length=0;control.events.length=0;return commit(s,true)}})})
   kit('walker','simulate',(_,dt)=>{
     const s=read(),{x,z}=control,l=Math.hypot(x,z)
     if(s.cast||l<.01)return

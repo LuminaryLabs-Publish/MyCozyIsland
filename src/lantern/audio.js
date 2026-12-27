@@ -27,7 +27,7 @@ export function audioKit(){
     if(!enabled||!ctx||name==='info')return
     const t=ctx.currentTime,out=ctx.createGain(),filter=ctx.createBiquadFilter()
     const wet=['cast','bite','water','miss','catch'].includes(name)
-    const chime=['ending','bell','ripe','harvest','cook','shell'].includes(name)
+    const chime=['festival','ending','bell','ripe','harvest','cook','shell'].includes(name)
     const voice=chime?ctx.createOscillator():ctx.createBufferSource()
     const d=chime?.69:wet?.38:.13
     if(chime){voice.type='sine';voice.frequency.value=name==='bell'?460:815}

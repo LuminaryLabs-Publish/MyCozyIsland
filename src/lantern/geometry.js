@@ -119,7 +119,7 @@ export async function library(engine,source){
     can:1,hoe:1,pouch:1,rod:1,float:1,oil:1,pot:1,table:1,forearm:1,drop:1,ripple:1,ripe:1,thread:2}
   const breeze={value:0}
   const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
-  const ink={soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
+  const ink={fastShadow:{value:false},soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
   const solid=drawingMaterial(ink),occluder=drawingMaterial(ink,'occluder')
   solid.name=finish.id
   for(const [type,n] of Object.entries(types)){
@@ -132,7 +132,7 @@ export async function library(engine,source){
       assets[type].push(geo)
       // Derive both profiles from the same accepted factory result. Only
       // background and repeating meshes change. Tools and crops stay intact.
-      if(['palm','coconuts','cloud','shell','pier','gull','grass','flowers'].includes(type)){
+      if(['palm','coconuts','cloud','shell','pier','gull','grass','flowers','bed','cottage','lighthouse'].includes(type)){
         const coarse=assemble(asset,true)
         coarse.name=descriptor.id+'-eco';coarse.userData.asset=descriptor
         compact.set(geo,coarse);full.set(coarse,geo)
@@ -153,6 +153,7 @@ export async function library(engine,source){
         template.position.set(x,y,z);template.rotation.y=angle;template.scale.setScalar(scale)
         template.updateMatrix();m.setMatrixAt(idx,template.matrix)
       })
+      m.layers.set(1)
       m.castShadow=shadow;m.receiveShadow=true;scene.add(m);instancesByVariant.push({m,total:m.count})
     }
     return instancesByVariant
@@ -164,5 +165,6 @@ export async function library(engine,source){
       if(g)node.geometry=g
     })
   }
-  return {assets,mesh,batch,breeze,ink,detail}
+  const geometryFor=(asset,eco)=>eco?compact.get(asset)??asset:asset
+  return {assets,mesh,batch,breeze,ink,detail,geometryFor}
 }

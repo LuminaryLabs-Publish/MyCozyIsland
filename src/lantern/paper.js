@@ -123,6 +123,22 @@ gl_FragColor=vec4(clamp(paint,0.,1.),1.);
 `
 // A discard in the shared shader inhibited early depth rejection across
 // the whole island. Only canopy and buildings can open a sight line.
+// One hardware comparison already bilinearly filters the four neighbouring
+// depths. Keep the wider five-tap penumbra at the top two detail levels.
+const shadowFilter=`
+#include <shadowmap_pars_fragment>
+#if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF)
+ uniform bool fastShadow;
+ float contactShade(sampler2DShadow depthMap, vec2 size, float strength, float bias, float radius, vec4 point){
+   if(!fastShadow)return getShadow(depthMap,size,strength,bias,radius,point);
+   vec3 q=point.xyz/point.w;
+   q.z+=bias;
+   if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.)return 1.;
+   return mix(1.,texture(depthMap,q),strength);
+ }
+ #define getShadow contactShade
+#endif
+`
 export function drawingMaterial(controls,kind='solid'){
   const m=new T.MeshLambertMaterial(kind==='terrain'?{vertexColors:true}:{vertexColors:true,side:T.DoubleSide})
   if(kind==='occluder')m.defines={...m.defines,APERTURE:1}
@@ -131,7 +147,8 @@ export function drawingMaterial(controls,kind='solid'){
     shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet; uniform float clock;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',deform)
     shader.fragmentShader='varying vec3 vStroke,vWet; uniform sampler2D wax; uniform vec3 subject; uniform float dusk; uniform vec3 soil;\n'+
-      shader.fragmentShader.replace('#include <colorspace_fragment>',shade)
+      shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',shadowFilter)
+        .replace('#include <colorspace_fragment>',shade)
   }
   return m
 }
@@ -173,20 +190,66 @@ export function printingPress(renderer,camera){
   const plane=new T.Mesh(new T.PlaneGeometry(2,2),mat)
   plane.frustumCulled=false;print.add(plane)
   renderer.info.autoReset=false
-  function resize(w,h,compact){
-    const {width,height}=renderer.domElement
-    const samples=compact?0:Math.min(4,renderer.capabilities.maxSamples)
+  function resize(w,h,width,height,requested){
+    age=Infinity
+    const samples=Math.min(requested,renderer.capabilities.maxSamples)
     if(target.samples!==samples){target.dispose();target.samples=samples}
     target.setSize(width,height)
-    uniform.pixel.value.set(Math.max(1/width,1/w),Math.max(1/height,1/h))
+    uniform.pixel.value.set(Math.max(.76/width,1/w),Math.max(.76/height,1/h))
     uniform.screen.value.set(w,h)
   }
-  function draw(scene){
+  // The slowest automatic tier can retain opaque scenery between wind
+  // updates when the lens is still. Replay both colour AND depth, so a tool,
+  // wave or bird passes behind the correct surface. Never cache the farmer,
+  // crops, particles, sky, sea, HUD or a moving camera.
+  let layer,replay,age=Infinity
+  function makeLayer(){
+    layer=new T.WebGLRenderTarget(target.width,target.height,{depthTexture:new T.DepthTexture(target.width,target.height)})
+    replay=new T.Mesh(plane.geometry,new T.ShaderMaterial({
+      uniforms:{paint:{value:layer.texture},inkDepth:{value:layer.depthTexture}},
+      vertexShader:mat.vertexShader,
+      fragmentShader:`uniform sampler2D paint,inkDepth;
+        varying vec2 v;
+        void main(){
+          gl_FragColor=texture2D(paint,v);
+          gl_FragDepth=texture2D(inkDepth,v).x;
+        }`
+    }))
+    replay.frustumCulled=false
+    replay.renderOrder=-10
+    replay.visible=false
+  }
+  const normal=3,scenery=2,action=1
+  function draw(scene,hold=0,dt=0){
     renderer.info.reset()
+    const reuse=hold>0&&!renderer.shadowMap.needsUpdate
+    let refreshed=false
+    if(reuse){
+      if(!layer){makeLayer();scene.add(replay)}
+      if((age+=dt)>=hold){
+        layer.setSize(target.width,target.height)
+        camera.layers.mask=scenery
+        renderer.setRenderTarget(layer)
+        renderer.render(scene,camera)
+        refreshed=true
+        age=0
+      }
+      camera.layers.mask=action
+      replay.visible=true
+    }else{
+      age=Infinity
+      if(layer&&target.samples){
+        layer.dispose();replay.material.dispose();scene.remove(replay)
+        layer=replay=null
+      }
+    }
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
+    camera.layers.mask=normal
+    if(replay)replay.visible=false
     renderer.setRenderTarget(null)
     renderer.render(print,orthographic)
+    return reuse&&!refreshed
   }
   return {resize,draw}
 }

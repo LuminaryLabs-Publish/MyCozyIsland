@@ -2,7 +2,7 @@
 
 A tiny farming adventure about bringing the last boat home. Raise three crops, gather a wild coconut and catch a reef fish. Make supper, collect three shells and light the tower. Keep gardening for more recipes and island decorations.
 
-[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [Art and testing notes](production/paper.md)
+[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [Art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md)
 
 ![Watering a taro bed](production/art/My-Cozy-Island-Garden.jpg)
 

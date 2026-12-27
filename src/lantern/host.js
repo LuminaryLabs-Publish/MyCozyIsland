@@ -1,3 +1,4 @@
+import {displayClock,frameHistory} from './cadence.js'
 import {sceneInputBindings} from './vendor/services.js'
 import {createGame,nearest,prompt,hint,crops,items,orders,recipe,castProgress} from './game.js'
 import {atelier} from './models.js'
@@ -42,6 +43,14 @@ async function boot(){
   const audio=install('soundscape',['music','surf','feedback'],audioKit())
   const nav=install('trails',['route'],{route:o=>route(map,api.read(),o)})
   const cs=view.cameraState
+  const display=displayClock(view.renderStats.target)
+  const meter=new URLSearchParams(location.search).get('performance')==='1'?frameHistory():null
+  function timingNote(){
+    if(!meter)return ''
+    const sample=meter.report(),stats=view.renderStats
+    const rate=sample?sample.fps.toFixed(1)+' fps · '+sample.p95.toFixed(1)+' ms at the 95th percentile over '+sample.count+' frame intervals.':'Walk around, then open Settings again.'
+    return '<details id="timing"><summary>Frame rate · '+stats.target+' fps target</summary><p>'+rate+'</p><p>Scene '+stats.worldWidth+' × '+stats.worldHeight+' · '+stats.detail+' · '+stats.calls+' draws on the last frame.</p></details>'
+  }
   cs.reduced=prefs.reduced;view.quality(prefs.quality)
   let mode='menu',returnTo='menu',saved=['saved','backup'].includes(game.status),saving=true
   let lastSave=0,last=0,acc=0,toastTime=0,endingTime=0,path=[],stuck=0,lastGoal='',lastAction=null,lastSeed=-1
@@ -49,7 +58,9 @@ async function boot(){
   let drag,down=false
   const held=new Set(),axis={x:0,z:0}
   const pad=el('pad'),knob=pad.firstElementChild
-  const toast=(text,time=2.5)=>{el('toast').textContent=text;toastTime=time}
+  const notice=el('toast'),gauge=el('catch'),needle=gauge.querySelector('i')
+  let padBounds
+  const toast=(text,time=2.5)=>{notice.textContent=text;toastTime=time}
   const wipe=()=>{
     drag=null;held.clear();axis.x=axis.z=0;knob.style.transform='';path=[];api.move(0,0)
   }
@@ -88,7 +99,7 @@ async function boot(){
   function dialog(heading,body,label='My Cozy Island',kind='note',focus=''){
     audio.fx(mode==='panel'?'paper':'cover')
     if(mode!=='panel')returnTo=mode==='menu'?'menu':'play'
-    mode='panel';wipe()
+    mode='panel';meter?.pause();wipe()
     panel.className=kind
     const title='<h2 id="heading">'+heading+'</h2>'
     const content=kind==='book'?body.replace('<!--title-->',title):'<span class="label">'+label+'</span>'+title+body
@@ -100,10 +111,19 @@ async function boot(){
     target.focus({preventScroll:true})
     panel.scrollTop=0
   }
-  // Resizing clears the WebGL buffer while the book has paused the normal loop.
-  // Refresh its backdrop once, after the renderer's resize listener, with no game tick.
-  function repaintBackdrop(){
+  // WebKit can present an empty canvas on the first composite after a
+  // manual resize. Prime it immediately, then refresh once on the next
+  // presented frame while the book is paused. Never advance the simulation.
+  let waitingForCanvas=false
+  function paintPaused(){
     if(mode==='panel'&&!document.hidden&&!el('reload'))view.draw(api.read(),returnTo,0,[])
+  }
+  function repaintBackdrop(){
+    display.reset();meter?.clear();padBounds=undefined
+    if(mode!=='panel'||waitingForCanvas)return
+    paintPaused()
+    waitingForCanvas=true
+    requestAnimationFrame(()=>{waitingForCanvas=false;paintPaused()})
   }
   addEventListener('resize',repaintBackdrop)
   panel.oncancel=e=>{e.preventDefault();close()}
@@ -116,13 +136,13 @@ async function boot(){
       '<label class="row">Detail<select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Eco</option></select></label>'+
       '<div class="row">Reduce motion'+button('motion',prefs.reduced?'On':'Off')+'</div>'+
       '<div class="row">Sound'+button('audio',prefs.sound?'On':'Off')+'</div>'+
-      '<details><summary>How to play</summary><p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Drag to turn, use Q / R to rotate or scroll to zoom.</p>'+
+      timingNote()+'<details><summary>How to play</summary><p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Drag to turn, use Q / R to rotate or scroll to zoom.</p>'+
       '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are unlimited. Opening the journal puts your fishing line away.</p></details>'+
       button('back',live?'Resume':'Back','primary wide')+
       (live?button('home',saving?'Save & return to title':'Return to title','secondary wide'):'')+
       (saved?button('reset','Start a new island','link'):''),'Field notes','options')
     el('quality').value=prefs.quality
-    el('quality').onchange=e=>{prefs.quality=e.target.value;view.quality(prefs.quality);remember();repaintBackdrop()}
+    el('quality').onchange=e=>{prefs.quality=e.target.value;view.quality(prefs.quality);meter?.clear();remember();repaintBackdrop();if(meter)el('timing').outerHTML=timingNote()}
     el('motion').onclick=e=>{cs.reduced=prefs.reduced=!prefs.reduced;remember();e.target.textContent=prefs.reduced?'On':'Off'}
     el('audio').onclick=e=>{el('sound').click();e.target.textContent=prefs.sound?'On':'Off'}
     el('back').onclick=close
@@ -238,8 +258,8 @@ async function boot(){
       if(lastSeed!==-1)audio.fx('paper')
       lastSeed=s.seed;seeds.forEach((b,i)=>b.setAttribute('aria-pressed',i===s.seed))
     }
-    el('catch').hidden=!s.cast
-    if(s.cast)el('catch').querySelector('i').style.left=castProgress(s)*100+'%'
+    if(gauge.hidden===!!s.cast)gauge.hidden=!s.cast
+    if(s.cast)needle.style.transform='translateX('+castProgress(s)*100+'%)'
   }
   addEventListener('keydown',e=>{
     const k=e.key.toLowerCase()
@@ -260,7 +280,8 @@ async function boot(){
   addEventListener('blur',wipe)
   addEventListener('pagehide',()=>{if(mode==='play')save()})
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){if(mode==='play'){save();settings()}audio.toggle(false);wipe()}
+    display.reset()
+    if(document.hidden){if(mode==='play')settings();audio.toggle(false);wipe()}
     else {last=performance.now();if(mode!=='menu')audio.toggle(prefs.sound)}
   })
   canvas.onpointerdown=e=>{
@@ -280,18 +301,16 @@ async function boot(){
   canvas.onwheel=e=>{if(mode==='play')cs.zoom=Math.max(.71,Math.min(1.65,cs.zoom+.001*e.deltaY))}
   function padMove(e){
     if(!pad.hasPointerCapture(e.pointerId))return
-    const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,d=Math.max(25,Math.hypot(x,z))
+    const r=padBounds??=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,d=Math.max(25,Math.hypot(x,z))
     axis.x=x/d;axis.z=z/d;knob.style.transform='translate('+axis.x*24+'px,'+axis.z*24+'px)'
   }
-  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);padMove(e)}
+  pad.onpointerdown=e=>{padBounds=undefined;pad.setPointerCapture(e.pointerId);padMove(e)}
   pad.onpointermove=padMove;pad.onlostpointercapture=()=>{axis.x=axis.z=0;knob.style.transform=''}
-  function motion(dt){
+  function motion(dt,controller){
     const input=(k,k2)=>+(held.has(k)||held.has(k2))
     cs.angle+=(input('q')-input('r'))*dt*1.9
     const key=a=>Number(bindings.keyboard[a].some(k=>held.has(k)))
     const {gamepad:g}=bindings
-    let controller
-    try{controller=navigator.getGamepads?.()[0]}catch{}
     const stick=id=>Math.abs(controller?.axes[id])>g.deadZone?controller.axes[id]:0
     const pressed=!!controller?.buttons[g.activate]?.pressed
     if(pressed&&!down)use()
@@ -307,20 +326,27 @@ async function boot(){
     api.move((p.x-s.x)/k,(p.z-s.z)/k)
   }
   function loop(ms){
+    if(mode==='panel'||document.hidden){
+      display.reset();last=ms;requestAnimationFrame(loop);return
+    }
+    // Skipped presentations do not drain commands, advance the previous
+    // time, or discard the remainder of a fixed simulation step.
+    if(!display.due(ms)){requestAnimationFrame(loop);return}
     const elapsed=Math.max(0,(ms-last)/1000);last=ms
     const dt=Math.min(.25,elapsed)
-    if(mode==='panel'||document.hidden){requestAnimationFrame(loop);return}
     let feedback=[]
     if(mode==='play'){
       acc+=dt
+      let controller
+      try{controller=navigator.getGamepads?.()[0]}catch{}
       while(acc>=1/60){
         const old=api.read().steps
-        motion(1/60);engine.tick(1/60)
+        motion(1/60,controller);engine.tick(1/60)
         if(api.read().steps-old>.001)stuck=0
         acc-=1/60
       }
       feedback=api.drain()
-      if((toastTime-=dt)<=0)el('toast').textContent=''
+      if(toastTime>0&&(toastTime-=dt)<=0)notice.textContent=''
       for(const event of feedback){
         audio.fx(event.type);toast(event.text,event.type==='info'?3.5:2.2)
         if(event.type==='ending'||event.type==='festival'){
@@ -334,6 +360,10 @@ async function boot(){
       el('hud').hidden=false;ending()
     }
     view.draw(api.read(),mode,elapsed,feedback)
+    if(meter){
+      if(mode==='play')meter.record(performance.now())
+      else meter.pause()
+    }
     requestAnimationFrame(loop)
   }
   canvas.addEventListener('webglcontextlost',e=>{

@@ -1,6 +1,6 @@
 import {assertPortableValue,createCharacterDescriptor} from './vendor/services.js'
 import {createEngine,defineResource,defineDomainServiceKit} from './vendor/core.js'
-import {distance,walkable,layout} from './world.js'
+import {walkable,layout} from './world.js'
 export const crops=['Taro','Sweet potato','Pineapple','Coconut']
 export const seconds=[14,20,28,36]
 export const items=[...crops,'Reef fish','Shell']
@@ -76,11 +76,14 @@ export function hint(s){
   return s.meals>=4?'All dishes served · '+s.meals:recipe(s).name+' · '+s.meals+' / 4'
 }
 export function nearest(s,map){
-  const all=[...map.plots,...map.palms,...map.stations.filter(o=>o.kind!=='shell'||!s.shell[o.id])]
   let best=null,d=Infinity
-  for(const p of all){
-    let m=distance(s,p)
-    if(m<d&&m<(p.kind==='shell'?1.45:1.63)){best=p;d=m}
+  for(let group=0;group<3;group++){
+    const sites=group===0?map.plots:group===1?map.palms:map.stations
+    for(const p of sites){
+      if(p.kind==='shell'&&s.shell[p.id])continue
+      const dx=s.x-p.x,dz=s.z-p.z,m=dx*dx+dz*dz
+      if(m<d&&m<(p.kind==='shell'?1.45**2:1.63**2)){best=p;d=m}
+    }
   }
   return best
 }
@@ -96,7 +99,7 @@ export function prompt(s,o){
 }
 function grow(s,dt,emit){
   s.time+=dt
-  for(const arr of [s.palm,s.shell])for(let i=0;i<arr.length;i++)arr[i]=Math.max(0,arr[i]-dt)
+  for(const arr of [s.palm,s.shell])for(let i=0;i<arr.length;i++)if(arr[i]>0)arr[i]=Math.max(0,arr[i]-dt)
   for(const b of s.beds)if(b.stage===3){
     b.wait=Math.max(0,b.wait-dt)
     if(!b.wait){b.stage=4;emit('ripe',crops[b.crop]+' is ready')}
@@ -174,10 +177,16 @@ export async function createGame(source,{storage,models=[],seed=1967}={}){
   }
   kit('voyage','input',w=>{
     const s={...read()}
-    if(control.commands.length||s.beds.some(b=>b.stage===3)){
+    // Copy on write. A growing crop touches only its own clock. Commands
+    // may mutate any bed, cooldown or inventory slot and need private copies.
+    const command=control.commands.length>0
+    if(command){
       s.beds=s.beds.map(b=>({...b}));s.bag=s.bag.slice();s.harvest=s.harvest.slice()
+    }else if(s.beds.some(b=>b.stage===3)){
+      s.beds=s.beds.map(b=>b.stage===3?{...b}:b)
     }
-    s.palm=s.palm.slice();s.shell=s.shell.slice()
+    if(command||s.palm.some(Boolean))s.palm=s.palm.slice()
+    if(command||s.shell.some(Boolean))s.shell=s.shell.slice()
     w.setResource(State,s)
   },{resources:{State},initWorld:({world})=>world.setResource(State,saved.s),
     createApi:()=>({read,move:(x,z)=>{control.x=x;control.z=z},command:c=>control.commands.push(c),
@@ -193,6 +202,7 @@ export async function createGame(source,{storage,models=[],seed=1967}={}){
   })
   kit('orchard','simulate',(_,dt)=>grow(read(),dt,emit))
   kit('supper','resolve',()=>{
+    if(!control.commands.length)return
     const s=read()
     let used=false
     for(const c of control.commands.splice(0)){

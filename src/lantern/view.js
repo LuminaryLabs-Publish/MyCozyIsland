@@ -1,3 +1,4 @@
+import {frameBudget} from './cadence.js'
 import {feedback} from './feedback.js'
 import {makeActing} from './acting.js'
 import {printingPress} from './paper.js'
@@ -19,7 +20,10 @@ function disk(scene,color,ring=false){
 }
 export async function createView(game,canvas,source){
   const {engine,map}=game
-  const {assets,mesh,batch,breeze,ink,detail}=await library(engine,source)
+  const touch=matchMedia('(pointer:coarse)').matches||
+    navigator.maxTouchPoints>0&&matchMedia('(hover:none)').matches
+  const budget=frameBudget(touch)
+  const {assets,mesh,batch,breeze,ink,detail,geometryFor}=await library(engine,source)
   const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   const rig=describeSceneCamera({fov:50,near:.12,far:240})
@@ -36,6 +40,8 @@ export async function createView(game,canvas,source){
   const sun=new T.DirectionalLight(key.color,key.intensity)
   sun.position.set(...key.position)
   const sky=new T.HemisphereLight(fill.color,fill.metadata.ground,fill.intensity)
+  // Layer one contains the reusable backdrop. Lights illuminate both.
+  camera.layers.enable(1);sun.layers.enable(1);sky.layers.enable(1)
   scene.add(sun,sky)
   sun.castShadow=key.castsShadow
   Object.assign(sun.shadow.camera,{left:-19,right:19,top:18,bottom:-18,near:.1,far:52})
@@ -43,12 +49,14 @@ export async function createView(game,canvas,source){
   const rnd=random(7284)
   function place(type,x,y,z,v=0,scale=1,angle=0,parent=scene){
     const m=mesh(type,v)
+    if(['palm','coconuts','cottage','lighthouse','bed','cloud','pier','pot','table','oil','garland','flowers'].includes(type))m.layers.set(1)
     m.castShadow=m.receiveShadow=!['cloud','gull','shell','coconuts'].includes(type)
     m.position.set(x,y,z);m.rotation.y=angle;m.scale.setScalar(scale)
     parent.add(m);return m
   }
-  function shade(x,y,z,w,d){
+  function shade(x,y,z,w,d,backdrop=true){
     const m=disk(scene,0x472b37)
+    if(backdrop)m.layers.set(1)
     m.position.set(x,y+.022,z);m.scale.set(w,d,1)
     return m
   }
@@ -122,8 +130,9 @@ export async function createView(game,canvas,source){
   const limbs=[-1,1].map(s=>[place('leg',s*.146,.421,0,0,1,0,farmer),place('arm',s*.329,.891,0,0,1,0,farmer)])
   const animate=makeActing({place,scene,farmer,body,limbs,vec,assets,cabin})
   farmer.name=game.actor.id;scene.add(farmer)
-  const shadow=shade(0,0,0,.59,.49),ring=disk(scene,0xffef89,true)
-  const effects=feedback(scene,canvas,cabin,stacks,float)
+  const shadow=shade(0,0,0,.59,.49,false),ring=disk(scene,0xffef89,true)
+  const drawSize={height:1}
+  const effects=feedback(scene,drawSize,cabin,stacks,float)
   const glints=lamps.map(l=>{
     const light=disk(scene,0xffb93b)
     light.position.copy(l.position);light.position.z-=.46;light.position.y=.649
@@ -132,16 +141,23 @@ export async function createView(game,canvas,source){
   })
   const cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec(),headOffset=vec(0,.95,0)
   const cameraState={angle:0,zoom:1,scale:1,quality:'auto',reduced:false}
-  const renderStats={samples:0,frames:0,ratio:0,low:0,high:0}
-  let festival=false,frameTime=0,prevSteps=0,t=0,active=false,soak=2,castHold=0
+  const renderStats={frames:0,ratio:0,target:budget.target}
+  let priorAngle,priorZoom,priorX,priorZ
+  let festival=false,prevSteps=0,t=0,active=false,soak=2,castHold=0
   function resize(){
     const w=innerWidth,h=innerHeight
     camera.aspect=w/h;camera.updateProjectionMatrix()
-    const dpr=Math.min(devicePixelRatio,1.7,Math.sqrt(2050000/(w*h)))
-    renderer.setPixelRatio(dpr*cameraState.scale);renderer.setSize(w,h,false)
-    const compact=cameraState.scale<.8
+    const {ratio,worldWidth,worldHeight,samples}=budget.size(w,h,devicePixelRatio)
+    cameraState.scale=budget.scale
+    if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
+      renderer.setDrawingBufferSize(w,h,ratio)
+    const compact=budget.compact
     detail(scene,compact)
-    press.resize(w,h,compact)
+    env.detail(compact)
+    drawSize.height=worldHeight
+    ink.fastShadow.value=budget.scale<.9
+    press.resize(w,h,worldWidth,worldHeight,samples)
+    Object.assign(renderStats,{worldWidth,worldHeight,samples})
     const form=profile.forms[compact?1:0]
     for(const {m,total} of foliage)m.count=Math.ceil(total*form.metadata.density)
     clouds.forEach((m,i)=>m.visible=i<clouds.length*form.metadata.sky)
@@ -149,28 +165,14 @@ export async function createView(game,canvas,source){
     Object.assign(renderStats,{ratio:renderer.getPixelRatio(),width:canvas.width,height:canvas.height,detail:form.id})
   }
   function quality(mode){
-    cameraState.quality=mode;cameraState.scale=mode==='low'?.7:1
-    frameTime=renderStats.samples=renderStats.low=renderStats.high=0;resize()
-  }
-  function adapt(dt){
-    if(cameraState.quality!=='auto'||dt<=0)return
-    dt=Math.min(.5,dt)
-    frameTime+=dt;renderStats.samples++
-    if(frameTime>2){
-      const rate=renderStats.samples/frameTime;renderStats.fps=+rate.toFixed(1)
-      renderStats.low=rate<30?renderStats.low+1:0
-      renderStats.high=rate>53?renderStats.high+1:0
-      if(renderStats.low>=2&&cameraState.scale>.7||renderStats.high>=4&&cameraState.scale<1){
-        cameraState.scale=Math.min(1,Math.max(.7,cameraState.scale+(rate<30?-.15:.15)))
-        frameTime=renderStats.samples=renderStats.low=renderStats.high=0;resize()
-      }
-      frameTime=renderStats.samples=0
-    }
+    cameraState.quality=mode
+    budget.reset(mode);resize()
   }
   addEventListener('resize',resize);resize()
   function draw(s,mode,delta,events){
     const reduced=cameraState.reduced,dt=Math.min(delta,.12)
-    adapt(delta);renderStats.frames++
+    if(budget.sample(delta,renderStats))resize()
+    renderStats.frames++
     if(!reduced)t+=dt
     env.t.value=t;breeze.value=t
     const menu=mode==='menu',ending=mode==='ending'
@@ -182,7 +184,7 @@ export async function createView(game,canvas,source){
     const near=nearest(s,map)
     for(let i=0;i<fields.length;i++){
       const b=s.beds[i],[base,crop]=fields[i]
-      base.geometry=assets.bed[b.stage===0?0:b.stage>=3?3:b.stage]
+      base.geometry=geometryFor(assets.bed[b.stage===0?0:b.stage>=3?3:b.stage],budget.compact)
       crop.visible=b.stage>=2
       if(crop.visible){
         crop.geometry=assets.crop[b.crop]
@@ -227,7 +229,7 @@ export async function createView(game,canvas,source){
       ring.position.set(near.x,near.y+(near.kind==='plot'?.19:.09),near.z)
       ring.scale.setScalar((near.kind==='plot'?.91:.68)+sin(t*4)*.029)
     }
-    effects({s,dt,t,near,events,eco:cameraState.scale<.8,reduced})
+    effects({s,dt,t,near,events,eco:budget.compact,reduced})
     castHold=s.cast?.92:walking||menu?0:Math.max(0,castHold-dt)
     const {angle:a,zoom}=cameraState,portrait=camera.aspect<.94
     if(menu){
@@ -253,6 +255,8 @@ export async function createView(game,canvas,source){
     }
     const alpha=!active||reduced?1:1-Math.exp(-dt*(menu||ending?2.65:5.7))
     camera.position.lerp(camPos,alpha);focus.lerp(cameraTarget,alpha)
+    const settled=camera.position.distanceToSquared(camPos)<1e-9&&focus.distanceToSquared(cameraTarget)<1e-9
+    if(settled){camera.position.copy(camPos);focus.copy(cameraTarget)}
     camera.lookAt(focus);active=true
     crown.visible=beam.visible=beacon.visible=s.lit&&light.visible
     crown.position.copy(beacon.position).addScaledVector(eyeDirection.subVectors(camera.position,beacon.position).normalize(),.86)
@@ -264,7 +268,7 @@ export async function createView(game,canvas,source){
     if(events.length)shadowTail=1.25
     const settle=shadowTail>0&&shadowTail<=dt
     shadowTail=Math.max(0,shadowTail-dt)
-    if(dirty||settle||shadowTime>=(moving?(cameraState.scale<.8?1/12:1/24):.55)){
+    if(dirty||settle||shadowTime>=(moving?(budget.compact?1/12:1/24):budget.compact?1.6:.55)){
       renderer.shadowMap.needsUpdate=true
       shadowTime=0
     }
@@ -274,7 +278,11 @@ export async function createView(game,canvas,source){
     ink.dusk.value=env.night.value
     if(menu||ending)ink.subject.value.set(0,0,0)
     else ink.subject.value.copy(farmer.position).add(headOffset).applyMatrix4(camera.matrixWorldInverse).multiplyScalar(-1)
-    press.draw(scene)
+    const dragged=a!==priorAngle||zoom!==priorZoom||s.x!==priorX||s.z!==priorZ
+    priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
+    const still=budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
+      !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003
+    renderStats.retained=press.draw(scene,still?(reduced?30:.20):0,delta)
     const {calls,triangles}=renderer.info.render
     const {textures,geometries}=renderer.info.memory
     Object.assign(renderStats,{calls,triangles,textures,geometries})

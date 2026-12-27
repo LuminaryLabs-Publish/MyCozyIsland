@@ -25,7 +25,7 @@ export function audioKit(){
   }
   function fx(name){
     if(!enabled||!ctx||name==='info')return
-    const t=ctx.currentTime,out=ctx.createGain(),filter=ctx.createBiquadFilter()
+    const t=ctx.currentTime
     if(name==='cover'||name==='paper'){
       // A short band-limited rustle followed by the page (or cover) landing.
       const book=name==='cover',duration=book?.17:.082
@@ -41,6 +41,7 @@ export function audioKit(){
       }
       return
     }
+    const out=ctx.createGain(),filter=ctx.createBiquadFilter()
     const wet=['cast','bite','water','miss','catch'].includes(name)
     const chime=['festival','ending','bell','ripe','harvest','cook','shell'].includes(name)
     const voice=chime?ctx.createOscillator():ctx.createBufferSource()

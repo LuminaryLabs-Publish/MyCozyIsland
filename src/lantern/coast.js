@@ -121,6 +121,39 @@ export function shore(scene,map,ink){
   }
   grid.setIndex(dryFaces)
   const land=new T.Mesh(grid,drawingMaterial(ink,'terrain'))
-  land.receiveShadow=true;scene.add(land)
-  return uniforms
+  land.layers.set(1);land.receiveShadow=true;scene.add(land)
+  // Reuse vertices on a coarser interior grid. Preserve the entire outside
+  // ring, including the shoreline and every shared junction with fine cells.
+  const coarse=[],stride=156
+  const interior=(x,y)=>x>=0&&x<154&&y>=0&&y<138&&
+    radius(q.getX((y+1)*stride+x+1),q.getZ((y+1)*stride+x+1))<.74
+  for(let y=0;y<138;y+=2)for(let x=0;x<155;x+=2){
+    const a=y*stride+x,b=a+stride,c=b+stride,w=x===154?1:2
+    if(!interior(x,y)){
+      for(let j=0;j<2;j++)for(let i=0;i<w;i++){
+        const k=a+j*stride+i,f=k+stride
+        if(Math.max(q.getY(k),q.getY(f),q.getY(k+1))>=0)coarse.push(k,f,k+1)
+        if(Math.max(q.getY(f),q.getY(f+1),q.getY(k+1))>=0)coarse.push(f,f+1,k+1)
+      }
+      continue
+    }
+    const l=interior(x-2,y),r=interior(x+2,y),t=interior(x,y-2),d=interior(x,y+2)
+    if(l&&r&&t&&d){coarse.push(a,c,a+2,c,c+2,a+2);continue}
+    // Where two cells meet a fine edge, triangulate a fan and include its
+    // midpoint. No T-junctions and no cracks when the camera approaches.
+    const fan=[a]
+    if(!l)fan.push(b)
+    fan.push(c)
+    if(!d)fan.push(c+1)
+    fan.push(c+2)
+    if(!r)fan.push(b+2)
+    fan.push(a+2)
+    if(!t)fan.push(a+1)
+    fan.push(a)
+    for(let i=1;i<fan.length;i++)coarse.push(b+1,fan[i-1],fan[i])
+  }
+  // Share the vertex attributes. Only the index buffers differ.
+  const lean=new T.BufferGeometry().setIndex(coarse)
+  for(const [name,attribute] of Object.entries(grid.attributes))lean.setAttribute(name,attribute)
+  return {...uniforms,detail:compact=>land.geometry=compact?lean:grid}
 }

@@ -1,0 +1,64 @@
+"""Measure real draw intervals in a single foreground browser. No forced clock, readback or screenshots."""
+import os, json, statistics, math
+from playwright.sync_api import sync_playwright
+from playcheck import launch
+
+root = os.getenv("ISLAND_URL","http://127.0.0.1:8044/")
+duration = float(os.getenv('SECONDS_PER_SCENE','16'))
+quality = os.getenv('ISLAND_QUALITY','auto')
+assert quality in ('auto','low','high')
+sizes = {'desktop': (1280,720,1), 'mobile': (390,844,2)}
+with sync_playwright() as p:
+    browser = launch(p)
+    for name in os.getenv('DEVICES','desktop mobile').split():
+        w,h,dpr = sizes[name]
+        page = browser.new_page(viewport={'width':w,'height':h},device_scale_factor=dpr,
+                        is_mobile=name=='mobile', has_touch=name=='mobile')
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.on('console', lambda m:errors.append(m.text[:300]) if m.type=='error' else None)
+        page.add_init_script("localStorage.setItem('lantern.options', JSON.stringify({quality:'"+quality+"',reduced:false,sound:false}))")
+        def observe(route):
+            response=route.fetch()
+            original=response.text()
+            hook="  const cs=view.cameraState"
+            assert original.count(hook)==1
+            route.fulfill(response=response,body=original.replace(hook,hook+"""
+  const submit=view.draw
+  window.sampleLog=[]
+  view.draw=(...args)=>{
+    const at=performance.now()
+    submit(...args)
+    const elapsed=performance.now()-at
+    window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,mode:args[1]})
+  }"""))
+        page.route('**/src/lantern/host.js*',observe)
+        page.goto(root,timeout=60000)
+        page.wait_for_function("!document.querySelector('#start').disabled",polling=100,timeout=90000)
+        page.locator('#start').evaluate("b=>b.click()")
+        page.wait_for_function("window.sampleLog?.filter(s=>s.mode==='play').length>=5",polling=500,timeout=90000)
+        renderer=page.evaluate("""()=>{
+           const gl=document.querySelector('canvas').getContext('webgl2')
+           const info=gl.getExtension('WEBGL_debug_renderer_info')
+           return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
+        }""")
+        page.wait_for_timeout(8500 if quality=='auto' else 1800)
+        for scenario in os.getenv('SCENES','garden orbit').split():
+            if scenario=='orbit':page.keyboard.down('q')
+            page.evaluate('sampleLog.length=0')
+            page.wait_for_timeout(duration*1000)
+            page.wait_for_function("sampleLog.length>=6",polling=400,timeout=60000)
+            samples=page.evaluate("sampleLog.slice()")
+            if scenario=='orbit':page.keyboard.up('q')
+            times=[b['at']-a['at'] for a,b in zip(samples,samples[1:])]
+            assert not errors and all(x['mode']=='play' for x in samples),errors
+            p95=sorted(times)[math.ceil(len(times)*.95)-1]
+            avg=lambda k:round(statistics.mean(float(s[k]) for s in samples),2)
+            end=samples[-1]
+            print(json.dumps(dict(device=name,browser=browser.browser_type.name,renderer=renderer,quality=quality,scene=scenario,
+                n=len(times),seconds=round(sum(times)/1000,2),fps=round(1000/statistics.mean(times),2),
+                median=round(statistics.median(times),2),p95=round(p95,2),submitMs=avg('submitMs'),
+                triangles=avg('triangles'),calls=avg('calls'),last=[end['width'],end['height'],end['detail']],
+                target=end.get('target'),retained=round(sum(bool(r.get('retained')) for r in samples)/len(samples),3),world=[end.get('worldWidth'),end.get('worldHeight')],textures=end['textures'],geometries=end['geometries'])),flush=True)
+        page.close()
+    browser.close()

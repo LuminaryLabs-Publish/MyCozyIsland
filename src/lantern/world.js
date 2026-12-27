@@ -35,7 +35,7 @@ export const layout=[
   }),
   op('island.compose',{terrain:'object',plots:'array',stations:'array',palms:'array'},{island:'object'},o=>({island:{...o,
     obstacles:[...o.palms,point('cottage',-6,-3.85,2.25),point('tower',6,-5.85,1.45)],
-    spawn:{x:-1,z:5.22},anchors:{cottage:point('cottage',-6,-3.85),tower:point('tower',6,-5.85)}
+    spawn:{x:-1.89,z:4.97},anchors:{cottage:point('cottage',-6,-3.85),tower:point('tower',6,-5.85)}
   }}))
 ]
 export function walkable(map,x,z){

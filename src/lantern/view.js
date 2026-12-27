@@ -1,3 +1,5 @@
+import {makeActing} from './acting.js'
+import {printingPress} from './paper.js'
 import {createObjectFidelityProfile,createVFXDescriptor,createComputeBufferDescriptor,describeSceneLights,describeSceneCamera,latticeHash} from './vendor/services.js'
 import * as T from './vendor/view.js'
 import {library} from './geometry.js'
@@ -16,12 +18,13 @@ function disk(scene,color,ring=false){
 }
 export async function createView(game,canvas,source){
   const {engine,map}=game
-  const {assets,mesh,batch,breeze}=await library(engine,source)
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+  const {assets,mesh,batch,breeze,ink}=await library(engine,source)
+  const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
-  const rig=describeSceneCamera({fov:44,near:.12,far:240})
+  const rig=describeSceneCamera({fov:48,near:.12,far:240})
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(rig.fov,1,rig.near,rig.far)
-  const env=shore(scene,map)
+  const press=printingPress(renderer,camera)
+  const env=shore(scene,map,ink)
   scene.fog=new T.Fog(0xffd8ac,24,106)
   const [key,fill]=describeSceneLights([{id:'sun',intensity:2.36,color:'#ffe1ab',position:[-10,14,-8],castsShadow:true},
     {id:'sky',kind:'hemisphere',color:'#fffaff',intensity:1.96,metadata:{ground:'#ffbd98'}}])
@@ -54,7 +57,7 @@ export async function createView(game,canvas,source){
   })
   const stacks=map.stations.slice(3).map(o=>place('shell',o.x,o.y+.05,o.z,0,1.36,rnd()*5))
   const boat=place('boat',16,.08,-4,0,1.32,.04)
-  const float=place('lamp',17,.08,1.5);float.visible=false
+  const float=place('float',17,.08,1.5);float.visible=false
   const beacon=place('lamp',tower.x,tower.y+6.65,tower.z,0,5.35)
   beacon.material=new T.MeshBasicMaterial({color:0xffe282})
   const beam=new T.Group()
@@ -75,7 +78,7 @@ export async function createView(game,canvas,source){
   const string=place('garland',0,0,0)
   const lamps=[0,1,2,3].map(i=>place('lamp',9.46+i*1.65,1.265,2.5))
   const blooms=lamps.map(l=>halo(l,1.6))
-  const flags=Array.from({length:20},(_,i)=>place('pennant',-4.2+i*.47,3.85-.86*sin(i/19*PI),-3.26,i))
+  const flags=Array.from({length:20},(_,i)=>place('pennant',-4.2+i*.47,4.06-.86*sin(i/19*PI),-3.26,i))
   const gulls=Array.from({length:6},()=>place('gull',0,0,0))
   const clouds=Array.from({length:13},(_,i)=>{
     const a=i/13*PI*2
@@ -111,6 +114,7 @@ export async function createView(game,canvas,source){
   const fields=map.plots.map(o=>[place('bed',o.x,o.y,o.z),place('crop',o.x,o.y+.104,o.z)])
   const farmer=new T.Group(),body=place(game.actor.creatureId,0,0,0,0,1,0,farmer)
   const limbs=[-1,1].map(s=>[place('leg',s*.146,.421,0,0,1,0,farmer),place('arm',s*.329,.891,0,0,1,0,farmer)])
+  const animate=makeActing({place,scene,farmer,body,limbs,vec,assets,cabin})
   farmer.name=game.actor.id;scene.add(farmer)
   const shadow=shade(0,0,0,.59,.49),ring=disk(scene,0xffef89,true)
   const buffer=createComputeBufferDescriptor({id:'feedback',elementCount:100,byteLength:1200,stride:12,usage:['vertex']})
@@ -129,13 +133,14 @@ export async function createView(game,canvas,source){
   const cameraTarget=vec(),camPos=vec(),focus=vec()
   const cameraState={angle:0,zoom:1,scale:1,quality:'auto',reduced:false}
   const renderStats={samples:0,frames:0,ratio:0,low:0,high:0}
-  let frameTime=0,prevSteps=0,t=0,mix=0,active=false,gesture=0
+  let festival=false,frameTime=0,prevSteps=0,t=0,mix=0,active=false,gesture=0
   function resize(){
     const w=innerWidth,h=innerHeight
     camera.aspect=w/h;camera.updateProjectionMatrix()
     const dpr=Math.min(devicePixelRatio,1.7,Math.sqrt(2050000/(w*h)))
     renderer.setPixelRatio(dpr*cameraState.scale);renderer.setSize(w,h,false)
     const compact=cameraState.scale<.8
+    press.resize(w,h,compact)
     const form=profile.forms[compact?1:0]
     for(const {m,total} of foliage)m.count=Math.ceil(total*form.metadata.density)
     clouds.forEach((m,i)=>m.visible=i<clouds.length*form.metadata.sky)
@@ -169,6 +174,7 @@ export async function createView(game,canvas,source){
     if(!reduced)t+=dt
     env.t.value=t;breeze.value=t
     const menu=mode==='menu',ending=mode==='ending'
+    if(ending&&events.length)festival=events.some(e=>e.type==='festival')
     const aim=s.lit?.74:0
     env.night.value+=(aim-env.night.value)*(reduced?1:Math.min(dt*.75,1))
     sun.intensity=key.intensity-env.night.value*1.12
@@ -176,7 +182,7 @@ export async function createView(game,canvas,source){
     const near=nearest(s,map)
     for(let i=0;i<fields.length;i++){
       const b=s.beds[i],[base,crop]=fields[i]
-      base.geometry=assets.bed[b.stage===0?0:b.stage>=3?3:1]
+      base.geometry=assets.bed[b.stage===0?0:b.stage>=3?3:b.stage]
       crop.visible=b.stage>=2
       if(crop.visible){
         crop.geometry=assets.crop[b.crop]
@@ -195,6 +201,7 @@ export async function createView(game,canvas,source){
     boat.position.x+=(target-boat.position.x)*(reduced?1:Math.min(1,dt*1.06))
     boat.position.z+=((s.lit?-.52:-5)-boat.position.z)*(reduced?1:Math.min(1,dt*1.06))
     boat.position.y=.075+.081*sin(t*1.62);boat.rotation.z=.047*sin(t*1.12)
+    env.eye.value.set(boat.position.x,boat.position.z)
     float.visible=!!s.cast;float.position.y=s.cast>=1.6&&s.cast<=2.95?.035+.065*sin(t*20):.225+.04*sin(t*3)
     gulls.forEach((m,i)=>{let a=t*.104+i*.46
       m.position.set(cos(a)*20,6+i*.45+.5*sin(3*a),sin(a)*13-12);m.rotation.y=-a;m.rotation.z=.18*sin(t*3+i)})
@@ -205,13 +212,14 @@ export async function createView(game,canvas,source){
     prevSteps=s.steps;body.position.y=.041*Math.abs(swing)+.013*sin(t*2.35)
     for(const e of events)if(!['info','miss','ripe'].includes(e.type)){
       gesture=.39
-      if(!reduced)burst(e.type==='bite'||e.type==='cast'?float.position:near||s,e.type)
+      if(!reduced&&e.type!=='water')burst(e.type==='bite'||e.type==='cast'?float.position:near||s,e.type)
     }
     gesture=Math.max(0,gesture-dt)
     limbs.forEach(([leg,arm],i)=>{
       leg.rotation.x=(i?1:-1)*swing*.68
       arm.rotation.x=-leg.rotation.x-.98*sin(gesture*8)-(s.cast?.99:0)
     })
+    animate({s,near,events,t,dt,reduced,walking,menu,ending,swing,float,fields})
     shadow.position.set(s.x,y+.046,s.z)
     ring.visible=!!near&&!menu&&!ending
     if(near){
@@ -226,42 +234,37 @@ export async function createView(game,canvas,source){
       p.x+=dt*p.vx;p.z+=dt*p.vz;p.y+=dt*p.vy;p.vy-=dt*5
       pos.setXYZ(count,p.x,p.y,p.z);col.setXYZ(count++,p.c.r,p.c.g,p.c.b)
     }
-    for(let i=0;i<12;i++)if(s.beds[i].stage===4){
-      const p=map.plots[i];pos.setXYZ(count,p.x+.29*cos(t+i),1.87+.12*sin(3*t+i),p.z);col.setXYZ(count++,1,.85,.08)
-    }
     glows.setDrawRange(0,count);pos.needsUpdate=col.needsUpdate=true
     const {angle:a,zoom}=cameraState,portrait=camera.aspect<.94
     if(menu){
       const offset=reduced?0:.6*sin(t*.14)
-      camPos.set(portrait?6:8+offset,portrait?14:9,portrait?29:22)
-      cameraTarget.set(portrait?0:-4.5,portrait?4.7:2.6,0)
+      camPos.set(portrait?6:5.6+offset,portrait?14:9,portrait?29:22)
+      cameraTarget.set(portrait?0:-4.2,portrait?4.7:2.6,0)
+    }else if(ending&&festival){
+      camPos.set(-4.86,portrait?4.15:3.26,portrait?3.9:2.48)
+      cameraTarget.set(-6.66,1.81,-1.51)
     }else if(ending){
       camPos.set(portrait?22:20,portrait?12:7.6,portrait?22:12);cameraTarget.set(9,4,-3)
     }else{
-      const l=(portrait?10.9:8.8)*zoom
-      camPos.set(s.x+sin(a)*l,y+l*1.05,s.z+cos(a)*l)
-      cameraTarget.set(s.x-sin(a)*1.35,y+.52,s.z-cos(a)*1.35)
+      const l=(portrait?10.5:8.4)*zoom
+      const shoulder=portrait?.52:2.6
+      camPos.set(s.x+sin(a)*l+cos(a)*shoulder,y+l*(portrait?.65:.54),s.z+cos(a)*l-sin(a)*shoulder)
+      const lead=portrait?1.5:2.25,side=portrait?.56:1.62
+      cameraTarget.set(s.x-sin(a)*lead+cos(a)*side,y+(portrait?.85:1.98),s.z-cos(a)*lead-sin(a)*side)
     }
     const alpha=!active||reduced?1:1-Math.exp(-dt*(menu||ending?2.65:5.7))
     camera.position.lerp(camPos,alpha);focus.lerp(cameraTarget,alpha)
     camera.lookAt(focus);active=true
-    for(let [i,[m,n]] of trees.entries()){
-      const dx=m.position.x-s.x,dz=m.position.z-s.z
-      const ahead=dx*sin(a)+dz*cos(a),side=dx*cos(a)-dz*sin(a)
-      m.visible=menu||ending||!(ahead>1.04&&ahead<7&&Math.abs(side)<1.93)
-      n.visible=m.visible&&!s.palm[i]
-    }
-    for(const m of [house,light]){
-      const dx=m.position.x-s.x,dz=m.position.z-s.z
-      const depth=dx*sin(a)+dz*cos(a)
-      m.visible=menu||ending||!(depth>1.25&&depth<(m===house?5.6:9)&&Math.abs(dx*cos(a)-dz*sin(a))<(m===house?2.81:1.63))
-    }
     crown.visible=beam.visible=beacon.visible=s.lit&&light.visible
     crown.position.copy(beacon.position).addScaledVector(vec().subVectors(camera.position,beacon.position).normalize(),.86)
     beam.rotation.y=1.29+.97*sin(t*.72)
     beam.rotation.x=.11
     if(!renderer.shadowMap.autoUpdate&&(renderStats.frames%4===0||events.length))renderer.shadowMap.needsUpdate=true
-    renderer.render(scene,camera)
+    camera.updateMatrixWorld()
+    ink.dusk.value=env.night.value
+    if(menu||ending)ink.subject.value.set(0,0,0)
+    else ink.subject.value.copy(farmer.position).add(vec(0,.95,0)).applyMatrix4(camera.matrixWorldInverse).multiplyScalar(-1)
+    press.draw(scene)
     renderStats.calls=renderer.info.render.calls;renderStats.triangles=renderer.info.render.triangles
   }
   function project(o,dy=0){

@@ -1,3 +1,4 @@
+import {markPart,paperStock,drawingMaterial} from './paper.js'
 import {forms} from './vendor/forms.js'
 function form(key){
   const geo=new T.BufferGeometry(),data=forms[key]
@@ -46,6 +47,7 @@ export function assemble(asset){
       g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z)
     }
     if(g.index)g=g.toNonIndexed()
+    markPart(g,p,asset,groups.length)
     g.deleteAttribute('uv')
     const colors=[],col=new T.Color(c),pos=g.attributes.position
     for(let i=0;i<pos.count;i++){
@@ -62,21 +64,13 @@ export function assemble(asset){
 export async function library(engine,source){
   const assets={},session=engine.n.sequence.prepare(source)
   const types={cottage:1,lighthouse:1,boat:1,farmer:1,arm:1,leg:1,pier:1,cloud:3,gull:1,
-    palm:4,coconuts:4,flowers:4,crop:4,bed:4,grass:2,shell:1,step:4,boulder:3,lamp:1,pennant:4,garland:1,ray:1}
+    palm:4,coconuts:4,flowers:4,crop:4,bed:4,grass:2,shell:1,step:4,boulder:3,lamp:1,pennant:4,garland:1,ray:1,
+    can:1,hoe:1,pouch:1,rod:1,float:1,oil:1,pot:1,table:1,forearm:1,drop:1,ripple:1,ripe:1,thread:2}
   const breeze={value:0}
   const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
-  const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  const glazed=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:finish.roughness,metalness:finish.metalness})
-  const wind=solid.clone()
-  wind.onBeforeCompile=shader=>{
-    shader.uniforms.clock=breeze
-    shader.vertexShader='uniform float clock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-    #include <begin_vertex>
-    float sway=clamp((position.y-2.)*.45,0.,1.);
-    transformed.x+=.093*sin(clock*1.45+position.z)*sway;
-    transformed.y+=.068*sin(clock*1.9+position.x*2.)*sway;
-    `)
-  }
+  const ink={clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
+  const solid=drawingMaterial(ink)
+  solid.name=finish.id
   for(const [type,n] of Object.entries(types)){
     assets[type]=[]
     for(let variant=0;variant<n;variant++){
@@ -87,13 +81,13 @@ export async function library(engine,source){
       assets[type].push(geo)
     }
   }
-  const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],type==='palm'?wind:['farmer','boat','lighthouse','cottage'].includes(type)?glazed:solid)
+  const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],solid)
   function batch(scene,type,placements,shadow=true){
     const template=new T.Group(),instancesByVariant=[]
     for(let i=0;i<assets[type].length;i++){
       const rows=placements.filter(p=>(p.v||0)%assets[type].length===i)
       if(!rows.length)continue
-      const m=new T.InstancedMesh(assets[type][i],type==='palm'?wind:solid,rows.length)
+      const m=new T.InstancedMesh(assets[type][i],solid,rows.length)
       const instances=sceneSort(rows.map(({x,y,z},index)=>sceneInstance({id:String(index),assetId:m.geometry.name,materialId:finish.id,depth:0,position:[x,y,z]})))
       instances.forEach(({id,position:[x,y,z]},idx)=>{
         const {angle=0,scale=1}=rows[Number(id)]
@@ -104,5 +98,5 @@ export async function library(engine,source){
     }
     return instancesByVariant
   }
-  return {assets,mesh,batch,breeze}
+  return {assets,mesh,batch,breeze,ink}
 }

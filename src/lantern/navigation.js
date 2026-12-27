@@ -1,5 +1,15 @@
 import {walkable,distance} from './world.js'
 import {nearest} from './game.js'
+// Movement resolves X before Z. Check the whole step rectangle against each
+// trunk and building rather than sampling two points on a diagonal.
+function clears(map,p,x,z){
+  for(const o of map.obstacles){
+    const dx=Math.max(0,Math.min(p.x,x)-o.x,o.x-Math.max(p.x,x))
+    const dz=Math.max(0,Math.min(p.z,z)-o.z,o.z-Math.max(p.z,z))
+    if(dx*dx+dz*dz<(o.r+.24)**2)return false
+  }
+  return true
+}
 // Routes use exactly the same clearance test as the walker. No fast travel.
 export function route(map,s,target){
   const point=target.kind?o=>nearest({...o,shell:s.shell},map)===target:o=>true
@@ -12,7 +22,7 @@ export function route(map,s,target){
       const px=p.px+u,pz=p.pz+v,key=px+','+pz
       if(visited.has(key))continue
       const x=s.x+px*.32,z=s.z+pz*.32
-      if(!walkable(map,x,z)||!walkable(map,(x+p.x)*.5,(z+p.z)*.5))continue
+      if(!walkable(map,x,z)||!walkable(map,(x+p.x)*.5,(z+p.z)*.5)||!clears(map,p,x,z))continue
       visited.add(key);queue.push({x,z,px,pz,from:p})
     }
   }

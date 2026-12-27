@@ -23,13 +23,14 @@ with sync_playwright() as p:
         assert 'percentile' in check.text_content(),check.text_content()
         check.locator('summary').evaluate('b=>b.click()')
         assert check.locator('p').first.is_visible()
-        for mode in ('low','high','auto'):
+        for mode in ('high','auto','low'):
             page.locator('#quality').evaluate("(e,m)=>{e.value=m;e.dispatchEvent(new Event('change'))}",mode)
             assert 'Walk around' in check.text_content()
         click('back')
         page.wait_for_timeout(3200)
         click('settings')
         assert 'percentile' in check.text_content(),check.text_content()
+        assert "compact" in check.text_content(),check.text_content()
         assert not errors, errors
         print('Local meter and detail reset passed', 'touch' if touch else 'desktop',flush=True)
         page.close()

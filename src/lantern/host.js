@@ -49,7 +49,8 @@ async function boot(){
     if(!meter)return ''
     const sample=meter.report(),stats=view.renderStats
     const rate=sample?sample.fps.toFixed(1)+' fps · '+sample.p95.toFixed(1)+' ms at the 95th percentile over '+sample.count+' frame intervals.':'Walk around, then open Settings again.'
-    return '<details id="timing"><summary>Frame rate · '+stats.target+' fps target</summary><p>'+rate+'</p><p>Scene '+stats.worldWidth+' × '+stats.worldHeight+' · '+stats.detail+' · '+stats.calls+' draws on the last frame.</p></details>'
+    const detail=sample?'<p>Scene '+stats.worldWidth+' × '+stats.worldHeight+' · '+stats.detail+' · '+stats.calls+' draws on the last frame.</p>':''
+    return '<details id="timing"><summary>Frame rate · '+stats.target+' fps target</summary><p>'+rate+'</p>'+detail+'</details>'
   }
   cs.reduced=prefs.reduced;view.quality(prefs.quality)
   let mode='menu',returnTo='menu',saved=['saved','backup'].includes(game.status),saving=true
@@ -112,9 +113,9 @@ async function boot(){
     panel.scrollTop=0
   }
   // WebKit can present an empty canvas on the first composite after a
-  // manual resize. Prime it immediately, then refresh once on the next
+  // viewport resize. Prime it immediately, then refresh once on the next
   // presented frame while the book is paused. Never advance the simulation.
-  let waitingForCanvas=false
+  let waitingForCanvas=false,pendingDetail=false
   function paintPaused(){
     if(mode==='panel'&&!document.hidden&&!el('reload'))view.draw(api.read(),returnTo,0,[])
   }
@@ -142,7 +143,13 @@ async function boot(){
       (live?button('home',saving?'Save & return to title':'Return to title','secondary wide'):'')+
       (saved?button('reset','Start a new island','link'):''),'Field notes','options')
     el('quality').value=prefs.quality
-    el('quality').onchange=e=>{prefs.quality=e.target.value;view.quality(prefs.quality);meter?.clear();remember();repaintBackdrop();if(meter)el('timing').outerHTML=timingNote()}
+    // Keep the last complete frame behind the modal. Changing the WebGL
+    // buffer size mid-pause can leave a blank composited layer on WebKit.
+    el('quality').onchange=e=>{
+      prefs.quality=e.target.value;pendingDetail=cs.quality!==prefs.quality
+      meter?.clear();remember()
+      if(meter)el('timing').outerHTML=timingNote()
+    }
     el('motion').onclick=e=>{cs.reduced=prefs.reduced=!prefs.reduced;remember();e.target.textContent=prefs.reduced?'On':'Off'}
     el('audio').onclick=e=>{el('sound').click();e.target.textContent=prefs.sound?'On':'Off'}
     el('back').onclick=close
@@ -332,6 +339,7 @@ async function boot(){
     // Skipped presentations do not drain commands, advance the previous
     // time, or discard the remainder of a fixed simulation step.
     if(!display.due(ms)){requestAnimationFrame(loop);return}
+    if(pendingDetail){view.quality(prefs.quality);pendingDetail=false}
     const elapsed=Math.max(0,(ms-last)/1000);last=ms
     const dt=Math.min(.25,elapsed)
     let feedback=[]

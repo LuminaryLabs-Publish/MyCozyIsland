@@ -5,6 +5,9 @@ from playcheck import launch
 
 root = os.getenv("ISLAND_URL","http://127.0.0.1:8044/")
 duration = float(os.getenv('SECONDS_PER_SCENE','16'))
+runs = int(os.getenv('RUNS','1'))
+hold = float(os.getenv('SUSTAIN_SECONDS','0'))
+assert duration>0 and runs>=1 and hold>=0
 quality = os.getenv('ISLAND_QUALITY','auto')
 assert quality in ('auto','low','high')
 sizes = {'desktop': (1280,720,1), 'fullhd': (1920,1080,1), 'mobile': (390,844,2)}
@@ -46,7 +49,7 @@ with sync_playwright() as p:
         waiting.delete(key)
       }
     }
-    window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,mode:args[1],clock:state.time,distance:state.steps,yaw:cs.angle})
+    if(!window.warming)window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,mode:args[1],clock:state.time,distance:state.steps,yaw:cs.angle})
     if(window.drive==='walk'){
       const left=(state.time-window.routeTime)%2.4>=1.2
       held.delete(left?'KeyD':'KeyA');held.delete(left?'d':'a');held.add(left?'KeyA':'KeyD');held.add(left?'a':'d')
@@ -63,7 +66,19 @@ with sync_playwright() as p:
            return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
         }""")
         page.wait_for_timeout(8500 if quality=='auto' else 1800)
-        for scenario in os.getenv('SCENES','walk orbit combined').split():
+        if os.getenv('ISLAND_NATIVE')=='1':
+            assert not any(k in renderer.lower() for k in ('swiftshader','llvmpipe','software','softpipe')),renderer
+        scenes=os.getenv('SCENES','walk orbit combined').split()
+        for run in range(runs*(2 if hold else 1)):
+          if hold and run==runs:
+            page.evaluate("window.warming=true;sampleLog.length=0")
+            page.keyboard.down('q')
+            page.keyboard.down('w')
+            page.wait_for_timeout(hold*1000)
+            page.keyboard.up('w')
+            page.keyboard.up('q')
+            page.evaluate("window.warming=false")
+          for scenario in scenes:
             assert scenario in ['garden','walk','orbit','combined']
             page.evaluate("s=>{window.routeTime=sampleLog.at(-1)?.clock||0;window.drive=s;window.responses=[]}",scenario)
             if scenario in ('orbit','combined'):page.keyboard.down('q')
@@ -90,7 +105,8 @@ with sync_playwright() as p:
             over=sum(ms>1500/target for ms in times)
             avg=lambda k:round(statistics.mean(float(s[k]) for s in samples),2)
             end=samples[-1]
-            print(json.dumps(dict(device=name,browser=browser.browser_type.name,renderer=renderer,quality=quality,scene=scenario,
+            print(json.dumps(dict(device=name,browser=browser.browser_type.name,version=browser.version,
+                run=run%runs+1,afterSustain=run>=runs,viewport=[w,h,dpr],renderer=renderer,quality=quality,scene=scenario,
                 n=len(times),seconds=round(sum(times)/1000,2),fps=round(1000/statistics.mean(times),2),
                 median=round(statistics.median(times),2),p95=round(p95,2),p99=round(p99,2),over1_5Periods=over,firstSubmit=response,submitMs=avg('submitMs'),
                 metres=round(travelled,2),yaw=round(turn,2),shadowPct=round(100*avg('shadow')),triangles=avg('triangles'),calls=avg('calls'),last=[end['width'],end['height'],end['detail']],

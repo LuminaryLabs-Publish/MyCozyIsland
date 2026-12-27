@@ -66,7 +66,12 @@ async function boot(){
   const notice=el('toast'),gauge=el('catch'),needle=gauge.querySelector('i')
   const pose={}
   let padBounds,padId,previous,yawStep=0,turn=0,moveX=0,moveZ=0
-  const toast=(text,time=2.5)=>{notice.textContent=text;toastTime=time}
+  function toast(text,time=2.5,announceOnly=false){
+    // A bite already lights the ticket and changes the journal. Keep the
+    // live announcement without drawing the same message over the water.
+    notice.classList.toggle('announce-only',announceOnly)
+    notice.textContent=text;toastTime=time
+  }
   function cancelTrip(){
     nav.cancel()
     path.length=0
@@ -422,7 +427,7 @@ async function boot(){
       feedback=api.drain()
       if(toastTime>0&&(toastTime-=dt)<=0)notice.textContent=''
       for(const event of feedback){
-        audio.fx(event.type);toast(event.text,event.type==='info'?3.5:2.2)
+        audio.fx(event.type);toast(event.text,event.type==='info'?3.5:2.2,event.type==='bite')
         if(event.type==='ending'||event.type==='festival'){
           wipe();mode='ending';endingTime=cs.reduced?.1:4.2
           el('hud').hidden=true

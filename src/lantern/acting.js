@@ -2,7 +2,7 @@
 // written here. All geometry, including the tiny water and line segments,
 // is instantiated from the island's Model.nexus library.
 import {seconds} from './game.js'
-const {sin,cos,PI}=Math
+const {sin,cos,PI,abs,max}=Math
 const sat=x=>Math.min(1,Math.max(0,x))
 function ease(x){x=sat(x);return x*x*(3-2*x)}
 export function makeActing({place,scene,farmer,body,limbs,vec,assets,cabin}){
@@ -125,6 +125,16 @@ export function makeActing({place,scene,farmer,body,limbs,vec,assets,cabin}){
     }
     if(age>=durations[kind]||walking||menu||ending||s.cast||s.time===0)kind=''
     const u=kind?age/durations[kind]:0
+    // Match the boot soles to the raised frames and porch treads. Only
+    // displace the visual actor, leaving the engine's ground query intact.
+    if(near?.kind==='plot'){
+      const edge=max(abs(near.x-s.x),abs(near.z-s.z))
+      const depth=s.beds[near.id].stage?.138:.106
+      farmer.position.y=near.y+.04+depth*ease((.993-edge)/.16)
+    }else if(near?.kind==='kitchen'&&abs(near.x-s.x)<1.76){
+      const rise=cabin.z+3.036-s.z
+      if(rise>0)farmer.position.y=cabin.y+.04+(.128+.056*Math.min(3,Math.floor(rise/.30)))*ease(rise/.107)
+    }
     const working=kind&&target?.kind==='plot'
     const ready=near?.kind==='plot'&&!walking&&!menu&&!ending&&!kind&&s.beds[near.id].stage===2
     const aim=working?target:ready?near:null
@@ -137,8 +147,8 @@ export function makeActing({place,scene,farmer,body,limbs,vec,assets,cabin}){
     body.rotation.x=lean
     body.position.z=-.47*sin(lean)
     body.position.y+=.47*(1-cos(lean))
-    if(aim||fishingNow){
-      const at=fishingNow?float.position:aim
+    if(aim||fishingNow||kind==='catch'){
+      const at=aim||float.position
       const dx=at.x-s.x,dz=at.z-s.z
       if(dx*dx+dz*dz>.0064)farmer.rotation.y=Math.atan2(dx,dz)-(aim?.262:0)
     }
@@ -153,7 +163,7 @@ export function makeActing({place,scene,farmer,body,limbs,vec,assets,cabin}){
       const strike=reduced?.44:-.55+1.035*ease(u/.45)*(1-ease((u-.58)/.42))
       hold(hoe,.652,.428,strike,[0,0,-.137],[0,0,.067])
     }else if(fishingNow||kind==='catch'){
-      const tilt=reduced?-.15:-.21-.94*(fishingNow?1-ease(s.cast/.36):reach)+(bite?.139:0)
+      const tilt=reduced?-.44:-.49-.66*(fishingNow?1-ease(s.cast/.36):reach)+(bite?.089:0)
       hold(rod,.779,.413,tilt,[0,0,-.117],[0,0,.072])
       if(fishingNow)fishing(float,s.cast,bite,reduced)
     }else holding=false

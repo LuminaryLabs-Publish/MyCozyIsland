@@ -96,9 +96,16 @@ async function boot(){
     if(!panel.open)panel.showModal()
     const cross=panel.querySelector('.close')
     cross.onclick=close
-    ;(el(focus)||cross).focus({preventScroll:true})
+    const target=el(focus)||cross
+    target.focus({preventScroll:true})
     panel.scrollTop=0
   }
+  // Resizing clears the WebGL buffer while the book has paused the normal loop.
+  // Refresh its backdrop once, after the renderer's resize listener, with no game tick.
+  function repaintBackdrop(){
+    if(mode==='panel'&&!document.hidden&&!el('reload'))view.draw(api.read(),returnTo,0,[])
+  }
+  addEventListener('resize',repaintBackdrop)
   panel.oncancel=e=>{e.preventDefault();close()}
   const button=(id,text,style='secondary')=>'<button class="'+style+'" id="'+id+'">'+text+'</button>'
   function settings(){
@@ -115,7 +122,7 @@ async function boot(){
       (live?button('home',saving?'Save & return to title':'Return to title','secondary wide'):'')+
       (saved?button('reset','Start a new island','link'):''),'Field notes','options')
     el('quality').value=prefs.quality
-    el('quality').onchange=e=>{prefs.quality=e.target.value;view.quality(prefs.quality);remember()}
+    el('quality').onchange=e=>{prefs.quality=e.target.value;view.quality(prefs.quality);remember();repaintBackdrop()}
     el('motion').onclick=e=>{cs.reduced=prefs.reduced=!prefs.reduced;remember();e.target.textContent=prefs.reduced?'On':'Off'}
     el('audio').onclick=e=>{el('sound').click();e.target.textContent=prefs.sound?'On':'Off'}
     el('back').onclick=close
@@ -220,7 +227,7 @@ async function boot(){
       lastGoal=goal;el('goal').textContent=goal;el('chapter').textContent=s.lit?'Island journal':s.meals?'The homecoming':'Lantern supper'
     }
     if(verb!==lastAction){
-      lastAction=verb;action.hidden=!verb;action.innerHTML='<kbd>E</kbd>'+verb
+      lastAction=verb;action.hidden=!verb;action.setAttribute('aria-label',verb);action.innerHTML='<kbd>E</kbd>'+verb
     }
     if(s.seed!==lastSeed){
       if(lastSeed!==-1)audio.fx('paper')

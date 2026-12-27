@@ -7,12 +7,12 @@ let stock
 export function paperStock(){
   if(stock)return stock
   const n=256,bytes=new Uint8Array(n*n*4),rng=random(62814)
-  const fields=[4,8,16,32,64,128,256].map(w=>Float32Array.from({length:w*w},rng))
+  const fields=[4,8,16,32,64,128].map(w=>Float32Array.from({length:w*w},rng))
   function sample(k,x,y){
     const f=fields[k],w=4<<k
     x*=w;y*=w
     const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j
-    const q=(i,j)=>f[(j&w-1)*w+(i&w-1)]
+    const q=(i,j)=>f[(j&(w-1))*w+(i&(w-1))]
     return (1-b)*((1-a)*q(i,j)+a*q(i+1,j))+b*((1-a)*q(i,j+1)+a*q(i+1,j+1))
   }
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
@@ -34,7 +34,7 @@ export function paperStock(){
 // Draw into the undeformed part frame. Each seed is fixed when the factory runs.
 // Curved surfaces use an oblique projection so a seam never crosses the brim.
 export function markPart(g,part,asset,index){
-  const [kind,,cx,cy,cz,w,h,d,rx,ry,rz]=part
+  const [kind,,cx,cy,cz,w,h,d,,ry]=part
   const p=g.attributes.position,stroke=new Float32Array(p.count*3)
   const seed=(asset.variant*3.71+index*.618034)%1
   const leaf=kind==='frond',beam=kind==='beam',fac=asset.family
@@ -42,7 +42,7 @@ export function markPart(g,part,asset,index){
   const dir=leaf?w:beam?Math.atan2(d-cz,w-cx):kind==='quad'?0:-ry+(kind==='box'&&d>w?PI/2:0)
   const c=cos(dir),s=sin(dir)
   const move=fac==='palm'||fac==='coconuts'?1:fac==='gull'?2:fac==='grass'||fac==='flowers'?3:
-    fac==='boat'&&kind==='quad'&&cy>1?4:fac==='cottage'||fac==='lighthouse'?5:fac==='cloud'?6:0
+    fac==='boat'&&kind==='quad'&&cy>1?4:fac==='cottage'||fac==='lighthouse'?5:fac==='cloud'?6:fac==='bed'&&asset.variant===3&&['stone','quad'].includes(kind)?7:0
   for(let i=0;i<p.count;i++){
     const x=p.getX(i)-cx,y=p.getY(i)-cy,z=p.getZ(i)-cz
     const along=x*c+z*s,across=z*c-x*s
@@ -59,6 +59,7 @@ export function markPart(g,part,asset,index){
 const deform=`
 #include <begin_vertex>
 vStroke=stroke;
+vWet=vec3(modelMatrix[3].xz,length(position.xz));
 #ifdef USE_INSTANCING
  vStroke.xy+=fract(instanceMatrix[3].xz*.715);
 #endif
@@ -94,7 +95,11 @@ paint+=ink*(.36+.64*farFade)*(.58*paint+.24);
 paint=mix(paint,vec3(1.,.905,.68),farFade*(.35*skip+.18*cross));
 float rim=1.-abs(dot(normalize(vViewPosition),normal));
 paint=mix(paint,vec3(.23,.113,.073),smoothstep(.69,.97,rim)*.40*farFade);
-if(vStroke.z>5.5)paint=mix(vec3(.925,.47,.52),vec3(1.,.89,.62),.42+.36*normal.y+1.1*ink);
+if(vStroke.z>6.5&&soil.z<1.18&&distance(soil.xy,vWet.xy)<.05){
+  float wetRadius=(soil.z-.51)*2.36+.17*(g.r-.5);
+  paint+=vec3(.203,.133,.042)*smoothstep(wetRadius-.09,wetRadius+.065,vWet.z);
+}
+if(abs(vStroke.z-6.)<.5)paint=mix(vec3(.925,.47,.52),vec3(1.,.89,.62),.42+.36*normal.y+1.1*ink);
 if((abs(vStroke.z-5.)<.5||abs(vStroke.z-1.)<.5)&&subject.z>0.&&vViewPosition.z<subject.z-.54){
   // A localized aperture keeps the target readable through leaves and windows.
   vec2 delta=vViewPosition.xy*subject.z/vViewPosition.z-subject.xy;
@@ -108,9 +113,9 @@ export function drawingMaterial(controls){
   const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,controls)
-    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke; uniform float clock;\n'+
+    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet; uniform float clock;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',deform)
-    shader.fragmentShader='varying vec3 vStroke; uniform sampler2D wax; uniform vec3 subject; uniform float dusk;\n'+
+    shader.fragmentShader='varying vec3 vStroke,vWet; uniform sampler2D wax; uniform vec3 subject; uniform float dusk; uniform vec3 soil;\n'+
       shader.fragmentShader.replace('#include <colorspace_fragment>',shade)
   }
   return m

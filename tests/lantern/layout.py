@@ -1,7 +1,8 @@
 from playwright.sync_api import sync_playwright
+from playcheck import launch
 import os
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+ b=launch(p)
  page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))

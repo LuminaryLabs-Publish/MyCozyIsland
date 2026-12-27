@@ -29,7 +29,7 @@ void main(){
 }`
 const sea=`
 varying vec3 p;
-uniform float t,night;
+uniform float t,night,wakePower,lamps;
 uniform vec2 eye;
 uniform sampler2D wax;
 uniform vec3 sun;
@@ -69,17 +69,17 @@ void main(){
  float hull=length(wake*vec2(.35,.82));
  float trail=smoothstep(-.5,1.1,wake.x)*(1.-smoothstep(1.9,5.,wake.x));
  float crest=abs(abs(wake.y+.52*wake.x)-.30*wake.x);
- foam+=.82*trail*(1.-smoothstep(.01,.29,crest+.11*sin(t*3.2-4.3*wake.x)))*rough;
+ foam+=.82*trail*wakePower*(1.-smoothstep(.01,.29,crest+.11*sin(t*3.2-4.3*wake.x)))*rough;
  foam+=.68*(1.-smoothstep(.03,.16,abs(hull-.89-.09*sin(t*2.+v.x*4.))));
  c*=1.-.48*(1.-smoothstep(.57,1.22,hull));
- c+=vec3(.94,.83,.51)*night*exp(-length((v-vec2(12.,2.6))*vec2(.36,1.21)))*(.34+.56*rough);
+ c+=vec3(.94,.83,.51)*night*lamps*exp(-length((v-vec2(12.,2.6))*vec2(.36,1.21)))*(.34+.56*rough);
  c=mix(c,vec3(.96,1.,.89),clamp(foam+glint,0.,1.));
  c=mix(c,c*vec3(.52,.57,.84)+vec3(.125,.02,.09),night);
  gl_FragColor=vec4(c,1.);
 }`
 export function shore(scene,map,ink){
   const sun=new T.Vector3(.061,.117,-1).normalize()
-  const uniforms={eye:{value:new T.Vector2()},wax:ink.wax,t:{value:0},sun:{value:sun},night:{value:0}}
+  const uniforms={wakePower:{value:0},lamps:{value:0},eye:{value:new T.Vector2()},wax:ink.wax,t:{value:0},sun:{value:sun},night:{value:0}}
   const skyMesh=new T.Mesh(new T.SphereGeometry(188,32,24),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sky,side:T.BackSide,depthWrite:false}))
   const water=new T.Mesh(new T.PlaneGeometry(385,385),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sea}))
   water.rotation.x=-Math.PI/2

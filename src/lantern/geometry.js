@@ -9,8 +9,8 @@ function form(key){
 import {createAssetDescriptor,createMaterialDescriptor,sceneInstance,sceneSort} from './vendor/services.js'
 import * as T from './vendor/view.js'
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
-function frond([,c,x,y,z,a,l,w,rise,cuts],small){
-  const pts=[],n=cuts?24:small?3:7
+function frond([,c,x,y,z,a,l,w,rise,cuts],small,eco){
+  const pts=[],n=cuts?(eco?12:24):small?3:(eco?4:7)
   function at(t,s){
     let width=w*Math.pow(Math.sin(Math.PI*t),.66)
     if(cuts&&Math.round(t*n)%4===3&&t>.24)width*=.29
@@ -24,7 +24,7 @@ function frond([,c,x,y,z,a,l,w,rise,cuts],small){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals()
   return g
 }
-export function assemble(asset){
+export function assemble(asset,eco=false){
   const groups=[]
   for(const p of asset.pieces){
     const [kind,c,x,y,z,w,h,d,rx,ry,rz]=p
@@ -33,7 +33,7 @@ export function assemble(asset){
       g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute([...p.slice(2,11),...p.slice(2,5),...p.slice(8,14)],3))
       g.computeVertexNormals()
-    }else if(kind==='frond')g=frond(p,asset.family==='grass'||asset.family==='flowers')
+    }else if(kind==='frond')g=frond(p,asset.family==='grass'||asset.family==='flowers',eco)
     else if(kind==='beam'){
       const diff=vec(w-x,h-y,d-z)
       g=form('spar').scale(rx,diff.length()+.015,rx)
@@ -41,9 +41,9 @@ export function assemble(asset){
       g.translate((x+w)/2,(y+h)/2,(z+d)/2)
     }else{
       if(kind==='box')g=form('box').scale(w,h,d)
-      if(kind==='oval')g=form(asset.family==='flowers'?'petal':'oval').scale(w,h,d)
+      if(kind==='oval')g=form(asset.family==='flowers'||eco||Math.max(w,h,d)<.058?'petal':'oval').scale(w,h,d)
       if(kind==='stone')g=new T.IcosahedronGeometry(1,0).scale(w,h,d)
-      if(kind==='round')g=new T.CylinderGeometry(d,w,h,16)
+      if(kind==='round')g=new T.CylinderGeometry(d,w,h,eco?7:Math.max(w,d)<.095?9:16)
       g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z)
     }
     if(g.index)g=g.toNonIndexed()
@@ -62,13 +62,14 @@ export function assemble(asset){
   return geo
 }
 export async function library(engine,source){
+  const compact=new Map(),full=new Map()
   const assets={},session=engine.n.sequence.prepare(source)
   const types={cottage:1,lighthouse:1,boat:1,farmer:1,arm:1,leg:1,pier:1,cloud:3,gull:1,
     palm:4,coconuts:4,flowers:4,crop:4,bed:4,grass:2,shell:1,step:4,boulder:3,lamp:1,pennant:4,garland:1,ray:1,
     can:1,hoe:1,pouch:1,rod:1,float:1,oil:1,pot:1,table:1,forearm:1,drop:1,ripple:1,ripe:1,thread:2}
   const breeze={value:0}
   const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
-  const ink={clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
+  const ink={soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
   const solid=drawingMaterial(ink)
   solid.name=finish.id
   for(const [type,n] of Object.entries(types)){
@@ -79,6 +80,13 @@ export async function library(engine,source){
       const geo=assemble(asset)
       geo.name=descriptor.id;geo.userData.asset=descriptor
       assets[type].push(geo)
+      // Derive both profiles from the same accepted factory result. Only
+      // background and repeating meshes change. Tools and crops stay intact.
+      if(['palm','coconuts','cloud','shell','pier','gull','boulder'].includes(type)){
+        const coarse=assemble(asset,true)
+        coarse.name=descriptor.id+'-eco';coarse.userData.asset=descriptor
+        compact.set(geo,coarse);full.set(coarse,geo)
+      }
     }
   }
   const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],solid)
@@ -98,5 +106,12 @@ export async function library(engine,source){
     }
     return instancesByVariant
   }
-  return {assets,mesh,batch,breeze,ink}
+  function detail(scene,eco){
+    const variants=eco?compact:full
+    scene.traverse(node=>{
+      const g=variants.get(node.geometry)
+      if(g)node.geometry=g
+    })
+  }
+  return {assets,mesh,batch,breeze,ink,detail}
 }

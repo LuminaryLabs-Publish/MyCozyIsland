@@ -1,8 +1,9 @@
 """Check primary touch input, menu recovery, resizing and blocked storage in Chromium."""
 from playwright.sync_api import sync_playwright
+from playcheck import launch
 import os
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM"),args=['--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+    browser=launch(p)
     page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)[:250]))

@@ -1,4 +1,4 @@
-import {displayClock,frameHistory} from './cadence.js'
+import {displayClock,frameHistory,travelPose} from './cadence.js'
 import {sceneInputBindings} from './vendor/services.js'
 import {createGame,nearest,prompt,hint,crops,items,orders,recipe,castProgress} from './game.js'
 import {atelier} from './models.js'
@@ -60,9 +60,11 @@ async function boot(){
   const held=new Set(),axis={x:0,z:0}
   const pad=el('pad'),knob=pad.firstElementChild
   const notice=el('toast'),gauge=el('catch'),needle=gauge.querySelector('i')
-  let padBounds
+  const pose={}
+  let padBounds,padId,previous,yawStep=0,turn=0,moveX=0,moveZ=0
   const toast=(text,time=2.5)=>{notice.textContent=text;toastTime=time}
   const wipe=()=>{
+    previous=padId=undefined;yawStep=acc=0
     drag=null;held.clear();axis.x=axis.z=0;knob.style.transform='';path=[];api.move(0,0)
   }
   function save(){
@@ -293,41 +295,68 @@ async function boot(){
   })
   canvas.onpointerdown=e=>{
     if(mode==='ending'){endingTime=0;return}
-    if(mode!=='play')return
-    canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:cs.angle}
+    if(mode!=='play'||drag)return
+    canvas.setPointerCapture(e.pointerId)
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:cs.angle,moved:false}
   }
-  canvas.onpointermove=e=>{if(drag)cs.angle=drag.a-(e.clientX-drag.x)*.008}
+  canvas.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return
+    const x=e.clientX-drag.x,y=e.clientY-drag.y
+    if(!drag.moved&&x*x+y*y<64)return
+    drag.moved=true;yawStep=0
+    cs.angle=drag.a-x*.008
+  }
   canvas.onpointerup=e=>{
-    if(drag&&mode==='play'&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8){
-      const o=view.hit(e.clientX,e.clientY)
-      if(o&&!api.read().cast)go(o)
-    }
+    if(drag?.id!==e.pointerId)return
+    const tap=!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8
     drag=null
+    if(tap&&mode==='play'&&!api.read().cast){
+      const o=view.hit(e.clientX,e.clientY)
+      if(o)go(o)
+    }
   }
-  canvas.onpointercancel=()=>drag=null
+  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
   canvas.onwheel=e=>{if(mode==='play')cs.zoom=Math.max(.71,Math.min(1.65,cs.zoom+.001*e.deltaY))}
   function padMove(e){
-    if(!pad.hasPointerCapture(e.pointerId))return
+    if(padId!==e.pointerId||!pad.hasPointerCapture(e.pointerId))return
     const r=padBounds??=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,d=Math.max(25,Math.hypot(x,z))
     axis.x=x/d;axis.z=z/d;knob.style.transform='translate('+axis.x*24+'px,'+axis.z*24+'px)'
   }
-  pad.onpointerdown=e=>{padBounds=undefined;pad.setPointerCapture(e.pointerId);padMove(e)}
-  pad.onpointermove=padMove;pad.onlostpointercapture=()=>{axis.x=axis.z=0;knob.style.transform=''}
-  function motion(dt,controller){
-    const input=(k,k2)=>+(held.has(k)||held.has(k2))
-    cs.angle+=(input('q')-input('r'))*dt*1.9
-    const key=a=>Number(bindings.keyboard[a].some(k=>held.has(k)))
-    const {gamepad:g}=bindings
-    const stick=id=>Math.abs(controller?.axes[id])>g.deadZone?controller.axes[id]:0
+  pad.onpointerdown=e=>{
+    if(padId!==undefined||mode!=='play')return
+    padId=e.pointerId;padBounds=undefined;pad.setPointerCapture(padId);padMove(e)
+  }
+  pad.onpointermove=padMove
+  pad.onpointercancel=pad.onlostpointercapture=pad.onpointerup=e=>{
+    if(padId!==e.pointerId)return
+    padId=undefined;axis.x=axis.z=0;knob.style.transform=''
+  }
+  const isHeld=k=>held.has(k)
+  const key=a=>Number(bindings.keyboard[a].some(isHeld))
+  const {gamepad:g}=bindings
+  const stick=(controller,id)=>Math.abs(controller?.axes[id])>g.deadZone?controller.axes[id]:0
+  function sampleInput(){
+    let controller
+    try{controller=navigator.getGamepads?.()[0]}catch{}
     const pressed=!!controller?.buttons[g.activate]?.pressed
     if(pressed&&!down)use()
     down=pressed
-    const x=axis.x+key('right')-key('left')+stick(g.x),z=axis.z+key('back')-key('forward')+stick(g.y)
-    const c=Math.cos(cs.angle),r=Math.sin(cs.angle)
-    if(Math.hypot(x,z)>.04)path=[]
+    turn=drag?.moved?0:(Number(held.has('q'))-Number(held.has('r')))*1.9
+    moveX=axis.x+key('right')-key('left')+stick(controller,g.x)
+    moveZ=axis.z+key('back')-key('forward')+stick(controller,g.y)
+    if(path.length&&moveX*moveX+moveZ*moveZ>.0016)path.length=0
+  }
+  function motion(dt){
+    yawStep=turn*dt
+    cs.angle+=yawStep
+    if(drag&&!drag.moved)drag.a=cs.angle
     const s=api.read()
     while(path.length&&distance(s,path[0])<.009)path.shift()
-    if(!path.length)return api.move(x*c+z*r,z*c-x*r)
+    if(!path.length){
+      if(!moveX&&!moveZ)return api.move(0,0)
+      const c=Math.cos(cs.angle),r=Math.sin(cs.angle)
+      return api.move(moveX*c+moveZ*r,moveZ*c-moveX*r)
+    }
     if((stuck+=dt)>1){path=[];toast('Path blocked · Walk around the obstacle');return api.move(0,0)}
     const p=path[0],k=Math.max(4.5*dt,distance(s,p))
     api.move((p.x-s.x)/k,(p.z-s.z)/k)
@@ -345,12 +374,11 @@ async function boot(){
     let feedback=[]
     if(mode==='play'){
       acc+=dt
-      let controller
-      try{controller=navigator.getGamepads?.()[0]}catch{}
+      if(acc>=1/60)sampleInput()
       while(acc>=1/60){
-        const old=api.read().steps
-        motion(1/60,controller);engine.tick(1/60)
-        if(api.read().steps-old>.001)stuck=0
+        previous=api.read()
+        motion(1/60);engine.tick(1/60)
+        if(api.read().steps-previous.steps>.001)stuck=0
         acc-=1/60
       }
       feedback=api.drain()
@@ -367,7 +395,9 @@ async function boot(){
     }else if(mode==='ending'&&(endingTime-=dt)<=0){
       el('hud').hidden=false;ending()
     }
-    view.draw(api.read(),mode,elapsed,feedback)
+    const state=api.read(),smooth=mode==='play'&&!cs.reduced&&!feedback.length
+    const frame=smooth?travelPose(pose,previous,state,acc*60):state
+    view.draw(frame,mode,elapsed,feedback,nearest(state,map),cs.angle-(smooth?yawStep*(1-acc*60):0))
     if(meter){
       if(mode==='play')meter.record(performance.now())
       else meter.pause()

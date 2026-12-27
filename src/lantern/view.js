@@ -1,4 +1,4 @@
-import {frameBudget} from './cadence.js'
+import {frameBudget,orbitPoint} from './cadence.js'
 import {feedback} from './feedback.js'
 import {makeActing} from './acting.js'
 import {printingPress} from './paper.js'
@@ -142,7 +142,7 @@ export async function createView(game,canvas,source){
   const cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec(),headOffset=vec(0,.95,0)
   const cameraState={angle:0,zoom:1,scale:1,quality:'auto',reduced:false}
   const renderStats={frames:0,ratio:0,target:budget.target}
-  let priorAngle,priorZoom,priorX,priorZ
+  let priorAngle,priorZoom,priorX,priorZ,orbiting=false
   let festival=false,prevSteps=0,t=0,active=false,soak=2,castHold=0
   function resize(){
     const w=innerWidth,h=innerHeight
@@ -169,7 +169,7 @@ export async function createView(game,canvas,source){
     budget.reset(mode);resize()
   }
   addEventListener('resize',resize);resize()
-  function draw(s,mode,delta,events){
+  function draw(s,mode,delta,events,near=nearest(s,map),a=cameraState.angle){
     const reduced=cameraState.reduced,dt=Math.min(delta,.12)
     if(budget.sample(delta,renderStats))resize()
     renderStats.frames++
@@ -181,7 +181,6 @@ export async function createView(game,canvas,source){
     env.night.value+=(aim-env.night.value)*(reduced?1:Math.min(dt*.75,1))
     sun.intensity=key.intensity-env.night.value*1.12
     sky.intensity=fill.intensity-env.night.value*.42
-    const near=nearest(s,map)
     for(let i=0;i<fields.length;i++){
       const b=s.beds[i],[base,crop]=fields[i]
       base.geometry=geometryFor(assets.bed[b.stage===0?0:b.stage>=3?3:b.stage],budget.compact)
@@ -231,7 +230,7 @@ export async function createView(game,canvas,source){
     }
     effects({s,dt,t,near,events,eco:budget.compact,reduced})
     castHold=s.cast?.92:walking||menu?0:Math.max(0,castHold-dt)
-    const {angle:a,zoom}=cameraState,portrait=camera.aspect<.94
+    const {zoom}=cameraState,portrait=camera.aspect<.94
     if(menu){
       const offset=reduced?0:.6*sin(t*.14)
       camPos.set(portrait?6:5.6+offset,portrait?14:9,portrait?29:22)
@@ -253,7 +252,14 @@ export async function createView(game,canvas,source){
       const lead=portrait?1.5:2.25,side=portrait?.56:1.62
       cameraTarget.set(s.x-sin(a)*lead+cos(a)*side,y+(portrait?.85:1.84),s.z-cos(a)*lead-sin(a)*side)
     }
-    const alpha=!active||reduced?1:1-Math.exp(-dt*(menu||ending?2.65:5.7))
+    const orbit=mode==='play'&&!castHold
+    if(orbit&&orbiting&&a!==priorAngle){
+      const c=cos(a-priorAngle),d=sin(a-priorAngle)
+      orbitPoint(camera.position,priorX,priorZ,c,d)
+      orbitPoint(focus,priorX,priorZ,c,d)
+    }
+    orbiting=orbit
+    const alpha=!active||reduced?1:1-Math.exp(-Math.min(delta,.25)*(menu||ending?2.65:5.7))
     camera.position.lerp(camPos,alpha);focus.lerp(cameraTarget,alpha)
     const settled=camera.position.distanceToSquared(camPos)<1e-9&&focus.distanceToSquared(cameraTarget)<1e-9
     if(settled){camera.position.copy(camPos);focus.copy(cameraTarget)}

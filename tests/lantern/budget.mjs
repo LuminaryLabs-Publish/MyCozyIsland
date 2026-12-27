@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {frameBudget,displayClock,frameHistory} from '../../src/lantern/cadence.js'
+import {frameBudget,displayClock,frameHistory,travelPose,orbitPoint} from '../../src/lantern/cadence.js'
 import {nearest} from '../../src/lantern/game.js'
 
 for(const touch of [false,true]){
@@ -7,15 +7,17 @@ for(const touch of [false,true]){
   assert.equal(budget.target,target)
   for(const panel of [30,60,75,90,120,144,165,240]){
     let draws=0,ticks=0,last=0,acc=0
-    const clock=displayClock(target)
+    const clock=displayClock(target),auto=frameBudget(touch),start=auto.scale
     for(let i=0;i<=panel*10;i++){
       const at=i*1000/panel
       if(!clock.due(at))continue
       draws++
+      if(i)auto.sample((at-last)/1000,{})
       acc+=(at-last)/1000;last=at
       while(acc>=1/60){acc-=1/60;ticks++}
     }
     assert(Math.abs(draws-1-Math.min(panel,target)*10)<=1,[panel,target,draws])
+    if(panel>=target)assert(auto.scale>=start,[panel,target,auto.scale])
     assert(Math.abs(ticks-600)<=1,[panel,target,ticks])
     clock.reset();assert(clock.due(15));assert(!clock.due(16))
     assert(clock.due(2034));assert(!clock.due(2035))
@@ -66,3 +68,21 @@ assert.equal(history.report().p95,50)
 history.clear()
 assert.equal(history.report(),null)
 console.log('Opt-in timing history wraps, excludes pauses and resets on quality changes')
+
+const a=Object.freeze({x:2,z:3,steps:2}),b=Object.freeze({x:2.06,z:3.045,steps:2.075})
+const scratch={}
+assert.equal(travelPose(scratch,null,b,.2),b)
+assert.equal(travelPose(scratch,a,a,.4),a)
+for(const f of [0,.25,.5,.9,1]){
+  const frame=travelPose(scratch,a,b,f)
+  assert.equal(frame,scratch)
+  assert(Math.abs(Math.hypot(frame.x-a.x,frame.z-a.z)-(frame.steps-a.steps))<1e-12)
+  assert(Math.abs(frame.steps-2-.075*f)<1e-12)
+}
+const eye={x:4.6,y:4,z:11.4},radius=Math.hypot(2.6,8.4)
+for(let i=0;i<1440;i++){
+  orbitPoint(eye,2,3,Math.cos(Math.PI/180),Math.sin(Math.PI/180))
+  assert(Math.abs(Math.hypot(eye.x-2,eye.z-3)-radius)<1e-10)
+}
+assert(Math.abs(eye.x-4.6)<1e-10&&Math.abs(eye.z-11.4)<1e-10&&eye.y===4)
+console.log('Interpolated stride, immutable snapshots and four complete orbits passed')

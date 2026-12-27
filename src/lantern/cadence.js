@@ -16,8 +16,8 @@ export function displayClock(hz){
 export function frameBudget(touch){
   const target=touch?30:60
   const scales=[touch?.56:.60,.69,.79,.9,1]
-  let mode,level,sum,count,misses,recover,delay
-  function clear(){sum=count=misses=0}
+  let mode,level,sum,elapsed,count,misses,recover,delay
+  function clear(){sum=elapsed=count=misses=0}
   function reset(quality){
     mode=quality;level=mode==='high'?4:mode==='low'?1:touch?2:3
     clear();recover=delay=0
@@ -43,12 +43,14 @@ export function frameBudget(touch){
       if(mode!=='auto'||!(seconds>0))return false
       // Bound one long interruption. Sustained missed presents must still count.
       const interval=Math.min(seconds,5/target)
-      sum+=interval;count++
+      sum+=interval;elapsed+=seconds;count++
       if(interval*target>1.42)misses++
       if(sum<.94)return false
-      const rate=count/sum,slow=rate<target*.925||misses/count>.12
-      const stable=rate>=target*.976&&misses/count<.045
-      stats.fps=+rate.toFixed(1);stats.missed=misses
+      // 60 on a 75 Hz display necessarily includes 26.7 ms intervals.
+      // Use throughput for detail decisions, keep long intervals visible.
+      const rate=count/sum,slow=rate<target*.925
+      const stable=rate>=target*.976
+      stats.fps=+(count/elapsed).toFixed(1);stats.missed=misses
       clear()
       const before=level
       recover=stable?recover+1:0
@@ -88,4 +90,23 @@ export function frameHistory(){
       return {count,fps:1000*count/ms,p95:sorted[Math.ceil(.95*count)-1]}
     }
   }
+}
+
+// The previous and current Nexus snapshots stay authoritative and immutable.
+// Interpolate just the presented travel between them, including gait phase.
+export function travelPose(out,previous,s,fraction){
+  if(!previous||previous.steps===s.steps)return s
+  Object.assign(out,s)
+  out.x=previous.x+(s.x-previous.x)*fraction
+  out.z=previous.z+(s.z-previous.z)*fraction
+  out.steps=previous.steps+(s.steps-previous.steps)*fraction
+  return out
+}
+
+// Rotate both ends of the damped camera boom about the same anchor.
+// Damping absolute positions during a turn cuts inside the intended orbit.
+export function orbitPoint(p,x,z,c,d){
+  const dx=p.x-x,dz=p.z-z
+  p.x=x+dx*c+dz*d
+  p.z=z+dz*c-dx*d
 }

@@ -26,11 +26,17 @@ with sync_playwright() as p:
             route.fulfill(response=response,body=original.replace(hook,hook+"""
   const submit=view.draw
   window.sampleLog=[]
+  window.routeTime=0;window.drive=""
   view.draw=(...args)=>{
     const at=performance.now()
     submit(...args)
     const elapsed=performance.now()-at
-    window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,mode:args[1]})
+    const state=api.read()
+    window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,mode:args[1],clock:state.time,distance:state.steps,yaw:cs.angle})
+    if(window.drive==='walk'){
+      const left=(state.time-window.routeTime)%2.4>=1.2
+      held.delete(left?'KeyD':'KeyA');held.delete(left?'d':'a');held.add(left?'KeyA':'KeyD');held.add(left?'a':'d')
+    }
   }"""))
         page.route('**/src/lantern/host.js*',observe)
         page.goto(root,timeout=60000)
@@ -43,13 +49,23 @@ with sync_playwright() as p:
            return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
         }""")
         page.wait_for_timeout(8500 if quality=='auto' else 1800)
-        for scenario in os.getenv('SCENES','garden orbit').split():
-            if scenario=='orbit':page.keyboard.down('q')
+        for scenario in os.getenv('SCENES','walk orbit combined').split():
+            assert scenario in ['garden','walk','orbit','combined']
+            page.evaluate("s=>{window.routeTime=sampleLog.at(-1)?.clock||0;window.drive=s}",scenario)
+            if scenario in ('orbit','combined'):page.keyboard.down('q')
+            if scenario=='combined':page.keyboard.down('w')
+            if scenario=='walk':page.keyboard.down('d')
+            page.wait_for_timeout(650)
             page.evaluate('sampleLog.length=0')
             page.wait_for_timeout(duration*1000)
             page.wait_for_function("sampleLog.length>=6",polling=400,timeout=60000)
             samples=page.evaluate("sampleLog.slice()")
-            if scenario=='orbit':page.keyboard.up('q')
+            page.evaluate("window.drive=''")
+            for k in 'adwq':page.keyboard.up(k)
+            travelled=samples[-1]['distance']-samples[0]['distance']
+            turn=abs(samples[-1]['yaw']-samples[0]['yaw'])
+            if scenario in ('walk','combined'):assert travelled>1,travelled
+            if scenario in ('orbit','combined'):assert turn>.5,turn
             times=[b['at']-a['at'] for a,b in zip(samples,samples[1:])]
             assert not errors and all(x['mode']=='play' for x in samples),errors
             p95=sorted(times)[math.ceil(len(times)*.95)-1]
@@ -58,7 +74,7 @@ with sync_playwright() as p:
             print(json.dumps(dict(device=name,browser=browser.browser_type.name,renderer=renderer,quality=quality,scene=scenario,
                 n=len(times),seconds=round(sum(times)/1000,2),fps=round(1000/statistics.mean(times),2),
                 median=round(statistics.median(times),2),p95=round(p95,2),submitMs=avg('submitMs'),
-                triangles=avg('triangles'),calls=avg('calls'),last=[end['width'],end['height'],end['detail']],
+                metres=round(travelled,2),yaw=round(turn,2),shadowPct=round(100*avg('shadow')),triangles=avg('triangles'),calls=avg('calls'),last=[end['width'],end['height'],end['detail']],
                 target=end.get('target'),retained=round(sum(bool(r.get('retained')) for r in samples)/len(samples),3),world=[end.get('worldWidth'),end.get('worldHeight')],textures=end['textures'],geometries=end['geometries'])),flush=True)
         page.close()
     browser.close()

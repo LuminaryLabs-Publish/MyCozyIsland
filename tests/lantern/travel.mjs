@@ -10,6 +10,12 @@ const use=()=>{api.command('act');tick();return api.drain().at(-1)?.type}
 function walk(o){
   let waypoints=route(map,s(),o)
   assert(waypoints,'missing route to '+JSON.stringify(o))
+  const line=[s(),...waypoints]
+  for(let i=2;i<line.length;i++){
+    const a=line[i-2],b=line[i-1],c=line[i]
+    const x=b.x-a.x,z=b.z-a.z,u=c.x-b.x,v=c.z-b.z
+    assert(Math.abs(x*v-z*u)>1e-8||x*u+z*v<0,'unnecessary stop on a straight')
+  }
   let n=0
   for(const p of waypoints){
     while(distance(s(),p)>=.009){

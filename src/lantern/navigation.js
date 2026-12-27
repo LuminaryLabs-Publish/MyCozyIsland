@@ -28,6 +28,13 @@ export function route(map,s,target){
   }
   if(!end)return null
   const path=[]
-  while(end.from){path.push({x:end.x,z:end.z});end=end.from}
+  // Keep every bend and the original swept clearance. Reaching each
+  // intermediate grid point would brake the walker every 32 cm.
+  let dx,dz
+  while(end.from){
+    const x=end.px-end.from.px,z=end.pz-end.from.pz
+    if(x!==dx||z!==dz)path.push({x:end.x,z:end.z})
+    dx=x;dz=z;end=end.from
+  }
   return path.reverse()
 }

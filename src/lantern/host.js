@@ -4,12 +4,13 @@ import {atelier} from './models.js'
 import {createView} from './view.js'
 import {route} from './navigation.js'
 import {audioKit} from './audio.js'
-import {icon,produce} from './icons.js'
+import {icon,produce,stamp} from './icons.js'
 import {distance} from './world.js'
 import {defineDomainServiceKit} from './vendor/core.js'
 const el=id=>document.getElementById(id)
 const canvas=el('island'),panel=el('panel'),start=el('start'),action=el('action'),summary=el('summary')
 for(const b of document.querySelectorAll('[data-icon]'))b.innerHTML=icon(b.dataset.icon)
+for(const b of document.querySelectorAll('[data-stamp]'))b.innerHTML=stamp(b.dataset.stamp)
 const fetchDoc=async name=>{
   const response=await fetch(new URL('factories/'+name+'.nexus',import.meta.url))
   if(!response.ok)throw Error(name+' could not load')
@@ -20,7 +21,9 @@ try{store=window.localStorage}catch{}
 const prefKey='lantern.options'
 let prefs={sound:true,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,quality:'auto'}
 try{const p=JSON.parse(store.getItem(prefKey));if(p&&typeof p.sound==='boolean'&&typeof p.reduced==='boolean'&&['auto','high','low'].includes(p.quality))prefs=p}catch{}
-function remember(){try{store.setItem(prefKey,JSON.stringify(prefs))}catch{}}
+function paperMotion(){document.body.classList.toggle('still',prefs.reduced)}
+paperMotion()
+function remember(){paperMotion();try{store.setItem(prefKey,JSON.stringify(prefs))}catch{}}
 function fail(e){
   console.error(e);start.disabled=false;start.textContent='Try again'
   start.onclick=()=>location.reload()
@@ -54,6 +57,7 @@ async function boot(){
     if(mode==='menu'||mode==='panel'&&returnTo==='menu')return
     const ok=api.save()
     if(saving&&!ok)toast(api.conflict()?'Another tab saved first. This tab is now session only.':'Storage unavailable · Progress lasts this session',5)
+    el('session').hidden=ok
     saving=ok;saved=true;lastSave=api.read().time
   }
   function title(){
@@ -77,16 +81,23 @@ async function boot(){
   }
   start.onclick=play
   function close(){
-    panel.close();wipe()
+    panel.close();wipe();audio.fx('cover')
     if(returnTo==='menu')title()
     else{mode='play';canvas.focus({preventScroll:true})}
   }
-  function dialog(heading,body,label='My Cozy Island'){
+  function dialog(heading,body,label='My Cozy Island',kind='note',focus=''){
+    audio.fx(mode==='panel'?'paper':'cover')
     if(mode!=='panel')returnTo=mode==='menu'?'menu':'play'
     mode='panel';wipe()
-    panel.innerHTML='<button class="close" aria-label="Close">'+icon('close')+'</button><span class="label">'+label+'</span><h2 id="heading">'+heading+'</h2>'+body
+    panel.className=kind
+    const title='<h2 id="heading">'+heading+'</h2>'
+    const content=kind==='book'?body.replace('<!--title-->',title):'<span class="label">'+label+'</span>'+title+body
+    panel.innerHTML='<button class="close round" aria-label="Close">'+icon('close')+'</button>'+content
     if(!panel.open)panel.showModal()
-    panel.querySelector('.close').onclick=close;panel.scrollTop=0
+    const cross=panel.querySelector('.close')
+    cross.onclick=close
+    ;(el(focus)||cross).focus({preventScroll:true})
+    panel.scrollTop=0
   }
   panel.oncancel=e=>{e.preventDefault();close()}
   const button=(id,text,style='secondary')=>'<button class="'+style+'" id="'+id+'">'+text+'</button>'
@@ -95,14 +106,14 @@ async function boot(){
     const live=mode==='play'||mode==='panel'&&returnTo==='play'
     if(live&&mode==='play')save()
     dialog('Island settings',
-      '<p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Drag to turn, use Q / R to rotate or scroll to zoom.</p>'+
-      '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are unlimited. Opening the journal puts your fishing line away.</p>'+
       '<label class="row">Detail<select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Eco</option></select></label>'+
       '<div class="row">Reduce motion'+button('motion',prefs.reduced?'On':'Off')+'</div>'+
       '<div class="row">Sound'+button('audio',prefs.sound?'On':'Off')+'</div>'+
+      '<details><summary>How to play</summary><p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Drag to turn, use Q / R to rotate or scroll to zoom.</p>'+
+      '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are unlimited. Opening the journal puts your fishing line away.</p></details>'+
       button('back',live?'Resume':'Back','primary wide')+
       (live?button('home',saving?'Save & return to title':'Return to title','secondary wide'):'')+
-      (saved?button('reset','Start a new island','link'):''))
+      (saved?button('reset','Start a new island','link'):''),'Field notes','options')
     el('quality').value=prefs.quality
     el('quality').onchange=e=>{prefs.quality=e.target.value;view.quality(prefs.quality);remember()}
     el('motion').onclick=e=>{cs.reduced=prefs.reduced=!prefs.reduced;remember();e.target.textContent=prefs.reduced?'On':'Off'}
@@ -115,7 +126,7 @@ async function boot(){
       el('reset')?.remove()
     }
     if(saved&&!api.conflict())el('reset').onclick=()=>{
-      dialog('Start over?','<p>This replaces the current garden, supplies and lantern supper progress.</p>'+button('keep','Keep this island','primary wide')+button('replace','Replace this island','link'))
+      dialog('Start over?','<p>This replaces the current garden, supplies and lantern supper progress. You cannot undo this.</p>'+button('keep','Keep this island','primary wide')+button('replace','Replace this island','link'),'Whole island','warning','keep')
       el('keep').onclick=close
       el('replace').onclick=()=>{
         saving=api.restart();saved=false;lastSeed=-1;lastGoal='';cs.angle=0;cs.zoom=1;play()
@@ -134,7 +145,7 @@ async function boot(){
     const cells=s.beds.map((b,i)=>{
       const label=['Empty','Tilled','Water',Math.ceil(b.wait)+'s','Ready'][b.stage]
       const pic=b.crop<0?'<span class="earth"></span>':produce(b.crop)
-      return '<button class="tile" id="bed'+i+'" aria-label="Bed '+(i+1)+' '+(crops[b.crop]||'')+' '+label+'">'+pic+label+'</button>'
+      return '<button class="tile stage'+b.stage+'" id="bed'+i+'" aria-label="Bed '+(i+1)+' '+(crops[b.crop]||'')+' '+label+'"><small>'+(i+1)+'</small>'+pic+label+'</button>'
     }).join('')
     const clear=o?.kind==='plot'&&s.beds[o.id].stage>=2
     dialog('Your garden','<p>Choose a bed to walk to it. Stand near a planted bed to clear it.</p><div class="garden">'+cells+'</div>'+
@@ -142,8 +153,8 @@ async function boot(){
     s.beds.forEach((_,i)=>el('bed'+i).onclick=()=>{close();go(map.plots[i])})
     el('done').onclick=close
     if(clear)el('clear').onclick=()=>{
-      dialog('Clear this bed?','<p>Remove the '+crops[s.beds[o.id].crop].toLowerCase()+' plant without harvesting. Your other beds will stay as they are.</p>'+
-        button('keepPlant','Keep growing','primary wide')+button('uproot','Remove plant','link'))
+      dialog('Clear bed '+(o.id+1)+'?','<p>Remove the '+crops[s.beds[o.id].crop].toLowerCase()+' plant without harvesting. Your other beds will stay as they are.</p>'+
+        button('keepPlant','Keep growing','primary wide')+button('uproot','Remove plant','link'),'One plant','warning','keepPlant')
       el('keepPlant').onclick=beds
       el('uproot').onclick=()=>{api.command({type:'clear',id:o.id,revision:s.revision});close()}
     }
@@ -154,14 +165,35 @@ async function boot(){
     const s=api.read(),r=recipe(s),light=s.meals&&!s.lit
     const rows=items.map((name,i)=>{
       const n=light?(i===5?3:0):r.need[i]
-      return '<div class="row">'+produce(i)+'<span>'+name+'</span><b class="'+(s.bag[i]>=n?'enough':'')+'">'+s.bag[i]+(n?' / '+n:'')+'</b></div>'
+      if(light&&i!==5)return ''
+      const done=s.bag[i]>=n
+      return '<div class="ingredient">'+produce(i)+'<span>'+name+'</span><b>'+s.bag[i]+(n?' / '+n:'')+'</b>'+
+        '<span class="mark"'+(n?' role="img" aria-label="'+(done?'Enough':'Needed')+'"':'')+'>'+(n?icon(done?'check':'penned'):'')+'</span></div>'
     }).join('')
-    const tips=light?'Gather three shells along the tide line. Bring them and the lantern oil to the tower.':
-      s.lit?'Cook another dish at the cottage. '+(s.meals<4?'Next reward · '+r.reward:'The sailors are staying for supper.') :
-      'Grow the three crops, gather a coconut and catch a fish. Cook at the cottage to earn lantern oil.'
-    dialog(light?'Light the tower':r.name,'<p>'+tips+'</p>'+rows+'<div class="sep"><p>Walk to a destination</p><div class="route">'+
-      ['Garden','Wild palm','Fishing pier','Cottage','Beach shell','Lighthouse'].map((name,i)=>button('way'+i,name)).join('')+'</div></div><p>'+(saving?'Progress saved on this device':'Session only · Storage unavailable')+'</p>','Island journal')
-    panel.insertAdjacentHTML('beforeend',button('beds','Manage garden beds','secondary wide'))
+    const tips=light?'Collect three shells along the tide line. Bring them and the lantern oil to the tower.':
+      s.lit?(s.meals<4?'Cook at the cottage for '+r.reward.toLowerCase()+'.':'Cook another dish at the cottage.') :
+      'Cook at the cottage to earn lantern oil.'
+    const places=['garden','palm','pier','cottage','beach','tower']
+    const routes=['Garden','Wild palm','Fishing pier','Cottage','Beach shell','Lighthouse'].map((name,i)=>
+      button('way'+i,'<span class="vignette">'+stamp(places[i])+'</span>'+name,'ticket')).join('')
+    const provision=light?'<div class="oil">'+stamp('tower')+'</div>':''
+    const seal=s.meals>=4?'<span class="seal">All four served</span>':''
+    panel.dataset.page='ways'
+    dialog(light?'Light the tower':r.name,
+      '<div class="tabs" role="group" aria-label="Journal pages">'+button('recipeTab',light?'Supplies':'Recipe')+button('walkTab','Walk to')+'</div>'+
+      '<div class="leaves"><div class="leaf recipe" id="provisions"><span class="pressed">'+stamp('flower')+'</span><!--title-->'+
+      provision+rows+'<div class="memo">'+(light?'':stamp('soup'))+seal+'<p>'+tips+'</p></div></div>'+
+      '<div class="leaf ways" id="directions"><h2>Walk to</h2><div class="route">'+routes+'</div>'+button('beds','Manage garden beds','primary wide')+
+      '<small class="save">'+(saving?'Saved on this device':'Session only · Storage unavailable')+'</small></div></div>','Island journal','book')
+    function turn(next){
+      panel.dataset.page=next
+      el('recipeTab').setAttribute('aria-pressed',next==='recipe')
+      el('walkTab').setAttribute('aria-pressed',next==='ways')
+      panel.scrollTop=0
+    }
+    turn('ways')
+    el('recipeTab').onclick=()=>{turn('recipe');audio.fx('paper')}
+    el('walkTab').onclick=()=>{turn('ways');audio.fx('paper')}
     el('beds').onclick=beds
     const closest=arr=>arr.sort((a,b)=>distance(s,a)-distance(s,b))[0]
     const targets=[map.plots[9],closest(map.palms.filter(p=>!s.palm[p.id])),map.stations[2],map.stations[0],closest(map.stations.filter(o=>o.kind==='shell'&&!s.shell[o.id])),map.stations[1]]
@@ -170,29 +202,32 @@ async function boot(){
   el('journal').onclick=()=>{save();journal()}
   function ending(){
     if(api.read().meals===4){
-      dialog('A table for everyone','<p>Four dishes, four stories. The crew has hung lanterns on the pier so no one has to walk home in the dark.</p><p>Your garden stays open. Revisit the cottage to cook for another crossing.</p>'+button('stay','Stay on the island','primary wide'),'All recipes complete')
+      dialog('A table for everyone',stamp('soup')+'<p>Four dishes, four stories. The crew has hung lanterns on the pier so no one has to walk home in the dark.</p><p>Your garden stays open. Revisit the cottage to cook for another crossing.</p>'+button('stay','Stay on the island','primary wide'),'All recipes complete','letter')
       el('stay').onclick=close
       return
     }
-    dialog('Welcome home','<p>The light guides the sailboat into the cove. The first supper is on the table, and someone has left a note under your bowl.</p><p>“Keep a place for us tomorrow. We’ll bring the stories.”</p><p>'+api.read().harvest.reduce((a,b)=>a+b,0)+' crops gathered · 1 lantern restored</p>'+button('stay','Keep gardening','primary wide')+button('exit','Return to title','link'),'Lantern supper complete')
+    dialog('Welcome home',stamp('tower')+'<p>The light guides the sailboat into the cove. The first supper is on the table, and someone has left a note under your bowl.</p><p>“Keep a place for us tomorrow. We’ll bring the stories.”</p><p>'+api.read().harvest.reduce((a,b)=>a+b,0)+' crops gathered · 1 lantern restored</p>'+button('stay','Keep gardening','primary wide')+button('exit','Return to title','link'),'Lantern supper complete','letter')
     el('stay').onclick=close;el('exit').onclick=()=>{panel.close();title()}
   }
   function use(){if(mode==='play'){path=[];api.command('act');canvas.focus({preventScroll:true})}}
   action.onclick=use
-  el('seeds').innerHTML=crops.map((name,i)=>'<button class="seed" aria-pressed="false"><b>'+(i+1)+'</b>'+produce(i)+name+'</button>').join('')
+  el('seeds').innerHTML=crops.map((name,i)=>'<button class="seed" aria-keyshortcuts="'+(i+1)+'" aria-pressed="false"><span class="fold"></span><b aria-hidden="true">'+(i+1)+'</b>'+produce(i)+'<span class="cropname">'+name+'</span>'+icon('check')+'</button>').join('')
   const seeds=[...document.querySelectorAll('.seed')]
   seeds.forEach((b,i)=>b.onclick=()=>{if(mode==='play'){api.command(i);canvas.focus()}})
   function hud(s){
-    const goal=hint(s),n=nearest(s,map),verb=prompt(s,n)
+    const n=nearest(s,map),verb=prompt(s,n),goal=verb.startsWith('Water ')?'Water the '+verb.slice(6).toLowerCase():hint(s)
     if(goal!==lastGoal){
       lastGoal=goal;el('goal').textContent=goal;el('chapter').textContent=s.lit?'Island journal':s.meals?'The homecoming':'Lantern supper'
     }
     if(verb!==lastAction){
       lastAction=verb;action.hidden=!verb;action.innerHTML='<kbd>E</kbd>'+verb
     }
-    if(s.seed!==lastSeed){lastSeed=s.seed;seeds.forEach((b,i)=>b.setAttribute('aria-pressed',i===s.seed))}
+    if(s.seed!==lastSeed){
+      if(lastSeed!==-1)audio.fx('paper')
+      lastSeed=s.seed;seeds.forEach((b,i)=>b.setAttribute('aria-pressed',i===s.seed))
+    }
     el('catch').hidden=!s.cast
-    if(s.cast)el('catch').querySelector('i').style.left=castProgress(s)*98+'%'
+    if(s.cast)el('catch').querySelector('i').style.left=castProgress(s)*100+'%'
   }
   addEventListener('keydown',e=>{
     const k=e.key.toLowerCase()

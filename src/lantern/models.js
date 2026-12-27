@@ -16,7 +16,10 @@ export function sculpt({family,variant:v,seed}){
     ball(gold,x,y+.045,z,size*.47,size*.36,size*.47)
   }
   function bulb(x,y,z){
-    tub(bark,x,y+.13,z,.12,.06,.04);tub(0xffd66b,x,y,z,.095,.23,.115);tub(bark,x,y-.13,z,.105,.04)
+    tub(pine,x,y+.13,z,.137,.082,.044)
+    tub(0xffd66b,x,y,z,.095,.23,.115)
+    tub(bark,x,y-.13,z,.115,.04)
+    for(const side of [-1,1])rod(pine,[x+side*.083,y-.111,z+.052],[x+side*.092,y+.112,z+.053],.013)
   }
   if(family==='palm'){
     let h=3.45+rand()*.6,bend=.56+rand()*.7
@@ -29,13 +32,27 @@ export function sculpt({family,variant:v,seed}){
     circle(6,a=>rod(wood,[0,.45,0],[cos(a)*.44,.02,sin(a)*.44],.095))
     ball(pine,bend,h,0,.27,.32,.27)
     circle(14,(a,i)=>{const low=i%2===0
-      leaf(bend,h,0,a+rand()*.18,low?2.42+rand()*.55:1.52+rand()*.7,low?.53:.42,low?-.92-rand()*.53:.36+rand()*.74,low?pick(greens.slice(0,3)):pick(greens.slice(2)),1)
+      const yaw=a+rand()*.18,span=low?2.09+rand()*.61:1.57+rand()*.75
+      const drape=low?-.77-rand()*.477:.37+rand()*.711
+      leaf(bend,h,0,yaw,span,low?.517:.414,drape,low?pick([0x32843a,0x177446,0x5aa42d]):pick(greens.slice(2)),1)
+      // A continuous midrib sits just above the arched leaf. The centre
+      // strip follows the same knots as the flexible frond surface.
+      const rib=(n,side)=>{
+        const u=n/12,across=side*.026*(1-u)
+        return [bend+span*u*cos(yaw)-across*sin(yaw),h+drape*u+sin(u*PI)*span*.29+.009,span*u*sin(yaw)+across*cos(yaw)]
+      }
+      for(let n=1;n<11;n++)pieces.push(['quad',low?0x86b633:0xc3d43b,...rib(n,-1),...rib(n,1),...rib(n+1,1),...rib(n+1,-1)])
     })
     circle(4,a=>leaf(bend,h,0,a+.33,.74,.18,1.42,pick(greens.slice(2))))
   }
   if(family==='coconuts'){
     const height=3.45+rand()*.6,bend=.56+rand()*.7
-    circle(5,(a,i)=>ball(i%2?0x8d4827:0xaa6430,bend+cos(a)*.24,height-.22-(i%2)*.14,sin(a)*.24,.18,.23,.18))
+    circle(5,(a,i)=>{
+      const px=bend+cos(a)*.263,py=height-.21-(i%2)*.163,pz=sin(a)*.263
+      rod(0x9a6d1e,[bend,height,0],[px,py+.104,pz],.047)
+      ball(i%2?0x924624:0xb65c25,px,py,pz,.188,.236,.187)
+      rock(0xdb8336,px+.126*cos(a),py-.022,pz+.126*sin(a),.066,.133,.069,0,a)
+    })
   }
   if(family==='lighthouse'){
     tub(0x675651,0,.18,0,1.55,.45,1.43)
@@ -46,14 +63,23 @@ export function sculpt({family,variant:v,seed}){
       rod(pine,[1.13*cos(a),6.65,1.13*sin(a)],[1.13*cos(a+PI/8),6.65,1.13*sin(a+PI/8)],.034)})
     circle(8,a=>rod(pine,[.7*cos(a),6,.7*sin(a)],[.7*cos(a),7.22,.7*sin(a)],.044))
     tub(0x4c9c9a,0,6.63,0,.52,1);tub(pine,0,7.18,0,.98,.15);tub(red,0,7.54,0,1.03,.65,.13)
+    circle(8,a=>rod(0xb2341d,[.929*cos(a),7.284,.929*sin(a)],[.125*cos(a),7.872,.125*sin(a)],.023))
     tub(gold,0,8,0,.052,.44);ball(gold,0,8.2,0,.107,.107,.107)
+    tub(0xf8c981,0,.407,0,1.452,.114,1.367)
+    for(const side of [-1,1]){
+      box(bark,side*.412,1.013,1.372,.089,1.62,.121)
+      rod(pine,[side*.53,1.575,1.176],[side*.53,1.853,1.692],.045)
+    }
     for(let i=0;i<3;i++){const a=i*.58-.83,r=1.09-i*.106
       box(pine,sin(a)*r,2.4+i*1.05,cos(a)*r,.33,.61,.095,0,a)
       box(0xffc35a,sin(a)*(r+.055),2.4+i*1.05,cos(a)*(r+.055),.17,.44,.04,0,a)}
     box(pine,0,.98,1.27,.91,1.67,.14)
     for(let i=-2;i<3;i++)box(0x2e807a,i*.14,.96,1.35,.129,1.45,.1)
     ball(gold,.22,1.02,1.45,.065,.065,.062)
-    box(red,0,1.91,1.45,1.28,.12,.66,.17);bulb(.72,1.43,1.19)
+    box(red,0,1.91,1.45,1.28,.12,.66,.17)
+    box(wood,0,1.834,1.765,1.353,.075,.073)
+    rod(pine,[.589,1.604,.952],[.72,1.604,1.186],.033)
+    bulb(.72,1.43,1.19)
     for(let i=0;i<3;i++)box(0xc99567,0,.08+i*.112,1.98-i*.22,1.54,.18,.47)
   }
   if(family==='cottage'){
@@ -87,19 +113,33 @@ export function sculpt({family,variant:v,seed}){
     tub(cream,0,1.73,1.93,.287,.1,.287,PI/2);tub(0x2d6270,0,1.73,1.99,.22,.06,.22,PI/2)
     ball(gold,.29,1.15,1.99,.078,.078,.07)
     for(let i=0;i<4;i++)box(boards[i],0,.07+i*.056,2.85-.3*i,3.65,.13,.32)
-    for(let i=-4;i<=4;i++)box(i%2?red:cream,i*.385,2.43,2.23,.391,.105,1.16,.22)
-    for(const s of [-1,1]){tub(wood,s*1.62,1.26,2.68,.063,2.48);bulb(s*1.4,2.03,2.56)}
+    for(let i=-4;i<=4;i++){
+      const shade=i%2?red:cream
+      box(shade,i*.385,2.43,2.23,.385,.105,1.16,.22)
+      box(shade,i*.385,2.227,2.789,.385,.177,.07)
+      tub(shade,i*.385,2.175,2.79,.189,.072,.189,PI/2)
+    }
+    for(const s of [-1,1]){
+      tub(wood,s*1.62,1.246,2.68,.063,2.187)
+      rod(bark,[s*1.62,1.866,2.68],[s*1.616,2.459,1.881],.041)
+      rod(bark,[s*1.62,2.053,2.68],[s*1.22,2.307,2.68],.04)
+      rod(pine,[s*1.4,2.03,2.56],[s*1.4,2.353,2.56],.012)
+      bulb(s*1.4,2.03,2.56)
+    }
     box(boards[1],1.23,.753,2.324,1.06,.094,.598)
     for(const px of [.842,1.53]){
       box(wood,px,.48,2.403,.076,.521,.092)
       rod(bark,[px,.303,2.409],[px,.717,2.091],.042)
     }
     tub(pine,0,3.26,1.74,.39,.1,.39,PI/2);tub(gold,0,3.26,1.81,.28,.1,.28,PI/2)
+    box(pine,0,3.26,1.875,.052,.582,.038)
+    box(pine,0,3.26,1.875,.582,.052,.038)
   }
   if(family==='pier'){
     for(let i=0;i<20;i++){
       box(pick(boards),i*.365,-.079,0,.351,.16,2.08+rand()*.12,0,rand()*.028)
       for(let j of [-1,1])tub(black,i*.365,.005,j*.83,.023,.012)
+      if(i%2===0)box(0xac6431,i*.365+.077,.002,-.31,.013,.009,.82,0,.043)
     }
     for(let s of [-1,1]){
       box(bark,3.4,-.27,s*.72,7.2,.25,.21)
@@ -108,7 +148,8 @@ export function sculpt({family,variant:v,seed}){
         tub(wood,x,-.36,s, .118,1.61)
         for(let j=0;j<3;j++)tub(cream,x,.22+j*.055,s,.136,.043)
         tub(boards[1],x,.46,s,.14,.07)
-        if(i===4)bulb(x,.67,s)
+        if(i===4)bulb(x,.644,s)
+        if(i!==4)rod(bark,[x,-.782,s],[x+.627,-.201,s*.77],.069)
         if(i<4)for(let j=0;j<7;j++){
           const p=n=>[x+n*1.65/7,.26-.18*sin(n*PI/7),s]
           rod(cream,p(j),p(j+1),.026)
@@ -140,6 +181,11 @@ export function sculpt({family,variant:v,seed}){
       rod(cream,[0,3.66,0],[s*1.91,.56,0],.013)
     }
     box(red,-.32,3.86,0,.66,.24,.04)
+    for(const s of [-1,1]){
+      tub(cream,s*1.481,.676,0,.045,.29)
+      rod(bark,[s*1.481,.814,-.132],[s*1.481,.814,.132],.043)
+      rod(cream,[s*1.481,.721,0],[s*1.93,.507,0],.021)
+    }
   }
   if(family==='farmer'){
     // Bib, pocket, twin stitched straps, a soft day pack and a plaited hat.
@@ -419,36 +465,77 @@ export function sculpt({family,variant:v,seed}){
     }
   }
   if(family==='flowers'){
-    circle(8,a=>leaf(0,0,0,a,.26+rand()*.17,.067,.18+rand()*.21,pick(greens)))
+    circle(7,a=>leaf(0,0,0,a,.24+rand()*.185,.078,.17+rand()*.21,pick(greens)))
     for(let i=-1;i<=1;i++){
-      const y=.29+rand()*.24
+      const y=.302+rand()*.21
       rod(0x497e32,[0,0,0],[i*.17,y,0],.014)
-      bloom(i*.17,y,0,.102,[0xff6254,0xfff4d5,0xffba19,0xfe8861][v%4])
+      bloom(i*.17,y,0,i===0?.149:.106,[0xfb4129,0xfff4d5,0xffba19,0xff5943][v%4])
     }
   }
   if(family==='shell'){
-    for(let i=-4;i<=4;i++)ball(i%2?0xff9076:0xffdfb4,i*.046,.09,-Math.cos(i*.31)*.084,.065,.081,.212,0,-i*.16)
-    ball(cream,0,.07,.135,.118,.072,.07)
+    // Individual curved ribs fan from one hinge rather than parallel slats.
+    for(let i=-5;i<=5;i++){
+      const a=i*.197,l=.228-.023*Math.abs(i)/5
+      ball(i%2?0xff7955:0xffe7b6,l*sin(a),.077+.006*cos(a),.18-l*cos(a),.059,.086,l,.034,-a)
+    }
+    ball(cream,0,.07,.132,.127,.072,.075)
+    for(const side of [-1,1])rod(0xff9976,[side*.054,.073,.198],[side*.2,.054,.124],.034)
+    ball(cream,.046,.169,-.094,.028,.018,.026)
   }
-  if(family==='grass')circle(8,a=>leaf(0,0,0,a,.14+rand()*.19,.04,.1+rand()*.23,pick(greens.slice(2))))
+  if(family==='grass')circle(v?7:6,(a,i)=>{
+    const size=v?.215:.128
+    leaf(0,0,0,a+.214*rand(),size+.109*rand(),v?.047:.053,(i%2?.064:.14)+rand()*size,pick(greens.slice(v?1:2)))
+  })
   if(family==='boulder'){
-    rock(0x736765,0,.21,0,.81,.57,.68,.22,v*.4,.1)
-    rock(0xa49a86,.3,.26,.21,.53,.52,.49,.13,.83,.21)
-    rock(0xa08b77,-.43,.1,.38,.43,.32,.31)
+    rock([0x786157,0x65505a,0x92664f][v],0,.21,0,.81,.57,.68,.22,v*.4,.1)
+    rock(0xa48c76,.3,.26,.21,.53,.52,.49,.13,.83,.21)
+    rock(0xa98065,-.43,.1,.38,.43,.32,.31)
+    rock(0xd1a774,-.101,.643,.087,.375,.072,.253,.256,v*.4,.124)
+    for(let i=0;i<3;i++)rock(0x55475b,-.612+i*.157,.318,.327,.083,.039,.082,0,i*.31)
   }
-  if(family==='step')rock(v%2?0xffdb94:0xeac285,0,.01,0,.36,.04,.27,.05,v*.37)
+  if(family==='step'){
+    rock(v%2?0xeab675:0xd68b4a,0,-.01,0,.366,.063,.279,.052,v*.37)
+    rock(v%2?0xffdb94:0xeac285,0,.011,0,.345,.047,.257,.051,v*.37)
+  }
   if(family==='gull'){
-    ball(cream,0,0,0,.09,.092,.25)
-    for(let s of [-1,1]){rod(cream,[0,0,0],[s*.4,.16,0],.068);rod(pine,[s*.4,.16,0],[s*.76,.038,-.05],.035)}
+    ball(cream,0,0,0,.086,.087,.261)
+    ball(cream,0,.052,.164,.082,.089,.099)
+    rod(gold,[0,.045,.224],[0,.042,.349],.025)
+    for(const side of [-1,1]){
+      const wing=(x,y,z)=>[side*x,y,z]
+      pieces.push(['quad',cream,...wing(.012,.004,-.092),...wing(.401,.181,-.085),
+        ...wing(.401,.181,.094),...wing(.012,.004,.103)])
+      pieces.push(['quad',0xffefc9,...wing(.401,.181,-.085),...wing(.622,.076,-.116),
+        ...wing(.632,.076,-.017),...wing(.401,.181,.094)])
+      pieces.push(['quad',pine,...wing(.622,.076,-.116),...wing(.809,.033,-.196),
+        ...wing(.806,.037,-.159),...wing(.632,.076,-.017)])
+      rod(cream,wing(.017,.014,-.017),wing(.401,.181,.064),.032)
+      rod(pine,wing(.628,.076,-.017),wing(.804,.032,-.162),.023)
+      rock(black,.068*side,.071,.208,.013,.012,.012)
+    }
   }
-  if(family==='cloud')for(let i=-3;i<=3;i++)ball(0xfff1d7,i*1.3,rand()*.6,rand(),2.6,1.1+rand()*1.6,1.9)
-  if(family==='pennant')add('round',[gold,red,cream,jade][v%4],0,-.21,0,.005,.45,.22)
+  if(family==='cloud'){
+    const billows=[.58,1.02,1.41,1.64,1.02,1.11,.67]
+    for(let k=0;k<7;k++){
+      const h=billows[k]*(1+rand()*.68)
+      ball(0xfff1d7,(k-3)*1.48,h-.764,rand()*.615,1.882+rand()*.521,h,1.396+rand()*.448)
+    }
+    ball(0xf4c1b8,.194,-.437,-.19,5.68,.512,1.29)
+  }
+  if(family==='pennant'){
+    const c=[gold,red,cream,jade][v%4]
+    box(cream,0,-.012,0,.407,.049,.059)
+    pieces.push(['quad',c,-.201,-.018,0,.196,-.018,0,.137,-.224,.058,-.104,-.218,.061])
+    pieces.push(['quad',c,-.104,-.218,.061,.137,-.224,.058,.044,-.486,.014,.033,-.484,.021])
+    rod(cream,[-.129,-.197,.057],[.146,-.199,.059],.011)
+  }
   if(family==='garland'){
     const pos=i=>[-4.2+i*.47,4.06-.86*sin(i/19*PI),-3.26]
     for(let i=0;i<19;i++)rod(bark,pos(i),pos(i+1),.018)
     for(let i of [0,19]){
       let [x,y,z]=pos(i)
-      rod(wood,[x,.65,z],[x,y+.18,z],.057)
+      rod(wood,[x,.627,z],[x,y+.18,z],.057)
+      tub(0xf3ae54,x,y-.043,z,.076,.142)
       ball(gold,x,y+.2,z,.093,.09,.093)
     }
   }

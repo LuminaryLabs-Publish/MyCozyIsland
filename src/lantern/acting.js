@@ -51,7 +51,7 @@ export function makeActing({place,scene,farmer,body,limbs,vec,assets,cabin}){
   }
   function hold(tool,y,z,tilt,a,b){
     tool.visible=true
-    tool.position.set(0,y,z);tool.rotation.x=tilt
+    tool.position.set(tool===can?-.062:0,y,z);tool.rotation.x=tilt
     tool.updateMatrix()
     grips[0].set(...a).applyMatrix4(tool.matrix)
     grips[1].set(...b).applyMatrix4(tool.matrix)
@@ -120,7 +120,7 @@ export function makeActing({place,scene,farmer,body,limbs,vec,assets,cabin}){
     for(const set of [tools,drops,waves,tip,line])for(const m of set)m.visible=false
     oil.visible=!!s.meals&&!s.lit;table.visible=s.meals>=4
     age+=dt
-    for(const event of events)if(durations[event.type]){
+    for(const event of events)if(Object.hasOwn(durations,event.type)){
       kind=event.type;age=0;target=near
     }
     if(age>=durations[kind]||walking||menu||ending||s.cast||s.time===0)kind=''
@@ -140,11 +140,11 @@ export function makeActing({place,scene,farmer,body,limbs,vec,assets,cabin}){
     if(aim||fishingNow){
       const at=fishingNow?float.position:aim
       const dx=at.x-s.x,dz=at.z-s.z
-      if(dx*dx+dz*dz>.0064)farmer.rotation.y=Math.atan2(dx,dz)
+      if(dx*dx+dz*dz>.0064)farmer.rotation.y=Math.atan2(dx,dz)-(aim?.262:0)
     }
     let holding=true
     if(ready||kind==='water'&&working){
-      const tilt=ready?0:reduced?.28:.405*ease(u/.24)*(1-ease((u-.75)/.23))
+      const tilt=ready?0:reduced?.28:.363*ease(u/.24)*(1-ease((u-.75)/.23))
       hold(can,.61+tilt*.13,.459,tilt,[-.178,.185,-.063],[.178,.185,-.063])
       if(!reduced&&!ready)pour(aim,u)
     }else if(kind==='plant'){

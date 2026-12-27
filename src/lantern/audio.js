@@ -26,6 +26,21 @@ export function audioKit(){
   function fx(name){
     if(!enabled||!ctx||name==='info')return
     const t=ctx.currentTime,out=ctx.createGain(),filter=ctx.createBiquadFilter()
+    if(name==='cover'||name==='paper'){
+      // A short band-limited rustle followed by the page (or cover) landing.
+      const book=name==='cover',duration=book?.17:.082
+      for(const [start,span,from,to,volume] of [[t,duration,1100,4600,book?.052:.042],
+        [t+duration*.72,duration*.86,book?680:3450,book?162:900,book?.16:.033]]){
+        const voice=ctx.createBufferSource(),band=ctx.createBiquadFilter(),level=ctx.createGain()
+        voice.buffer=noise;band.type='bandpass';band.Q.value=book?1.4:.85
+        band.frequency.setValueAtTime(from,start);band.frequency.exponentialRampToValueAtTime(to,start+span)
+        level.gain.setValueAtTime(.001,start);level.gain.linearRampToValueAtTime(volume,start+.009)
+        level.gain.exponentialRampToValueAtTime(.001,start+span)
+        voice.connect(band).connect(level).connect(master)
+        voice.start(start,Math.random()*2,span)
+      }
+      return
+    }
     const wet=['cast','bite','water','miss','catch'].includes(name)
     const chime=['festival','ending','bell','ripe','harvest','cook','shell'].includes(name)
     const voice=chime?ctx.createOscillator():ctx.createBufferSource()

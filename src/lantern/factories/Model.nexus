@@ -1,0 +1,8 @@
+{
+  "id":"LanternModel","version":"1","inputs":{"family":"string","seed":"integer","variant":"integer"},
+  "steps":[
+    {"id":"sculpt","use":"atelier.sculpt","version":"1","bind":{"family":"input.family","seed":"input.seed","variant":"input.variant"}},
+    {"id":"inspect","use":"atelier.inspect","version":"1","bind":{"geometry":"sculpt.geometry"}}
+  ],
+  "outputs":{"asset":"geometry"},"publish":{"asset":"inspect.asset"}
+}

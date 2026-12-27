@@ -16,11 +16,16 @@ with sync_playwright() as p:
         def click(name):
             page.locator('#'+name).evaluate('b=>b.click()')
         click('start')
+        page.keyboard.down('w')
+        page.keyboard.down('q')
         page.wait_for_timeout(4500)
+        page.keyboard.up('w')
+        page.keyboard.up('q')
         click('settings')
         check=page.locator('#timing')
         assert str(30 if touch else 60)+' fps target' in check.text_content()
         assert 'percentile' in check.text_content(),check.text_content()
+        assert 'Walking and turning' in check.text_content(),check.text_content()
         check.locator('summary').evaluate('b=>b.click()')
         assert check.locator('p').first.is_visible()
         for mode in ('high','auto','low'):

@@ -16,8 +16,8 @@ export function displayClock(hz){
 export function frameBudget(touch){
   const target=touch?30:60
   const scales=[touch?.56:.60,.69,.79,.9,1]
-  let mode,level,sum,elapsed,count,misses,recover,delay
-  function clear(){sum=elapsed=count=misses=0}
+  let mode,level,sum,elapsed,count,misses,recover,delay,retained
+  function clear(){sum=elapsed=count=misses=retained=0}
   function reset(quality){
     mode=quality;level=mode==='high'?4:mode==='low'?1:touch?2:3
     clear();recover=delay=0
@@ -45,11 +45,16 @@ export function frameBudget(touch){
       const interval=Math.min(seconds,5/target)
       sum+=interval;elapsed+=seconds;count++
       if(interval*target>1.42)misses++
-      if(sum<.94)return false
+      if(stats.retained)retained++
+      // Respond within eight draws to sustained travel overload. Isolated
+      // hitches and uneven refresh ratios still get a full sample window.
+      const pressure=stats.motion&&count>=8&&misses>=count*.75&&count<sum*target*.7
+      if(sum<.94&&!pressure)return false
       // 60 on a 75 Hz display necessarily includes 26.7 ms intervals.
       // Use throughput for detail decisions, keep long intervals visible.
       const rate=count/sum,slow=rate<target*.925
-      const stable=rate>=target*.976
+      // A fast retained image says little about the next full orbit.
+      const stable=rate>=target*.976&&retained<count*.5
       stats.fps=+(count/elapsed).toFixed(1);stats.missed=misses
       clear()
       const before=level
@@ -70,24 +75,28 @@ export function frameBudget(touch){
 // Opt-in field measurement. Intervals are between actual game draws on this
 // browser, never the synthetic simulation clock. No readback or network I/O.
 export function frameHistory(){
-  const values=new Float32Array(600)
+  const values=new Float32Array(600),kinds=new Uint8Array(values.length)
   let previous,index=0,count=0
   return {
     pause(){previous=undefined},
     clear(){previous=undefined;count=index=0},
-    record(now){
+    record(now,motion=0){
       if(previous!==undefined&&now>previous){
+        kinds[index]=motion
         values[index]=now-previous
         index=(index+1)%values.length
         count=Math.min(values.length,count+1)
       }
       previous=now
     },
-    report(){
+    report(motion){
       if(!count)return null
-      const sorted=values.slice(0,count).sort()
+      const all=values.subarray(0,count)
+      const sorted=(motion===undefined?all.slice():all.filter((_,i)=>kinds[i]===motion)).sort()
+      const n=sorted.length
+      if(!n)return null
       const ms=sorted.reduce((a,b)=>a+b,0)
-      return {count,fps:1000*count/ms,p95:sorted[Math.ceil(.95*count)-1]}
+      return {count:n,fps:1000*n/ms,p95:sorted[Math.ceil(.95*n)-1]}
     }
   }
 }

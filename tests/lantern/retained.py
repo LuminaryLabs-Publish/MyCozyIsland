@@ -50,6 +50,10 @@ with sync_playwright() as p:
     assert first['width']==lean['width'] and first['worldWidth']>lean['worldWidth']
     retained=frames(3)
     assert retained['retained'],retained
+    page.evaluate("inspected.cameraState.angle=.32")
+    yaw=frames()
+    assert not yaw['actorShadow'] and not yaw['shadow'] and not yaw['retained'],yaw
+    assert yaw['hash']!=retained['hash']
     page.keyboard.press('e')
     action=frames()
     assert not action['retained'] and action['shadow'] and action['hash']!=retained['hash']

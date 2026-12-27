@@ -76,7 +76,7 @@ export async function createView(game,canvas,source){
   // Depth casters share a fixed world-space sun. The camera, UI, sky,
   // grain, glints and shader wind do not move this shadow camera.
   renderer.shadowMap.autoUpdate=false
-  let shadowTime=0,shadowMode='',shadowTail=0,wasWalking=false,shadowVersion=-1,localTime=0
+  let shadowTime=0,shadowMode='',shadowTail=0,wasWalking=false,shadowVersion=-1,shadowYaw
   const env=shore(scene,map,ink)
   scene.fog=new T.Fog(0xffd8ac,24,106)
   const [key,fill]=describeSceneLights([{id:'sun',intensity:2.36,color:'#ffe1ab',position:[-10,14,-8],castsShadow:true},
@@ -336,9 +336,15 @@ export async function createView(game,canvas,source){
     if(redraw)renderer.shadowMap.needsUpdate=true
     if(renderer.shadowMap.needsUpdate)shadowTime=0
     renderer.info.reset()
-    localTime+=Math.max(0,delta)
-    renderStats.actorShadow=local&&(renderer.shadowMap.needsUpdate||dirty||walking||s.cast>0||shadowTail>0||settle||localTime>=.25)
-    if(renderStats.actorShadow){walkingSun.draw();localTime=0}
+    // Camera yaw alone cannot change a world-space shadow. Sample the
+    // idle breathing pose with the island, and explicitly catch a turn
+    // against an obstacle even if the boots have not translated.
+    renderStats.actorShadow=local&&(renderer.shadowMap.needsUpdate||dirty||walking||
+      s.cast>0||shadowTail>0||settle||farmer.rotation.y!==shadowYaw)
+    if(renderStats.actorShadow){
+      walkingSun.draw()
+      shadowYaw=farmer.rotation.y
+    }
     shadowMode=mode;wasWalking=walking;shadowVersion=s.revision
     renderStats.shadow=renderer.shadowMap.needsUpdate
     camera.updateMatrixWorld()
@@ -354,6 +360,7 @@ export async function createView(game,canvas,source){
       for(const cull of plants)cull(visible,density)
       for(const cull of stones)cull(visible)
     }
+    renderStats.motion=(walking?1:0)|(orbit&&priorAngle!==undefined&&a!==priorAngle?2:0)
     priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
     const still=budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003

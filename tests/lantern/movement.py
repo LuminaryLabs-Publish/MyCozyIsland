@@ -138,6 +138,32 @@ def joystick(browser):
     stationary(moving, released)
     assert page.locator("#pad i").evaluate("knob=>knob.style.transform") == ""
     print("Touch layout joystick travel, capture and release passed")
+    if browser.browser_type.name == "chromium":
+        # Two real, independent touch contacts on the mobile viewport. Lift
+        # the pan finger first and verify the pad remains captured.
+        session = page.context.new_cdp_session(page)
+        def send(action, *points):
+            session.send("Input.dispatchTouchEvent", {
+                "type": action,
+                "touchPoints": [{"id": i, "x": px, "y": py} for i, px, py in points]
+            })
+        first, second = (1,x,y), (2,280,240)
+        run, pan = (1,x,y-35), (2,205,240)
+        send("touchStart", first)
+        send("touchStart", first, second)
+        send("touchMove", run, pan)
+        together = advance(2)
+        assert together["steps"] > released["steps"]+.7, together
+        assert .5 < rotation(released, together) < .7, together
+        send("touchEnd", pan)
+        alone = advance(2)
+        assert alone["steps"] > together["steps"]+.7, alone
+        assert alone["angle"] == together["angle"]
+        send("touchEnd")
+        stopped = advance(2)
+        stationary(alone, stopped)
+        assert page.locator("#pad i").evaluate("knob=>knob.style.transform") == ""
+        print("Two simultaneous touch pointers, independent release and stop passed")
     page.close()
 
 

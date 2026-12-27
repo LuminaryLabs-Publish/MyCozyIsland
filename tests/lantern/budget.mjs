@@ -86,3 +86,23 @@ for(let i=0;i<1440;i++){
 }
 assert(Math.abs(eye.x-4.6)<1e-10&&Math.abs(eye.z-11.4)<1e-10&&eye.y===4)
 console.log('Interpolated stride, immutable snapshots and four complete orbits passed')
+
+for(const touch of [false,true]){
+  const b=frameBudget(touch),start=b.scale
+  for(let i=0;i<8;i++)b.sample(2/b.target,{motion:3})
+  assert(b.scale<start)
+  const loaded=b.scale
+  for(let i=0;i<24*b.target;i++)b.sample(1/b.target,{retained:true})
+  assert.equal(b.scale,loaded)
+  for(let i=0;i<10*b.target;i++)b.sample(1/b.target,{motion:2})
+  assert(b.scale>loaded)
+}
+history.record(0)
+history.record(20,1);history.record(60,2);history.record(70,3)
+assert.equal(history.report(1).fps,50)
+assert.equal(history.report(2).fps,25)
+assert.equal(history.report(3).fps,100)
+for(let i=1;i<=600;i++)history.record(70+i*25,1)
+assert.equal(history.report(3),null)
+assert.equal(history.report(1).count,600)
+console.log('Motion overload, stationary retention, recovery and grouped frame times passed')

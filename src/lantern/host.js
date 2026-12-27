@@ -50,7 +50,11 @@ async function boot(){
     const sample=meter.report(),stats=view.renderStats
     const rate=sample?sample.fps.toFixed(1)+' fps · '+sample.p95.toFixed(1)+' ms at the 95th percentile over '+sample.count+' frame intervals.':'Walk around, then open Settings again.'
     const detail=sample?'<p>Scene '+stats.worldWidth+' × '+stats.worldHeight+' · '+stats.detail+' · '+stats.calls+' draws on the last frame.</p>':''
-    return '<details id="timing"><summary>Frame rate · '+stats.target+' fps target</summary><p>'+rate+'</p>'+detail+'</details>'
+    const travel=['Walking','Turning','Walking and turning'].map((label,i)=>{
+      const m=meter.report(i+1)
+      return m?'<p>'+label+' · '+m.fps.toFixed(1)+' fps · p95 '+m.p95.toFixed(1)+' ms · '+m.count+' intervals</p>':''
+    }).join('')
+    return '<details id="timing"><summary>Frame rate · '+stats.target+' fps target</summary><p>'+rate+'</p>'+travel+detail+'</details>'
   }
   cs.reduced=prefs.reduced;view.quality(prefs.quality)
   let mode='menu',returnTo='menu',saved=['saved','backup'].includes(game.status),saving=true
@@ -400,7 +404,7 @@ async function boot(){
     const frame=smooth?travelPose(pose,previous,state,acc*60):state
     view.draw(frame,mode,elapsed,feedback,near,cs.angle-(smooth?yawStep*(1-acc*60):0))
     if(meter){
-      if(mode==='play')meter.record(performance.now())
+      if(mode==='play')meter.record(performance.now(),view.renderStats.motion)
       else meter.pause()
     }
     requestAnimationFrame(loop)

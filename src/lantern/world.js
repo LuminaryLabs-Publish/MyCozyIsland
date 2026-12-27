@@ -1,0 +1,42 @@
+export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+export function random(seed){
+  let x=seed>>>0
+  return ()=>((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296)
+}
+export function radius(x,z){
+  const a=Math.atan2(z,x)
+  return Math.hypot(x/12.5,z/10.6)/(1+.038*Math.sin(a*5)+.033*Math.cos(a*3)+.025*Math.sin(a*8))
+}
+export function ground(x,z){
+  const r=radius(x,z)
+  return .74-.94*Math.pow(Math.max(0,(r-.66)/.4),1.55)+
+    Math.min(1,Math.max(0,(r-.44)*4))*(.09*Math.sin(x*1.3)*Math.sin(z*1.6)+.07*Math.cos(x+z*2))
+}
+export function floor(x,z){
+  return x>9.35&&Math.abs(z-1.5)<1.12?Math.max(.63,ground(x,z)):ground(x,z)
+}
+export const onLand=(x,z)=>radius(x,z)<.965||x>9.2&&x<15.9&&Math.abs(z-1.5)<.85
+const point=(kind,x,z,r=0,extra={})=>({kind,x,z,y:floor(x,z),r,...extra})
+export function op(id,inputs,outputs,execute){return {id,version:'1',inputs,outputs,execute,pure:true}}
+export const layout=[
+  op('coast.survey',{seed:'integer'},{terrain:'object'},({seed})=>({terrain:{seed,beach:.81,sea:0}})),
+  op('garden.beds',{terrain:'object'},{plots:'array'},()=>({plots:Array.from({length:12},(_,i)=>point('plot',i%4*2-3,Math.floor(i/4)*2,0,{id:i}))})),
+  op('harbor.place',{terrain:'object'},{stations:'array'},()=>({stations:[
+    point('kitchen',-6,-.85),point('beacon',6,-3.65),point('fish',15,1.5),
+    point('shell',-7,6.45),point('shell',2,8.9),point('shell',8.5,-4.85),
+    point('shell',-9.8,-1.5),point('shell',9,5),point('shell',0,-9.3)
+  ].map((s,id)=>({...s,id}))})),
+  op('grove.plant',{terrain:'object',stations:'array'},{palms:'array'},({terrain})=>{
+    const rnd=random(terrain.seed)
+    return {palms:[[-6,4.3],[5.8,4.35],[-9.4,1.6],[8.45,-1.7],[-9,-4.6],[-3.6,-6.8],
+      [2,-6.6],[-1,-8.1],[6.6,-7],[-7.4,-6],[8.8,3.9],[-4.2,7.3]]
+      .map(([x,z],id)=>point('palm',x,z,.38,{id,scale:id<2?.95:.81+rnd()*.37,angle:rnd()*6.28}))}
+  }),
+  op('island.compose',{terrain:'object',plots:'array',stations:'array',palms:'array'},{island:'object'},o=>({island:{...o,
+    obstacles:[...o.palms,point('cottage',-6,-3.85,2.25),point('tower',6,-5.85,1.45)],
+    spawn:{x:-1,z:5.22},anchors:{cottage:point('cottage',-6,-3.85),tower:point('tower',6,-5.85)}
+  }}))
+]
+export function walkable(map,x,z){
+  return onLand(x,z)&&!map.obstacles.some(o=>distance(o,{x,z})<o.r+.24)
+}

@@ -1,0 +1,11 @@
+{
+  "id":"LanternAtoll","version":"1","inputs":{"seed":"integer"},
+  "steps":[
+    {"id":"land","use":"coast.survey","version":"1","bind":{"seed":"input.seed"}},
+    {"id":"farm","use":"garden.beds","version":"1","bind":{"terrain":"land.terrain"}},
+    {"id":"port","use":"harbor.place","version":"1","bind":{"terrain":"land.terrain"}},
+    {"id":"grove","use":"grove.plant","version":"1","bind":{"terrain":"land.terrain","stations":"port.stations"}},
+    {"id":"scene","use":"island.compose","version":"1","bind":{"terrain":"land.terrain","plots":"farm.plots","stations":"port.stations","palms":"grove.palms"}}
+  ],
+  "outputs":{"island":"object"},"publish":{"island":"scene.island"}
+}

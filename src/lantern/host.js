@@ -3,7 +3,7 @@ import {sceneInputBindings} from './vendor/services.js'
 import {createGame,nearest,prompt,hint,crops,items,orders,recipe,castProgress} from './game.js'
 import {atelier} from './models.js'
 import {createView} from './view.js'
-import {route} from './navigation.js'
+import {createNavigator} from './navigation.js'
 import {audioKit} from './audio.js'
 import {icon,produce,stamp} from './icons.js'
 import {distance} from './world.js'
@@ -41,7 +41,7 @@ async function boot(){
   }
   const view=install('seaside',['camera','render','picking','quality'],await createView(game,canvas,models))
   const audio=install('soundscape',['music','surf','feedback'],audioKit())
-  const nav=install('trails',['route'],{route:o=>route(map,api.read(),o)})
+  const nav=install('trails',['request','advance','cancel'],createNavigator(map))
   const cs=view.cameraState
   const display=displayClock(view.renderStats.target)
   const meter=new URLSearchParams(location.search).get('performance')==='1'?frameHistory():null
@@ -67,9 +67,14 @@ async function boot(){
   const pose={}
   let padBounds,padId,previous,yawStep=0,turn=0,moveX=0,moveZ=0
   const toast=(text,time=2.5)=>{notice.textContent=text;toastTime=time}
+  function cancelTrip(){
+    nav.cancel()
+    path.length=0
+    stuck=0
+  }
   const wipe=()=>{
     previous=padId=undefined;yawStep=acc=0
-    drag=null;held.clear();axis.x=axis.z=0;knob.style.transform='';path=[];api.move(0,0)
+    drag=null;held.clear();axis.x=axis.z=0;knob.style.transform='';cancelTrip();api.move(0,0)
   }
   function save(){
     if(mode==='menu'||mode==='panel'&&returnTo==='menu')return
@@ -169,16 +174,16 @@ async function boot(){
       dialog('Start over?','<p>This replaces the current garden, supplies and lantern supper progress. You cannot undo this.</p>'+button('keep','Keep this island','primary wide')+button('replace','Replace this island','link'),'Whole island','warning','keep')
       el('keep').onclick=close
       el('replace').onclick=()=>{
-        saving=api.restart();saved=false;lastSeed=-1;lastGoal='';cs.angle=0;cs.zoom=1;play()
+        saving=api.restart();saved=false;lastSeed=-1;lastGoal='';hintRevision=-1;cs.angle=0;cs.zoom=1;play()
       }
     }
   }
   el('settings').onclick=settings
   function go(o){
+    cancelTrip()
+    api.move(0,0)
     if(!o){toast('Nothing ready nearby yet');return}
-    const p=nav.route(o)
-    if(!p){toast('Choose a spot on the island');return}
-    path=p;stuck=0
+    nav.request(api.read(),o)
   }
   function beds(){
     const s=api.read(),o=nearest(s,map)
@@ -254,13 +259,29 @@ async function boot(){
     dialog('Welcome home',stamp('tower')+'<p>The light guides the sailboat into the cove. The first supper is on the table, and someone has left a note under your bowl.</p><p>“Keep a place for us tomorrow. We’ll bring the stories.”</p><p>'+api.read().harvest.reduce((a,b)=>a+b,0)+' crops gathered · 1 lantern restored</p>'+button('stay','Keep gardening','primary wide')+button('exit','Return to title','link'),'Lantern supper complete','letter')
     el('stay').onclick=close;el('exit').onclick=()=>{panel.close();title()}
   }
-  function use(){if(mode==='play'){path=[];api.command('act');canvas.focus({preventScroll:true})}}
+  function use(){if(mode==='play'){cancelTrip();api.command('act');canvas.focus({preventScroll:true})}}
   action.onclick=use
   el('seeds').innerHTML=crops.map((name,i)=>'<button class="seed" aria-keyshortcuts="'+(i+1)+'" aria-pressed="false"><span class="fold"></span><b aria-hidden="true">'+(i+1)+'</b>'+produce(i)+'<span class="cropname">'+name+'</span>'+icon('check')+'</button>').join('')
   const seeds=[...document.querySelectorAll('.seed')]
   seeds.forEach((b,i)=>b.onclick=()=>{if(mode==='play'){api.command(i);canvas.focus()}})
+  let hintBeds=null,hintRevision=-1,priorSite,priorSecond=-1,priorSeed=-1,priorBite=false,priorCast=false
   function hud(s){
-    const n=nearest(s,map),verb=prompt(s,n),goal=verb.startsWith('Water ')?'Water the '+verb.slice(6).toLowerCase():hint(s)
+    const n=nearest(s,map)
+    const bite=!!s.cast&&s.cast>=1.6&&s.cast<=2.95
+    const remaining=n?.kind==='plot'?s.beds[n.id].wait:n?.kind==='palm'?s.palm[n.id]:0
+    const second=Math.ceil(remaining)
+    // Time-dependent labels change on whole seconds. The float is the
+    // only HUD element that must move on every presentation.
+    if(gauge.hidden===!!s.cast)gauge.hidden=!s.cast
+    if(s.cast)needle.style.transform='translateX('+castProgress(s)*100+'%)'
+    const casting=!!s.cast
+    let key=0
+    for(let i=0;i<s.beds.length;i++)key=key*5+s.beds[i].stage
+    if(n===priorSite&&second===priorSecond&&s.seed===priorSeed&&bite===priorBite&&
+      hintBeds===key&&hintRevision===s.revision&&casting===priorCast)return n
+    priorSite=n;priorSecond=second;priorBite=bite;priorSeed=s.seed;priorCast=casting
+    hintBeds=key;hintRevision=s.revision
+    const verb=prompt(s,n),goal=verb.startsWith('Water ')?'Water the '+verb.slice(6).toLowerCase():hint(s)
     if(goal!==lastGoal){
       lastGoal=goal;el('goal').textContent=goal;el('chapter').textContent=s.lit?'Island journal':s.meals?'The homecoming':'Lantern supper'
     }
@@ -271,8 +292,6 @@ async function boot(){
       if(lastSeed!==-1)audio.fx('paper')
       lastSeed=s.seed;seeds.forEach((b,i)=>b.setAttribute('aria-pressed',i===s.seed))
     }
-    if(gauge.hidden===!!s.cast)gauge.hidden=!s.cast
-    if(s.cast)needle.style.transform='translateX('+castProgress(s)*100+'%)'
     return n
   }
   addEventListener('keydown',e=>{
@@ -314,6 +333,7 @@ async function boot(){
   canvas.onpointerup=e=>{
     if(drag?.id!==e.pointerId)return
     const tap=!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8
+    if(!tap)canvas.onpointermove(e)
     drag=null
     if(tap&&mode==='play'&&!api.read().cast){
       const o=view.hit(e.clientX,e.clientY)
@@ -346,23 +366,32 @@ async function boot(){
     const pressed=!!controller?.buttons[g.activate]?.pressed
     if(pressed&&!down)use()
     down=pressed
-    turn=drag?.moved?0:(Number(held.has('q'))-Number(held.has('r')))*1.9
+    const pan=controller?.mapping==='standard'?stick(controller,2):0
+    turn=drag?.moved?0:Math.max(-1,Math.min(1,Number(held.has('q'))-Number(held.has('r'))-pan))*1.9
     moveX=axis.x+key('right')-key('left')+stick(controller,g.x)
     moveZ=axis.z+key('back')-key('forward')+stick(controller,g.y)
-    if(path.length&&moveX*moveX+moveZ*moveZ>.0016)path.length=0
+    if(moveX*moveX+moveZ*moveZ>.0016){
+      cancelTrip()
+      return
+    }
+    // A late display can require several fixed ticks. Only spend the
+    // navigation budget once, and never reuse a superseded destination.
+    const result=nav.advance()
+    if(result===null)toast('Choose a spot on the island')
+    else if(result)path=result
   }
   function motion(dt){
     yawStep=turn*dt
     cs.angle+=yawStep
     if(drag&&!drag.moved)drag.a=cs.angle
     const s=api.read()
-    while(path.length&&distance(s,path[0])<.009)path.shift()
+    while(path.length&&distance(s,path[0])<.00075)path.shift()
     if(!path.length){
       if(!moveX&&!moveZ)return api.move(0,0)
       const c=Math.cos(cs.angle),r=Math.sin(cs.angle)
       return api.move(moveX*c+moveZ*r,moveZ*c-moveX*r)
     }
-    if((stuck+=dt)>1){path=[];toast('Path blocked · Walk around the obstacle');return api.move(0,0)}
+    if((stuck+=dt)>1){cancelTrip();toast('Path blocked · Walk around the obstacle');return api.move(0,0)}
     const p=path[0],k=Math.max(4.5*dt,distance(s,p))
     api.move((p.x-s.x)/k,(p.z-s.z)/k)
   }
@@ -402,7 +431,7 @@ async function boot(){
     }
     const state=api.read(),smooth=mode==='play'&&!cs.reduced&&!feedback.length
     const frame=smooth?travelPose(pose,previous,state,acc*60):state
-    view.draw(frame,mode,elapsed,feedback,near,cs.angle-(smooth?yawStep*(1-acc*60):0))
+    view.draw(frame,mode,elapsed,feedback,near,cs.angle+(smooth?yawStep*acc*60:0))
     if(meter){
       if(mode==='play')meter.record(performance.now(),view.renderStats.motion)
       else meter.pause()

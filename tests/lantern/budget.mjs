@@ -106,3 +106,17 @@ for(let i=1;i<=600;i++)history.record(70+i*25,1)
 assert.equal(history.report(3),null)
 assert.equal(history.report(1).count,600)
 console.log('Motion overload, stationary retention, recovery and grouped frame times passed')
+
+const {pickIsland,floor}=await import('../../src/lantern/world.js')
+const set={plots:[],stations:[],palms:[]}
+for(const [x,z] of [[1.5,2],[13.2,1.5],[-10.1,2],[8.3,-5.4]]){
+  for(const angle of [0,.9,-.9]){
+    const origin={x:x+Math.sin(angle)*8,y:6,z:z+Math.cos(angle)*8}
+    const dy=floor(x,z)-origin.y,len=Math.hypot(dy,8)
+    const hit=pickIsland(set,origin,{x:(x-origin.x)/len,y:dy/len,z:(z-origin.z)/len},{})
+    assert(hit&&Math.hypot(hit.x-x,hit.z-z)<.002,'height-aware pick '+[x,z,angle])
+  }
+}
+assert.equal(pickIsland(set,{x:30,y:6,z:8},{x:0,y:-1,z:0},{}),null)
+assert.equal(pickIsland(set,{x:0,y:3,z:0},{x:0,y:1,z:0},{}),null)
+console.log('Shore, ground, pier, sea and sky tap tests passed')

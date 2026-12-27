@@ -7,7 +7,7 @@ import {createObjectFidelityProfile,describeSceneLights,describeSceneCamera,latt
 import * as T from './vendor/view.js'
 import {library} from './geometry.js'
 import {shore} from './coast.js'
-import {random,ground,radius,floor} from './world.js'
+import {random,ground,radius,floor,pickIsland} from './world.js'
 import {nearest} from './game.js'
 const {sin,cos,PI}=Math,vec=(...v)=>new T.Vector3(...v)
 function disk(scene,color,ring=false){
@@ -313,8 +313,16 @@ export async function createView(game,canvas,source){
       orbitPoint(focus,priorX,priorZ,c,d)
     }
     orbiting=orbit
-    const alpha=!active||reduced?1:1-Math.exp(-Math.min(delta,.25)*(menu||ending?2.65:5.7))
+    // Follow travel promptly without bouncing up every step of the
+    // porch or pitching the lens on a change in ground height.
+    const snap=!active||reduced
+    const span=Math.min(delta,.25)
+    const alpha=snap?1:1-Math.exp(-span*(menu||ending?2.65:orbit?9.4:5.7))
+    const lift=orbit&&!snap?1-Math.exp(-span*5.7):alpha
+    const eyeY=camera.position.y,focusY=focus.y
     camera.position.lerp(camPos,alpha);focus.lerp(cameraTarget,alpha)
+    camera.position.y=eyeY+(camPos.y-eyeY)*lift
+    focus.y=focusY+(cameraTarget.y-focusY)*lift
     const settled=camera.position.distanceToSquared(camPos)<1e-9&&focus.distanceToSquared(cameraTarget)<1e-9
     if(settled){camera.position.copy(camPos);focus.copy(cameraTarget)}
     camera.lookAt(focus);active=true
@@ -376,7 +384,7 @@ export async function createView(game,canvas,source){
   const picker=new T.Raycaster()
   function hit(x,y){
     picker.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-2*y/innerHeight),camera)
-    return picker.ray.intersectPlane(new T.Plane(vec(0,1,0),-.74),vec())
+    return pickIsland(map,picker.ray.origin,picker.ray.direction,game.api.read())
   }
   return {draw,hit,project,cameraState,quality,renderStats,resize}
 }

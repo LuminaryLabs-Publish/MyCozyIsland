@@ -48,3 +48,30 @@ export function walkable(map,x,z){
   }
   return true
 }
+
+// Pick against the same height field as the walker. A shallow camera can
+// put a tap several metres beyond the intended shore on a flat pick plane.
+export function pickIsland(map,origin,direction,state){
+  if(direction.y>=-1e-5)return null
+  const {x,y,z}=origin
+  const high=Math.max(0,(y-1)/-direction.y),low=y/-direction.y
+  const gap=t=>y+direction.y*t-floor(x+direction.x*t,z+direction.z*t)
+  // Check from near to far to avoid picking through the near bank.
+  const step=Math.max(.08,Math.min(.25,(low-high)/8))
+  let a=high,b=a
+  while(b<low&&b<60&&gap(b)>0){a=b;b=Math.min(low,b+step)}
+  if(b>=60||gap(b)>0)return null
+  for(let i=0;i<12;i++){
+    const mid=(a+b)/2
+    if(gap(mid)>0)a=mid;else b=mid
+  }
+  const px=x+direction.x*b,pz=z+direction.z*b
+  if(!onLand(px,pz))return null
+  for(const plot of map.plots)if(Math.abs(px-plot.x)<.90&&Math.abs(pz-plot.z)<.89)return plot
+  for(const palm of map.palms)if((px-palm.x)**2+(pz-palm.z)**2<.72**2)return palm
+  for(const site of map.stations){
+    if(site.kind==='shell'&&state.shell[site.id])continue
+    if((px-site.x)**2+(pz-site.z)**2<.59**2)return site
+  }
+  return {x:px,z:pz,y:floor(px,pz)}
+}

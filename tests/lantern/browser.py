@@ -61,7 +61,12 @@ with sync_playwright() as p:
     walk(3,'Cook');action('Cook');assert state()['meals']==1
     walk(5,'Light');action('Light');frame(2)
     assert state()['lit'] and page.locator('#heading').text_content()=='Welcome home'
-    click('stay');frame();load();assert 'Continue' in page.locator('#start').text_content()
+    click('stay');frame()
+    page.keyboard.press('j')
+    assert page.locator('.impression').count()==1
+    assert page.locator('.impression').first.get_attribute('aria-label')=='Lantern supper served'
+    page.keyboard.press('j')
+    load();assert 'Continue' in page.locator('#start').text_content()
     click('start');frame();assert state()['lit']
     click('settings');click('reset');click('keep');assert state()['lit']
     click('settings');click('reset');click('replace');frame();assert not state()['lit']

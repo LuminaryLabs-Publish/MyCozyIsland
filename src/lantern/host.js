@@ -1,5 +1,5 @@
 import {sceneInputBindings} from './vendor/services.js'
-import {createGame,nearest,prompt,hint,crops,items,recipe,castProgress} from './game.js'
+import {createGame,nearest,prompt,hint,crops,items,orders,recipe,castProgress} from './game.js'
 import {atelier} from './models.js'
 import {createView} from './view.js'
 import {route} from './navigation.js'
@@ -184,12 +184,17 @@ async function boot(){
     const routes=['Garden','Wild palm','Fishing pier','Cottage','Beach shell','Lighthouse'].map((name,i)=>
       button('way'+i,'<span class="vignette">'+stamp(places[i])+'</span>'+name,'ticket')).join('')
     const provision=light?'<div class="oil">'+stamp('tower')+'</div>':''
-    const seal=s.meals>=4?'<span class="seal">All four served</span>':''
+    // The first four orders are fixed. Repeated suppers keep the earned stamps.
+    const served=orders.slice(0,s.meals)
+    const seal=served.length?'<div class="served" aria-label="Dishes served">'+served.map((dish,i)=>
+      '<span class="impression" role="img" title="'+dish.name+'" aria-label="'+dish.name+' served">'+
+        stamp(['fish','taro','pineapple','coconut'][i])+icon('check')+'</span>').join('')+
+      '<b>'+(served.length===orders.length?'All four served':served.length+' / '+orders.length+' served')+'</b></div>':stamp('soup')
     panel.dataset.page='ways'
     dialog(light?'Light the tower':r.name,
       '<div class="tabs" role="group" aria-label="Journal pages">'+button('recipeTab',light?'Supplies':'Recipe')+button('walkTab','Walk to')+'</div>'+
       '<div class="leaves"><div class="leaf recipe" id="provisions"><span class="pressed">'+stamp('flower')+'</span><!--title-->'+
-      provision+rows+'<div class="memo">'+(light?'':stamp('soup'))+seal+'<p>'+tips+'</p></div></div>'+
+      provision+rows+'<div class="memo">'+seal+'<p>'+tips+'</p></div></div>'+
       '<div class="leaf ways" id="directions"><h2>Walk to</h2><div class="route">'+routes+'</div>'+button('beds','Manage garden beds','primary wide')+
       '<small class="save">'+(saving?'Saved on this device':'Session only · Storage unavailable')+'</small></div></div>','Island journal','book')
     function turn(next){

@@ -209,7 +209,11 @@ details p{font-size:15px}
 .memo{display:flex;flex:1;align-items:center;justify-content:center;flex-direction:column;position:relative}
 .memo .soup{width:35%;margin:auto}
 .memo p{margin:.2em 0;font-size:.77em;text-align:center;font-weight:800}
-.seal{position:absolute;right:0;top:12%;width:6.5em;font-size:.67em;font-weight:1000;text-transform:uppercase;letter-spacing:.09em;transform:rotate(9deg);border-radius:100%;border:.19em double currentColor;text-align:center;color:#923113;padding:.29em .32em}
+.served{display:flex;flex-wrap:wrap;justify-content:center;gap:.43em;align-items:center;padding:.25em 0}
+.served b{color:#873a1c;font-weight:950;font-size:.79em}
+.impression{display:grid;position:relative;width:2.03em;aspect-ratio:1;place-items:center;padding:.2em;border:2px dashed var(--rust);border-radius:50%;transform:rotate(-7deg)}
+.impression:nth-child(even){transform:rotate(6deg)}
+.impression svg{width:.89em;height:.89em;position:absolute;bottom:-.2em;right:-.16em;background:#fff1c5;color:var(--sea);border-radius:50%}
 .route{display:grid;flex:1;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:.78em}
 .ticket{font-size:1.04em;flex-direction:column;gap:.05em;padding:.16em .3em .36em;letter-spacing:-.023em;line-height:1.07}
 .ticket::before{border-radius:9% 12% 7% 7%/14% 9% 11% 8%;border-width:2px;transform:rotate(-1deg)}
@@ -334,7 +338,7 @@ details p{font-size:15px}
   .memo .soup{display:none}
   .memo{margin-top:.42em}
   .oil{width:5em}
-  .leaf .seal{position:relative;top:auto;width:auto}
+  .leaf .served{font-size:.91em}
   .leaf .pressed{width:2.6em;top:.2em;left:2.1em}
 }
 @media(max-width:370px){

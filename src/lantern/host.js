@@ -46,7 +46,29 @@ async function boot(){
     return engine.n[name]
   }
   const view=install('seaside',['camera','render','picking','quality'],await createView(game,canvas,models,prefs.quality))
-  const audio=install('soundscape',['music','surf','feedback'],audioKit())
+  const audio=install('soundscape',['music','surf','feedback'],audioKit(game.book,map,view.renderStats.target===30))
+  const defaults=game.book.audiomix.defaults
+  prefs.levels=audio.mix(prefs.levels)
+  function mixer(){
+    return '<details id="mix"><summary>Sound levels</summary>'+Object.entries(game.book.accessibility.labels).map(([key,label])=>
+      '<label class="row">'+label+'<input aria-label="'+label+'" data-bus="'+key+'" type="range" min="0" max="100" value="'+Math.round(prefs.levels[key]*100)+'"></label>').join('')+
+      button('restoreSound','Reset levels')+'</details>'
+  }
+  function bindLevels(){
+    const sliders=panel.querySelectorAll('[data-bus]')
+    for(const slider of sliders){
+      slider.oninput=()=>{
+        prefs.levels[slider.dataset.bus]=Number(slider.value)/100
+        audio.mix(prefs.levels);remember()
+      }
+      slider.onchange=()=>audio.fx('tap')
+    }
+    el('restoreSound').onclick=()=>{
+      prefs.levels=audio.mix(defaults)
+      for(const slider of sliders)slider.value=Math.round(prefs.levels[slider.dataset.bus]*100)
+      remember();audio.fx('tap')
+    }
+  }
   const nav=install('trails',['request','advance','cancel','warm'],createNavigator(map))
   const cs=view.cameraState
   const display=displayClock(view.renderStats.target)
@@ -145,6 +167,7 @@ async function boot(){
     saving=ok;saved=true;lastSave=api.read().time
   }
   function title(){
+    audio.pause(false)
     cs.intro=false
     start.innerHTML=icon('play')+(saved?'Continue':'Play')
     start.disabled=false
@@ -161,14 +184,14 @@ async function boot(){
     panel.close();mode='play';el('cover').hidden=el('shade').hidden=true;el('hud').hidden=false
     cs.intro=!cs.reduced;setZoom(walk,true)
     overlay.classList.toggle('arriving',cs.intro)
-    audio.toggle(prefs.sound);wipe();canvas.focus({preventScroll:true})
+    audio.pause(false);audio.toggle(prefs.sound);wipe();canvas.focus({preventScroll:true})
     if(!saved)toast('Grow food for the sailors. Open the journal for directions.',5)
     else if(game.status==='backup')toast('Restored your last good save')
     save()
   }
   start.onclick=play
   function close(){
-    panel.close();wipe();audio.fx('cover')
+    panel.close();audio.pause(false);wipe();audio.fx('cover')
     if(returnTo==='menu')title()
     else{mode='play';canvas.focus({preventScroll:true})}
   }
@@ -177,7 +200,7 @@ async function boot(){
     showLanding()
     audio.fx(mode==='panel'?'paper':'cover')
     if(mode!=='panel')returnTo=mode==='menu'?'menu':'play'
-    mode='panel';meter?.pause();wipe()
+    audio.pause(true);mode='panel';meter?.pause();wipe()
     panel.className=kind
     const title='<h2 id="heading">'+heading+'</h2>'
     const content=kind==='book'?body.replace('<!--title-->',title):'<span class="label">'+label+'</span>'+title+body
@@ -217,13 +240,14 @@ async function boot(){
       '<label class="row">Detail<select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Eco</option></select></label>'+
       '<div class="row">Reduce motion'+button('motion',prefs.reduced?'On':'Off')+'</div>'+
       '<div class="row">Sound'+button('audio',prefs.sound?'On':'Off')+'</div>'+
-      timingNote()+'<details><summary>How to play</summary><p>Tap the island to skip the opening flight. Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Turn by dragging, using Q / R or moving the right stick.</p>'+
+      mixer()+timingNote()+'<details><summary>How to play</summary><p>Tap the island to skip the opening flight. Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Turn by dragging, using Q / R or moving the right stick.</p>'+
       '<p>Pinch, scroll or use + and − to zoom. Tap the folded map or press M for the whole island. The red pin marks your spot. Tap the map again to return, or press 0 for walking distance.</p>'+
       '<p>Open Island walks in the journal to explore. Your first visit to each place adds a sketch to the page.</p>'+
       '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are unlimited. Opening the journal puts your fishing line away.</p></details>'+
       button('back',live?'Resume':'Back','primary wide')+
       (live?button('home',saving?'Save & return to title':'Return to title','secondary wide'):'')+
       (saved?button('reset','Start a new island','link'):''),'Field notes','options')
+    bindLevels()
     el('quality').value=prefs.quality
     // Keep the last complete frame behind the modal. Changing the WebGL
     // buffer size mid-pause can leave a blank composited layer on WebKit.
@@ -405,7 +429,7 @@ async function boot(){
       lastAction=verb;action.hidden=!verb;action.setAttribute('aria-label',verb);action.innerHTML='<kbd>E</kbd>'+verb
     }
     if(s.seed!==lastSeed){
-      if(lastSeed!==-1)audio.fx('paper')
+      if(lastSeed!==-1)audio.fx('tap')
       lastSeed=s.seed;seeds.forEach((b,i)=>b.setAttribute('aria-pressed',i===s.seed))
     }
     return n
@@ -543,7 +567,7 @@ async function boot(){
       for(const event of feedback){
         if(event.type==='discover'){
           if(!api.read().cast&&feedback.every(f=>f.type==='discover')){
-            audio.fx('paper')
+            audio.fx('pencil')
             toast(sketches[regions[event.index].id][0]+' · '+event.text,3.5)
           }
           continue
@@ -561,6 +585,7 @@ async function boot(){
     }
     const state=api.read(),smooth=mode==='play'&&!cs.reduced&&!feedback.length
     const frame=smooth?travelPose(pose,previous,state,acc*60):state
+    audio.update(frame,cs,mode)
     view.draw(frame,mode,elapsed,feedback,near,cs.angle+(smooth?yawStep*acc*60:0))
     if(mode==='play'){
       if(!cs.intro&&overlay.classList.contains('arriving'))showLanding()

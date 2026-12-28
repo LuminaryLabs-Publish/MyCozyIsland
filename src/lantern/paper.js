@@ -303,7 +303,7 @@ export function printingPress(renderer,camera,illustration){
   const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
   const print=new T.Scene(),orthographic=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const uniform={
-    aa:{value:new T.Vector2()},lineWeight:{value:illustration.line},paperWeight:{value:illustration.paper},
+    aa:{value:new T.Vector3()},lineWeight:{value:illustration.line},paperWeight:{value:illustration.paper},
     art:{value:target.texture},depthInk:{value:target.depthTexture},fibre:{value:paperStock()},
     period:{value:new T.Vector2(...illustration.paperMetres)},
     unproject:{value:camera.projectionMatrixInverse},viewToWorld:{value:camera.matrixWorld},
@@ -324,7 +324,7 @@ export function printingPress(renderer,camera,illustration){
     fragmentShader:`
     uniform sampler2D art,depthInk,fibre;
     uniform mat4 viewToWorld;
-    uniform vec2 pixel,range,period,aa;
+    uniform vec2 pixel,range,period; uniform vec3 aa;
     uniform float lineWeight,paperWeight;
     varying vec2 v;
     varying vec3 ray;
@@ -357,17 +357,21 @@ export function printingPress(renderer,camera,illustration){
       // adding grain. Reuse the depth footprint to soften ink stair steps.
       if(aa.x>0.){
         vec3 luma=vec3(.299,.587,.114);
-        float l=dot(texture2D(art,v-dx).rgb,luma),r=dot(texture2D(art,v+dx).rgb,luma);
-        float b=dot(texture2D(art,v-dy).rgb,luma),t=dot(texture2D(art,v+dy).rgb,luma);
-        vec2 grad=vec2(r-l,t-b);
-        float contrast=length(grad);
-        vec2 tangent=vec2(-grad.y,grad.x)/max(.001,contrast);
-        vec2 shift=tangent*pixel*.83;
-        vec3 filtered=.5*(texture2D(art,v+shift).rgb+texture2D(art,v-shift).rgb);
-        float amount=aa.x*smoothstep(aa.y,aa.y*2.5,contrast);
-        base=mix(base,filtered,amount);
-        float diagonal=abs(tangent.x*tangent.y)*2.;
-        line*=1.-.22*diagonal*amount;
+        vec3 left=texture2D(art,v-dx).rgb,right=texture2D(art,v+dx).rgb;
+        vec3 down=texture2D(art,v-dy).rgb,up=texture2D(art,v+dy).rgb;
+        vec2 grad=abs(vec2(dot(right-left,luma),dot(up-down,luma)));
+        float peak=max(grad.x,grad.y);
+        float blend=aa.x*smoothstep(aa.y,aa.y*2.5,peak);
+        // Reuse the four taps, favoring the pair parallel to the edge.
+        vec3 tangent=mix(left+right,down+up,(grad.x+.01)/(grad.x+grad.y+.02))*.5;
+        base=mix(base,tangent,blend);
+        // Estimate how much of the output pixel crosses a depth boundary.
+        // The line centre stays dark while its outer rim rolls off.
+        vec2 phase=fract(v*vec2(textureSize(depthInk,0)))-.5;
+        vec4 jumps=smoothstep(vec4(.025),vec4(.09),abs(vec4(x1,x2,y1,y2)-d)/max(close,.1));
+        vec4 reach=clamp(.5+vec4(-phase.x,phase.x,-phase.y,phase.y),0.,1.);
+        float cover=clamp(dot(jumps,reach),0.,1.);
+        line*=1.-aa.z*(1.-cover)*min(1.,dot(jumps,vec4(1.)));
       }
       vec3 ink=mix(vec3(.225,.098,.048),vec3(.052,.182,.163),smoothstep(.0,.28,base.g-base.r));
       vec3 c=mix(base,ink,lineWeight*line*(1.13-.34*stock.r));
@@ -378,7 +382,7 @@ export function printingPress(renderer,camera,illustration){
   plane.frustumCulled=false;print.add(plane)
   renderer.info.autoReset=false
   function resize(w,h,width,height,requested,eco){
-    uniform.aa.value.set(eco?.strength??0,eco?.threshold??.1)
+    uniform.aa.value.set(eco?.strength??0,eco?.threshold??.1,illustration.ecoInkSoftening)
     age=Infinity
     const samples=Math.min(requested,renderer.capabilities.maxSamples)
     if(target.samples!==samples){target.dispose();target.samples=samples}

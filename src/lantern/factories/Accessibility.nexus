@@ -1,0 +1,31 @@
+{
+  "id": "AtlasAccessibility",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.accessibility",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "labels": {
+              "music": "Music",
+              "ambience": "Island sounds",
+              "effects": "Actions",
+              "steps": "Footsteps",
+              "ui": "Paper and menus"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

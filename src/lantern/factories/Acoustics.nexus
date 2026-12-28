@@ -1,0 +1,28 @@
+{
+  "id": "AtlasAcoustics",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.acoustics",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "reach": 17,
+            "pan": 0.66,
+            "indoor": 1150,
+            "overview": 0.24
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

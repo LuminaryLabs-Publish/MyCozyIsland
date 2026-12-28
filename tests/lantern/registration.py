@@ -21,7 +21,8 @@ with sync_playwright() as p:
       const renderer=new T.WebGLRenderer({antialias:false})
       renderer.setSize(w,h)
       const gl=renderer.getContext(), press=printingPress(renderer,camera,spec.steps[0].bind.settings.value)
-      press.resize(w,h,w,h,0)
+      const eco=await (await fetch('./src/lantern/factories/Antialiasing.nexus')).json()
+      press.resize(w,h,w,h,0,eco.steps[0].bind.settings.value)
       const sheet=new T.Mesh(new T.PlaneGeometry(20,20),new T.MeshBasicMaterial({color:0xacacac}))
       scene.add(sheet)
       // A front-facing plane at constant depth translates exactly this far

@@ -1,0 +1,50 @@
+{
+  "id": "AtlasMusic",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.music",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "hold": 22,
+            "dwell": 3,
+            "files": [
+              "score0.mp3",
+              "score1.mp3",
+              "score2.mp3",
+              "supper.mp3",
+              "score4.mp3",
+              "score5.mp3",
+              "score6.mp3",
+              "score7.mp3",
+              "score8.mp3",
+              "score9.mp3"
+            ],
+            "titles": [
+              "A Little Island",
+              "Morning on the Shore",
+              "Seeds in the Sun",
+              "Lantern Supper",
+              "The Quiet Pier",
+              "Something on the Stove",
+              "Across the Water",
+              "Golden Hour",
+              "Lanterns at Sea",
+              "A Boat Comes Home"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

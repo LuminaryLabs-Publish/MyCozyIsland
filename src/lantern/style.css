@@ -468,3 +468,4 @@ details p{font-size:15px}
   .walkbook .close{top:5px}
   .postcards .ticket{min-height:48px}
 }
+#mix input{width:min(42%,11rem);min-height:32px;accent-color:#246456} #mix .row{gap:.5em;flex-wrap:wrap} #mix summary{cursor:pointer;padding:.35em 0}

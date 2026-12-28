@@ -16,7 +16,8 @@
             "paperMetres": [
               5.6,
               52
-            ]
+            ],
+            "ecoInkSoftening": 0.22
           }
         }
       }

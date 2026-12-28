@@ -20,7 +20,7 @@ with sync_playwright() as p:
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('console', lambda m:errors.append(m.text[:300]) if m.type=='error' else None)
-        page.add_init_script("localStorage.setItem('lantern.options', JSON.stringify({quality:'"+quality+"',reduced:false,sound:false}))")
+        page.add_init_script("localStorage.setItem('lantern.options', JSON.stringify({quality:'"+quality+"',reduced:false,sound:" + ('true' if os.getenv('ISLAND_AUDIO')=='1' else 'false') + "}))")
         def observe(route):
             response=route.fetch()
             original=response.text()

@@ -18,7 +18,7 @@ async function start(storage){
 const storage=bank(),run=await start(storage)
 const {map,book}=run
 const regions=map.terrain.regions
-assert.equal(Object.keys(docs).length,13)
+assert.equal(Object.keys(docs).length,20)
 console.log('Factory count, obstacles, regions',Object.keys(docs).length,map.obstacles.length,regions.length)
 let tickCount=0
 function walk(g,goal,nav=createNavigator(g.map)){

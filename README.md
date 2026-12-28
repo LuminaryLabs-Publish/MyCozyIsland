@@ -36,7 +36,9 @@ Run `npm test` with Node 22 or later. Tests use the same checked-in runtime as t
 * [NexusEngine branch 0.0.7](https://github.com/LuminaryLabs-Dev/NexusEngine/tree/ca2a2584b3d173b245a11101ecf7abd0c8fd968b) provides realtime, Sequence, ECS and service kits. Its package metadata identifies 0.0.5. Three.js 0.185.0 is the WebGL provider. Runtime licenses and font notices are in [vendor](src/lantern/vendor).
 * To regenerate the vendor files in a clean checkout, install esbuild 0.28.2, three 0.185.0, @fontsource-variable/fraunces 6.0.1 and @fontsource-variable/nunito 6.0.1 with npm using --no-save. Place a checkout of the pinned NexusEngine source at node_modules/nexusengine, then run `npm run vendor`. No generated bundle is fetched during play.
 
-The island theme is an original instrumental created for this game using Sound. The browser synthesizes surf and action effects. Earlier technical notes under .agent describe the previous edition.
+The original island theme and nine new instrumental pieces were created for this game using Sound. The browser streams music as needed and synthesizes the ambience, footsteps and paper cues. Open **Island settings → Sound levels** to mix music, island sounds, actions, footsteps and menus independently. The original sound toggle still mutes everything.
+
+Eco smooths edges before the final paper texture. Wheel, trackpad and two-finger zoom use half sensitivity beyond Explore. The map shortcut and fixed zoom buttons remain direct. Earlier technical notes under .agent describe the previous edition.
 
 See the [review log](production/reviews.md). The browser tests in tests/lantern use Python Playwright, ISLAND_URL for the served directory and CHROMIUM for the browser executable. They control animation time and do not grant items or replace game rules.
 

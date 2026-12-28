@@ -14,7 +14,8 @@
             "mapPitch": 69,
             "turn": 0.38,
             "castingHold": 0.92,
-            "menuPitch": 39
+            "menuPitch": 39,
+            "musicFade": 5
           }
         }
       }

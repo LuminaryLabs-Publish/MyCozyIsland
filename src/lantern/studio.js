@@ -5,7 +5,18 @@ import {describeSceneCamera} from './vendor/services.js'
 
 const ordered=(v,n)=>Array.isArray(v)&&v.length===n&&v.every((x,i)=>Number.isFinite(x)&&x>0&&(!i||x>v[i-1]))
 function check(ok,label){if(!ok)throw Error('Invalid island '+label)}
+const orderedCall=a=>Array.isArray(a)&&a.length===3&&a.every(v=>v>0)
+function profile(validate){
+  return settings=>{check(validate(settings),'sound profile');return settings}
+}
 const operations={
+  Audio:profile(s=>ordered(s.voices,2)&&ordered(s.layers,2)&&s.interval>0&&s.step>0),
+  Music:profile(s=>s.files.length===10&&s.files.every(x=>/^[a-z0-9]+[.]mp3$/.test(x))&&s.titles.length===10&&s.hold>s.dwell&&s.dwell>0),
+  Ambience:profile(s=>s.cycle>0&&Object.values(s.regions).every(([bed,cue])=>s.beds[bed]>0&&orderedCall(s.calls[cue]))),
+  Acoustics:profile(s=>s.reach>0&&s.pan>=0&&s.pan<=1&&s.indoor>0&&s.overview>0),
+  AudioMix:profile(s=>[s.duck,s.pause,...Object.values(s.defaults)].every(v=>v>=0&&v<=1)),
+  Accessibility:profile(s=>Object.keys(s.labels).length===5),
+  Foley:profile(s=>s.variants>=2&&[...Object.values(s.surfaces),...Object.values(s.events)].every(a=>a.every(x=>x>0))),
   Antialiasing:settings=>{
     const {strength,threshold,world,output}=settings
     check(strength>=0&&strength<=1&&threshold>0&&world>=.69&&world<=output&&output<=1,'Eco edges')
@@ -36,7 +47,7 @@ const operations={
     return {...settings,lean:sine(treeDegrees),landmark:sine(landmarkDegrees),brush:sine(brushDegrees),response:1/seconds}
   },
   Illustration:settings=>{
-    check(settings.wax>0&&settings.line>0&&settings.paper>0&&ordered(settings.paperMetres,2),'pigment')
+    check(settings.ecoInkSoftening>=0&&settings.ecoInkSoftening<=.5&&settings.wax>0&&settings.line>0&&settings.paper>0&&ordered(settings.paperMetres,2),'pigment')
     return settings
   },
   Reveal:settings=>{
@@ -44,7 +55,7 @@ const operations={
     return settings
   },
   Performance:settings=>{
-    check(ordered(settings.targets,2)&&ordered(settings.rings,3),'detail rings')
+    check(ordered(settings.soundCacheMiB,2)&&ordered(settings.targets,2)&&ordered(settings.rings,3),'detail rings')
     const small=settings.miniature
     check(small&&ordered([small.palms,settings.rings[0],small.garden,small.actor,small.landmark,small.grove,settings.rings[2]],7),'miniature distances')
     for(const key of ['desktop','touch']){
@@ -64,5 +75,6 @@ export async function studio(engine,documents){
     out[name.toLowerCase()]=profile
   }
   check(out.camera.pitchDegrees[2]<out.cinematic.mapPitch,'overview pitch')
+  check(ordered([out.music.dwell,out.cinematic.musicFade,out.music.hold],3),'music transition')
   return out
 }

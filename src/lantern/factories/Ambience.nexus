@@ -1,0 +1,142 @@
+{
+  "id": "AtlasAmbience",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.ambience",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "regions": {
+              "cottage": [
+                "kettle",
+                "wood"
+              ],
+              "woodland": [
+                "leaves",
+                "bird"
+              ],
+              "pond": [
+                "brook",
+                "frog"
+              ],
+              "cliffs": [
+                "wind",
+                "gull"
+              ],
+              "grove": [
+                "leaves",
+                "fruit"
+              ],
+              "harbor": [
+                "creak",
+                "rope"
+              ],
+              "cove": [
+                "wave",
+                "drip"
+              ],
+              "meadow": [
+                "grass",
+                "bee"
+              ],
+              "orchard": [
+                "leaves",
+                "bird"
+              ],
+              "tower": [
+                "wind",
+                "chain"
+              ],
+              "mill": [
+                "sail",
+                "gear"
+              ],
+              "garden": [
+                "grass",
+                "bee"
+              ]
+            },
+            "beds": {
+              "wave": 430,
+              "wind": 690,
+              "leaves": 1650,
+              "grass": 2400,
+              "brook": 960,
+              "kettle": 1850,
+              "sail": 540,
+              "creak": 240
+            },
+            "cycle": 900,
+            "calls": {
+              "wood": [
+                220,
+                0.34,
+                3
+              ],
+              "bird": [
+                2350,
+                0.15,
+                6
+              ],
+              "frog": [
+                380,
+                0.19,
+                4
+              ],
+              "gull": [
+                980,
+                0.48,
+                4
+              ],
+              "fruit": [
+                122,
+                0.23,
+                2
+              ],
+              "rope": [
+                425,
+                0.42,
+                3
+              ],
+              "drip": [
+                1450,
+                0.13,
+                3
+              ],
+              "bee": [
+                196,
+                0.58,
+                3
+              ],
+              "chain": [
+                880,
+                0.18,
+                3
+              ],
+              "gear": [
+                152,
+                0.22,
+                3
+              ],
+              "cricket": [
+                3900,
+                0.09,
+                6
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

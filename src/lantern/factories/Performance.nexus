@@ -20,11 +20,27 @@
               56
             ],
             "touchDensity": 0.62,
-            "miniature": {"palms": 10.5, "garden": 16, "actor": 30, "landmark": 34, "grove": 42},
+            "miniature": {
+              "palms": 10.5,
+              "garden": 16,
+              "actor": 30,
+              "landmark": 34,
+              "grove": 42
+            },
             "pressure": {
-              "desktop": {"floor": 0.42, "pixels": 175000},
-              "touch": {"floor": 0.4, "pixels": 130000}
-            }
+              "desktop": {
+                "floor": 0.42,
+                "pixels": 175000
+              },
+              "touch": {
+                "floor": 0.4,
+                "pixels": 130000
+              }
+            },
+            "soundCacheMiB": [
+              16,
+              32
+            ]
           }
         }
       }

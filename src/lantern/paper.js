@@ -303,7 +303,7 @@ export function printingPress(renderer,camera,illustration){
   const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
   const print=new T.Scene(),orthographic=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const uniform={
-    lineWeight:{value:illustration.line},paperWeight:{value:illustration.paper},
+    aa:{value:new T.Vector2()},lineWeight:{value:illustration.line},paperWeight:{value:illustration.paper},
     art:{value:target.texture},depthInk:{value:target.depthTexture},fibre:{value:paperStock()},
     period:{value:new T.Vector2(...illustration.paperMetres)},
     unproject:{value:camera.projectionMatrixInverse},viewToWorld:{value:camera.matrixWorld},
@@ -324,7 +324,7 @@ export function printingPress(renderer,camera,illustration){
     fragmentShader:`
     uniform sampler2D art,depthInk,fibre;
     uniform mat4 viewToWorld;
-    uniform vec2 pixel,range,period;
+    uniform vec2 pixel,range,period,aa;
     uniform float lineWeight,paperWeight;
     varying vec2 v;
     varying vec3 ray;
@@ -353,6 +353,22 @@ export function printingPress(renderer,camera,illustration){
       float edge=max(abs(x1+x2-2.*d),abs(y1+y2-2.*d))/max(close,.1);
       float line=smoothstep(.009,.045,edge)*mix(1.,.36,smoothstep(14.,62.,close));
       vec3 base=texture2D(art,v).rgb;
+      // Eco only. Resolve diagonal contrast along its tangent before
+      // adding grain. Reuse the depth footprint to soften ink stair steps.
+      if(aa.x>0.){
+        vec3 luma=vec3(.299,.587,.114);
+        float l=dot(texture2D(art,v-dx).rgb,luma),r=dot(texture2D(art,v+dx).rgb,luma);
+        float b=dot(texture2D(art,v-dy).rgb,luma),t=dot(texture2D(art,v+dy).rgb,luma);
+        vec2 grad=vec2(r-l,t-b);
+        float contrast=length(grad);
+        vec2 tangent=vec2(-grad.y,grad.x)/max(.001,contrast);
+        vec2 shift=tangent*pixel*.83;
+        vec3 filtered=.5*(texture2D(art,v+shift).rgb+texture2D(art,v-shift).rgb);
+        float amount=aa.x*smoothstep(aa.y,aa.y*2.5,contrast);
+        base=mix(base,filtered,amount);
+        float diagonal=abs(tangent.x*tangent.y)*2.;
+        line*=1.-.22*diagonal*amount;
+      }
       vec3 ink=mix(vec3(.225,.098,.048),vec3(.052,.182,.163),smoothstep(.0,.28,base.g-base.r));
       vec3 c=mix(base,ink,lineWeight*line*(1.13-.34*stock.r));
       c=mix(c,vec3(1.,.923,.764),glint)+offset;
@@ -361,7 +377,8 @@ export function printingPress(renderer,camera,illustration){
   const plane=new T.Mesh(new T.PlaneGeometry(2,2),mat)
   plane.frustumCulled=false;print.add(plane)
   renderer.info.autoReset=false
-  function resize(w,h,width,height,requested){
+  function resize(w,h,width,height,requested,eco){
+    uniform.aa.value.set(eco?.strength??0,eco?.threshold??.1)
     age=Infinity
     const samples=Math.min(requested,renderer.capabilities.maxSamples)
     if(target.samples!==samples){target.dispose();target.samples=samples}

@@ -6,7 +6,13 @@ import {describeSceneCamera} from './vendor/services.js'
 const ordered=(v,n)=>Array.isArray(v)&&v.length===n&&v.every((x,i)=>Number.isFinite(x)&&x>0&&(!i||x>v[i-1]))
 function check(ok,label){if(!ok)throw Error('Invalid island '+label)}
 const operations={
+  Antialiasing:settings=>{
+    const {strength,threshold,world,output}=settings
+    check(strength>=0&&strength<=1&&threshold>0&&world>=.69&&world<=output&&output<=1,'Eco edges')
+    return settings
+  },
   Camera:settings=>{
+    check(settings.outerSpeed>0&&settings.outerSpeed<=1,'outer zoom')
     const {stops,fov,near,far}=settings
     check(ordered(stops,4)&&fov>20&&fov<80&&near>0&&far>400,'camera')
     check(ordered(settings.pitchDegrees,3)&&settings.pitchDegrees[2]<90&&

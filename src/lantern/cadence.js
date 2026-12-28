@@ -13,7 +13,7 @@ export function displayClock(hz){
     }
   }
 }
-export function frameBudget(touch,targets=[30,60],pressure){
+export function frameBudget(touch,targets=[30,60],pressure,eco){
   const target=touch?targets[0]:targets[1]
   // The last-resort tier is only used under severe sustained pressure.
   // The paper and text are always composed at their original resolution.
@@ -38,10 +38,10 @@ export function frameBudget(touch,targets=[30,60],pressure){
       const base=Math.min(deviceRatio,high?1.7:touch?1.55:1.4,Math.sqrt(ceiling/pixels))
       // Never reset the visible canvas in the middle of an automatic
       // quality change. Only the offscreen target changes dimensions.
-      const ratio=base*(high?1:mode==='low'?.80:touch?.79:.88)
+      const ratio=base*(high?1:mode==='low'?(eco?.output??.80):touch?.79:.88)
       // Keep native paper grain and ink coverage when a sustained miss
       // exhausts the ordinary tiers. Avoid scaling a small screen twice.
-      const scene=base*scales[level]
+      const scene=base*(mode==='low'&&eco?eco.world:scales[level])
       let factor=scene
       if(level===0&&rescue){
         const shortest=Math.max(1,Math.min(w,h))

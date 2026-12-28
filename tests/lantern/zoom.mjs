@@ -59,3 +59,17 @@ assert(input.down(p(1,100)))
 input.clear()
 assert(!input.end(p(1,100)))
 console.log('Zoom bounds, wheel units, two-contact capture, cancellation, orbit and tap isolation passed')
+for(const ctrlKey of [false,true]){
+ const step=(z,d)=>wheelZoom(z,{deltaY:d/(ctrlKey?.009:.0026),ctrlKey},800)
+ const check=(a,b)=>assert(Math.abs(a-b)<1e-10,[a,b])
+ check(step(2.6,.6),2.6*Math.exp(.3))
+ check(step(1,.6),Math.exp(.6))
+ check(step(7,-2*Math.log(7/2.6)),2.6)
+ let z=1
+ for(let i=0;i<200;i++)z=step(z,.01)
+ check(z,step(1,2));check(step(z,-2),1)
+}
+camera.zoom=2.6
+input.down(p(1,0));input.down(p(2,400));input.move(p(2,100))
+assert.equal(camera.zoom,5.2)
+input.move(p(2,400));assert.equal(camera.zoom,2.6)

@@ -45,7 +45,8 @@ with sync_playwright() as p:
     if(window.drive==='zoom'||window.drive==='tour'){
       const phase=(at-window.began)*Math.PI/3000
       const scale=.42*Math.pow(7/.42,.5-.55*Math.cos(phase))
-      canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:Math.log(scale/cs.zoom)/.0026,cancelable:true}))
+      const distance=z=>Math.log(z/2.6)*(z>2.6?2:1)
+      canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:(distance(scale)-distance(cs.zoom))/.0026,cancelable:true}))
     }
     const submitting=performance.now()
     submit(...args)

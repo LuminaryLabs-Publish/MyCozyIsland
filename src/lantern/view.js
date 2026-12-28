@@ -72,7 +72,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const touch=matchMedia('(pointer:coarse)').matches||
     navigator.maxTouchPoints>0&&matchMedia('(hover:none)').matches
   const {book}=game
-  const budget=frameBudget(touch,book.performance.targets,book.performance.pressure)
+  const budget=frameBudget(touch,book.performance.targets,book.performance.pressure,book.antialiasing)
   const {assets,mesh,batch,breeze,ink,detail,geometryFor}=await library(engine,source)
   const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -265,7 +265,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     env.lean.value=compact?1:0
     drawSize.height=worldHeight
     ink.fastShadow.value=budget.scale<.9
-    press.resize(w,h,worldWidth,worldHeight,samples)
+    press.resize(w,h,worldWidth,worldHeight,samples,cameraState.quality==='low'?book.antialiasing:null)
     Object.assign(renderStats,{worldWidth,worldHeight,samples})
     const form=profile.forms[compact?1:0]
     density=form.metadata.density;frustumDirty=true

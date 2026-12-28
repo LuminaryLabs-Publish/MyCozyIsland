@@ -1,0 +1,28 @@
+{
+  "id": "AtlasAntialiasing",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.antialiasing",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "strength": 0.48,
+            "threshold": 0.095,
+            "world": 0.69,
+            "output": 0.8
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

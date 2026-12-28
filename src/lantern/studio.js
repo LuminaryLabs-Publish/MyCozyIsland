@@ -35,6 +35,8 @@ const operations={
   },
   Performance:settings=>{
     check(ordered(settings.targets,2)&&ordered(settings.rings,3),'detail rings')
+    const small=settings.miniature
+    check(small&&ordered([small.palms,settings.rings[0],small.garden,small.actor,small.landmark,small.grove,settings.rings[2]],7),'miniature distances')
     for(const key of ['desktop','touch']){
       const tier=settings.pressure?.[key]
       check(tier&&tier.floor>=.36&&tier.floor<.56&&Number.isInteger(tier.pixels)&&tier.pixels>=110000,'motion budget')

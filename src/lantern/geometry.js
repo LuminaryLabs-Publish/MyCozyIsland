@@ -42,11 +42,18 @@ function form(key){
     geo=new T.IcosahedronGeometry(1,0)
     geo.attributes.normal.array.set(geo.attributes.position.array)
   }
+  // At map distances all four rock surfaces together span a handful
+  // of pixels. Keep their separate axes and hues, sharing the equator.
+  else if(key==='pebble')geo=new T.SphereGeometry(1,4,2).scale(1.05,1,1.05)
   else if(key==='silhouette')geo=new T.SphereGeometry(1,5,2)
   else if(key==='floret')geo=new T.SphereGeometry(1,5,2).scale(.866,1,.866)
   else if(key==='crumb'){
-    // Five angular facets along each hemisphere of an Eco soil crumb.
-    geo=new T.SphereGeometry(1,5,2).toNonIndexed()
+    // The lower half lies in the dirt. Sink the rim to meet the furrow
+    // even at the edge of a raised bed and keep all five upper facets.
+    const ball=new T.SphereGeometry(1,5,2)
+    ball.setIndex(Array.from(ball.index.array.subarray(0,15)))
+    geo=ball.toNonIndexed()
+    geo.scale(1,1.55,1);geo.translate(0,-.55,0)
     geo.computeVertexNormals()
   }
   else if(key==='pin')geo=new T.CylinderGeometry(1,1,1,4)
@@ -64,7 +71,7 @@ import {createAssetDescriptor,createMaterialDescriptor,sceneInstance,sceneSort} 
 import * as T from './vendor/view.js'
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 function frond([kind,c,x,y,z,a,l,w,rise,cuts],small,eco){
-  const pts=[],indices=[],n=eco==='far'?(cuts?5:2):cuts?(eco?12:24):small?(eco?2:3):(eco?4:7)
+  const pts=[],indices=[],n=eco==='miniature'?2:eco==='far'?(cuts?5:2):cuts?(eco?12:24):small?(eco?2:3):(eco?4:7)
   const vein=kind==='vein',ca=Math.cos(a),sa=Math.sin(a)
   function at(t,s){
     const arc=Math.sin(Math.PI*t)
@@ -76,7 +83,8 @@ function frond([kind,c,x,y,z,a,l,w,rise,cuts],small,eco){
     return pts.length/3-1
   }
   if(vein){
-    for(let i=1;i<=11;i++){
+    // Compact palms keep the rib ends and every other bend.
+    for(let i=1;i<=11;i+=eco?2:1){
       const a=at(i/12,-1),b=at(i/12,1)
       if(i>1)indices.push(a-2,b-2,a,b-2,b,a)
     }
@@ -96,10 +104,14 @@ function frond([kind,c,x,y,z,a,l,w,rise,cuts],small,eco){
 }
 export function assemble(asset,eco=false){
   const groups=[]
-  const far=eco==='far'
+  const miniature=eco==='miniature',far=eco==='far'||miniature
   const pieces=far?asset.distant:asset.pieces
   for(const [partIndex,p] of pieces.entries()){
     if(eco&&p[15])continue
+    // A walking shot still shows the eyes, brim, band and backpack.
+    // The short hat stitches are thinner than a pixel at this scale.
+    if(eco===true&&asset.family==='farmer'&&p[0]==='beam'&&p[3]>1.5&&p[8]<.011)continue
+    if(miniature&&asset.family==='boulder'&&partIndex>1)continue
     const [kind,c,x,y,z,w,h,d,rx,ry,rz]=p
     let g
     if(kind==='quad'){
@@ -124,14 +136,21 @@ export function assemble(asset,eco=false){
         g.scale(w,h,d)
       }
       if(kind==='stone'){
-        if(far)g=form(asset.family==='banyan'?'crown':'silhouette')
+        if(miniature)g=asset.family==='banyan'?form('silhouette').scale(1.08,1,1.08):form('pebble')
+        else if(far)g=form(asset.family==='banyan'?'crown':'silhouette')
         else g=eco&&asset.family==='bed'&&w<.1?form('crumb'):new T.IcosahedronGeometry(1,0)
         g.scale(w,h,d)
       }
       if(kind==='round'){
         const r=Math.max(w,d)
-        const sides=eco?(r<.04?4:h<.05?6:7):(r<.095?9:16)
+        const sides=eco&&asset.family==='farmer'&&r>.28?12:
+          eco?(r<.04?4:h<.05?6:7):(r<.095?9:16)
         g=new T.CylinderGeometry(d,w,h,sides)
+        // Only the visible sides and tops of the garden stakes are needed.
+        if(eco&&asset.family==='bed'){
+          const top=g.groups[1]
+          g.setIndex(Array.from(g.index.array.subarray(0,top.start+top.count)))
+        }
       }
       g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z)
     }
@@ -163,7 +182,7 @@ export function assemble(asset,eco=false){
   return geo
 }
 export async function library(engine,source){
-  const compact=new Map(),full=new Map(),distant=new Map()
+  const compact=new Map(),full=new Map(),distant=new Map(),miniatures=new Map()
   const assets={},session=engine.n.sequence.prepare(source)
   const types={mill:1,sails:1,stall:1,umbrella:1,sign:1,fan:3,
     banyan:4,shrub:3,reeds:2,lily:2,blossom:3,butterfly:2,cottage:1,lighthouse:1,boat:1,farmer:1,arm:1,leg:1,pier:1,cloud:3,gull:1,
@@ -190,10 +209,15 @@ export async function library(engine,source){
         const far=assemble(asset,'far')
         far.name=descriptor.id+'-far';far.userData.asset=descriptor
         distant.set(geo,far)
+        if(['boulder','palm','banyan','shrub'].includes(type)){
+          const chart=assemble(asset,'miniature')
+          chart.name=descriptor.id+'-chart';chart.userData.asset=descriptor
+          miniatures.set(geo,chart)
+        }
       }
       // Derive both profiles from the same accepted factory result. Only
       // background and repeating meshes change. Tools and crops stay intact.
-      if(['fan','banyan','shrub','reeds','lily','blossom','butterfly','palm','coconuts','cloud','shell','pier','gull','grass','flowers','bed','cottage','lighthouse'].includes(type)){
+      if(['fan','banyan','shrub','reeds','lily','blossom','butterfly','palm','coconuts','cloud','shell','pier','gull','grass','flowers','bed','cottage','lighthouse','farmer','arm','forearm'].includes(type)){
         const coarse=assemble(asset,true)
         coarse.name=descriptor.id+'-eco';coarse.userData.asset=descriptor
         compact.set(geo,coarse);full.set(coarse,geo)
@@ -230,7 +254,8 @@ export async function library(engine,source){
     })
   }
   const geometryFor=(asset,eco)=>{
-    if(eco==='far'&&distant.has(asset))return distant.get(asset)
+    if(eco==='miniature'&&miniatures.has(asset))return miniatures.get(asset)
+    if((eco==='far'||eco==='miniature')&&distant.has(asset))return distant.get(asset)
     return eco?compact.get(asset)??asset:asset
   }
   return {assets,mesh,batch,breeze,ink,detail,geometryFor}

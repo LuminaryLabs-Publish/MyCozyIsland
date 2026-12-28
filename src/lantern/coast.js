@@ -109,6 +109,31 @@ void main(){
  c=mix(c,c*vec3(.52,.57,.84)+vec3(.125,.02,.09),night);
  gl_FragColor=vec4(c,1.);
 }`
+// Cull water buried under solid ground once, before the first frame. Blocks
+// share the terrain lattice and align with its largest eight-cell face.
+// No LOD can bridge a block boundary. Keep low sand for depth precision when
+// looking down from the chart. The outer ring uses the same edge vertices.
+function waterSurface(q,steps){
+  const block=8,stride=steps+1,n=steps/block
+  const side=n+3,positions=[],indices=[]
+  const axis=i=>i===0?-1100:i===n+2?1100:q.getX((i-1)*block)
+  for(let j=0;j<side;j++)for(let i=0;i<side;i++)positions.push(axis(i),0,axis(j))
+  function submerged(start){
+    for(let y=0;y<=block;y++)for(let x=0;x<=block;x++){
+      if(q.getY(start+y*stride+x)<=.32)return true
+    }
+    return false
+  }
+  for(let j=0;j<side-1;j++)for(let i=0;i<side-1;i++){
+    if(i>0&&j>0&&i<=n&&j<=n&&!submerged(((j-1)*stride+i-1)*block))continue
+    const a=i+j*side,b=a+side
+    indices.push(a,b,a+1,b,b+1,a+1)
+  }
+  const surface=new T.BufferGeometry()
+  surface.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  surface.setIndex(indices)
+  return surface
+}
 export function shore(scene,map,ink){
   const sun=new T.Vector3(.061,.117,-1).normalize()
   const {data,side,metres}=tideAtlas()
@@ -128,11 +153,6 @@ export function shore(scene,map,ink){
         gl_Position=vec4(position.xy,1.,1.);
       }`,fragmentShader:sky,depthWrite:false}))
   skyMesh.frustumCulled=false
-  const water=new T.Mesh(new T.PlaneGeometry(2200,2200),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sea}))
-  water.rotation.x=-Math.PI/2
-  // Fill only the pixels still visible beyond the opaque island.
-  water.renderOrder=10;skyMesh.renderOrder=11
-  scene.add(skyMesh,water)
   // Spend the extra samples where the camera sees painted details up
   // close. The outer trails and tide line share a 60 cm lattice.
   const half=104,steps=half*2,stride=steps+1
@@ -170,15 +190,48 @@ export function shore(scene,map,ink){
     marks[i*3]=.16*x-.059*z
     marks[i*3+1]=.21*z+.077*x
   }
+  const water=new T.Mesh(waterSurface(q,steps),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sea}))
+  // Fill only the pixels still visible beyond the opaque island.
+  water.renderOrder=10;skyMesh.renderOrder=11
+  scene.add(skyMesh,water)
   grid.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   grid.computeVertexNormals()
   grid.setAttribute('stroke',new T.Float32BufferAttribute(marks,3))
   // A patch keeps every sample along its perimeter, even at map scale.
   // This lets adjacent patches choose different detail without skirts or
   // cracks. Every level shares the original colours, normals and stroke UVs.
-  const patch=16,pieces=[],levels=[[],[],[]],boundary=new Uint8Array(q.count)
+  const patch=16,pieces=[],levels=[[],[],[],[]],boundary=new Uint8Array(q.count)
   function dryFace(list,a,b,c){
     if(q.getY(a)>=0||q.getY(b)>=0||q.getY(c)>=0)list.push(a,b,c)
+  }
+  // At chart distance keep the trail on a finer lattice. Check every
+  // original height against the two candidate planes, including the outer
+  // bank and each cliff. Any wet sample forces subdivision to the tide line.
+  function chartCell(at,size,m,span){
+    if(size===8&&paths[m]<.8+.52*span||size===4&&paths[m]<.45+.32*span)return false
+    const a=q.getY(at),b=q.getY(at+size*stride),c=q.getY(at+size*(stride+1)),d=q.getY(at+size)
+    for(let y=0;y<=size;y++)for(let x=0;x<=size;x++){
+      const h=q.getY(at+y*stride+x)
+      const plane=a+((d-a)*x+(b-a)*y+(a+c-b-d)*Math.max(0,x+y-size))/size
+      if(h<=0||Math.abs(plane-h)>.18)return false
+    }
+    return true
+  }
+  // Triangulate one half of a chart cell from its right-angle corner.
+  // Walk the two marked legs to their common diagonal without adding a
+  // centre vertex. Adjacent cells use the exact same boundary samples.
+  function chartHalf(list,origin,width,down,right){
+    const next=(step,i)=>{
+      do{i++}while(!boundary[origin+step*i])
+      return i
+    }
+    let y=next(down,0),x=next(right,0)
+    list.push(origin,origin+y*down,origin+x*right)
+    while(y<width||x<width){
+      const l=origin+y*down,r=origin+x*right
+      if(y<=x){y=next(down,y);list.push(l,origin+y*down,r)}
+      else{x=next(right,x);list.push(l,origin+x*right,r)}
+    }
   }
   function bake(start,level){
     const list=levels[level],tiles=[],first=list.length
@@ -196,7 +249,8 @@ export function shore(scene,map,ink){
       if(banks[m]<-span*1.6)return
       const rock=cliff(q.getX(m),q.getZ(m))
       const rough=Math.abs(q.getY(m)-(q.getY(at+size)+q.getY(v))*.5)
-      const merge=level===1?rock===0&&banks[m]>4.5&&paths[m]>1.7:
+      const merge=level===3?chartCell(at,size,m,span):
+        level===1?rock===0&&banks[m]>4.5&&paths[m]>1.7:
         banks[m]>span*1.5&&rough<.12&&
         (size===2||(!rock&&paths[m]>.95+span*.5))
       if(!merge){
@@ -216,6 +270,11 @@ export function shore(scene,map,ink){
     for(let j=0;j<patch;j+=side)for(let i=0;i<patch;i+=side)mark(start+j*stride+i,side)
     for(let k=0;k<tiles.length;k+=2){
       const a=tiles[k],w=tiles[k+1],b=a+w*stride,c=b+w,d=a+w
+      if(level===3){
+        chartHalf(list,a,w,stride,1)
+        chartHalf(list,c,w,-stride,-1)
+        continue
+      }
       const edge=[]
       for(let i=a;i<b;i+=stride)if(boundary[i])edge.push(i)
       for(let i=b;i<c;i++)if(boundary[i])edge.push(i)
@@ -241,7 +300,7 @@ export function shore(scene,map,ink){
     }
     const dx=q.getX(c)-q.getX(a),dz=q.getZ(c)-q.getZ(a)
     pieces.push({x:q.getX(a)+dx*.5,y:(lo+hi)*.5,z:q.getZ(a)+dz*.5,
-      r:Math.hypot(dx,dz,hi-lo)*.5+.001,runs:[full,bake(a,1),bake(a,2)],far:false})
+      r:Math.hypot(dx,dz,hi-lo)*.5+.001,runs:[full,bake(a,1),bake(a,2),bake(a,3)],far:false,chart:false})
   }
   const material=[drawingMaterial(ink,'terrain')]
   const meshes=levels.map((index,l)=>{
@@ -250,19 +309,19 @@ export function shore(scene,map,ink){
     g.setIndex(index)
     return g
   })
-  const land=new T.Mesh(grid,material),atlas=new T.Mesh(meshes[2],material)
-  for(const m of [land,atlas]){m.layers.set(1);m.receiveShadow=true;scene.add(m)}
-  atlas.visible=false
+  const land=new T.Mesh(grid,material),atlas=new T.Mesh(meshes[2],material),chart=new T.Mesh(meshes[3],material)
+  for(const m of [land,atlas,chart]){m.layers.set(1);m.receiveShadow=true;scene.add(m)}
+  atlas.visible=chart.visible=false
   const pool=levels.map(()=>pieces.map(()=>({materialIndex:0})))
   let local=0
   function detail(compact){
     local=compact?1:0
     land.geometry=meshes[local]
-    land.visible=true;atlas.visible=false
+    land.visible=true;atlas.visible=chart.visible=false
   }
   function cull(visible,eye){
-    const near=land.geometry.groups,far=atlas.geometry.groups
-    near.length=far.length=0
+    const near=land.geometry.groups,far=atlas.geometry.groups,wide=chart.geometry.groups
+    near.length=far.length=wide.length=0
     // Bring the simpler open-water wash in from the horizon as the lens
     // rises. Do not toggle every deep-water pixel at a single altitude.
     uniforms.deepRadius.value=eye?Math.max(0,150-2*eye.y):2200
@@ -270,8 +329,10 @@ export function shore(scene,map,ink){
       const {x,y,z,r}=tile
       if(!visible(x,y,z,r))continue
       const radius=(local?18:32)+r+(tile.far?0:3)
-      tile.far=!!eye&&(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2>radius*radius
-      const level=tile.far?2:local,groups=tile.far?far:near
+      const d=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:0
+      tile.far=d>radius*radius
+      tile.chart=local===1&&d>(r+(tile.chart?70:75))**2
+      const level=tile.chart?3:tile.far?2:local,groups=tile.chart?wide:tile.far?far:near
       const {start,count}=tile.runs[level]
       if(!count)continue
       const last=groups[groups.length-1]
@@ -281,7 +342,7 @@ export function shore(scene,map,ink){
         run.start=start;run.count=count;groups.push(run)
       }
     }
-    land.visible=!!near.length;atlas.visible=!!far.length
+    land.visible=!!near.length;atlas.visible=!!far.length;chart.visible=!!wide.length
   }
   return {...uniforms,detail,cull}
 }

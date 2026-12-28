@@ -15,6 +15,22 @@ export function sculpt({family,variant:v,seed}){
   const rod=(color,a,b,w)=>pieces.push(['beam',color,...a,...b,w])
   const leaf=(x,y,z,a,l,w,rise,c,cuts=0)=>pieces.push(['frond',c,x,y,z,a,l,w,rise,cuts])
   const circle=(n,fn)=>{for(let i=0;i<n;i++)fn(i*tau/n,i)}
+  // Chart parts use the same modelling tools without adding them to
+  // either existing close mesh or advancing the paint seed.
+  function stamp(draw){
+    const start=pieces.length
+    draw()
+    distant.push(...pieces.splice(start))
+  }
+  const panel=(c,a,b,d,e=d)=>pieces.push(['quad',c,...a,...b,...d,...e])
+  // A continuous surface preserves the stripes without hidden caps.
+  function tower(y,r,bands){
+    const at=(i,h,radius)=>[radius*sin(i*PI/4),h,radius*cos(i*PI/4)]
+    for(const [colour,top,width] of bands){
+      for(let i=0;i<8;i++)panel(colour,at(i,y,r),at(i+1,y,r),at(i+1,top,width),at(i,top,width))
+      y=top;r=width
+    }
+  }
   // Field 14 carries a rigid sheet ID, followed by the close-detail bit.
   // Numeric tuples stay portable through Nexus Sequence and its receipts.
   function sheet(id,draw,detail=false){
@@ -55,6 +71,16 @@ export function sculpt({family,variant:v,seed}){
       box(cream,side*1.66,2.61,0,.07,.93,.068)
     }
     rod(wood,[0,4.71,1.1],[0,4.71,2.12],.19)
+    // Keep the same spindle under the independently rotating sail hub.
+    distant.push(pieces.at(-1))
+    stamp(()=>{
+      tower(-.265,1.9,[[bark,.42,1.8],[cream,3.08,1.46],[jade,3.255,1.44],
+        [cream,4.79,1.27],[wood,4.875,1.65],[red,6.805,.15],[gold,7.09,0]])
+      box(jade,0,1.28,1.67,1.12,1.96,.25)
+      box(bark,0,2.27,1.63,1.43,.13,.65)
+      box(boards[1],0,.08,1.9,1.54,.32,.65)
+      for(const x of [-1.5,1.5])box(gold,x,2.61,0,.26,.76,.59)
+    })
   }
   if(family==='sails'){
     circle(4,a=>{
@@ -188,6 +214,15 @@ export function sculpt({family,variant:v,seed}){
     rod(pine,[.589,1.604,.952],[.72,1.604,1.186],.033)
     bulb(.72,1.43,1.19)
     for(let i=0;i<3;i++)box(0xc99567,0,.08+i*.112,1.98-i*.22,1.54,.18,.47)
+    stamp(()=>{
+      const bands=[[0x675651,.405,1.43]]
+      for(let i=1;i<=5;i++)bands.push([i%2?cream:red,.4+i*1.08,1.32-i*.105])
+      tower(-.045,1.55,[...bands,[pine,5.98,1.24],[black,6.10,1.24],[cream,6.21,.72],
+        [0x56b1a7,7.105,.69],[0x123f44,7.215,1.03],[red,7.865,.13],[gold,8.307,0]])
+      box(pine,0,.98,1.27,.91,1.67,.18)
+      box(red,0,1.91,1.45,1.28,.12,.66,.17)
+      box(0xc99567,0,.13,1.82,1.54,.28,.79)
+    })
   }
   if(family==='cottage'){
     // Fold independent sheets on a solid plinth. The wall IDs describe
@@ -408,6 +443,50 @@ export function sculpt({family,variant:v,seed}){
         box(0xf08f55,1.256+.244*(j%2),y+.106,-.564,.029,.189,.027)
       }
     },true)
+    stamp(()=>{
+      sheet(room,()=>{
+        box(cedar,0,.102,0,4.19,.244,3.41)
+        box(boards[1],0,.125,2.33,3.65,.25,1.36)
+      })
+      for(const s of [-1,1]){
+        sheet(s>0?front:back,()=>{
+          const z=s*1.675
+          panel(butter,[-2.06,.215,z],[2.06,.215,z],[2.06,2.64,z],[-2.06,2.64,z])
+          triangle(cream,[-2.06,2.64,z],[2.06,2.64,z],[0,4.26,z])
+          box(cedar,0,2.598,s*1.7,4.249,.14,.139)
+          panel(pine,[-.4,3.23,s*1.74],[0,2.83,s*1.74],[.4,3.23,s*1.74],[0,3.63,s*1.74])
+        })
+        sheet(s>0?right:left,()=>{
+          const x=s*2.06
+          panel(butter,[x,.215,-1.675],[x,.215,1.675],[x,2.64,1.675],[x,2.64,-1.675])
+          box(lagoon,x,1.5,0,.14,1.24,1.99)
+          box(gold,x,1.5,0,.18,.96,1.02)
+        })
+        sheet(front,()=>{
+          box(wood,s*1.62,1.25,2.68,.126,2.19,.126)
+          box(lagoon,s*1.253,1.58,1.72,1.33,1.03,.12)
+          box(gold,s*1.253,1.58,1.8,.73,.82,.06)
+        })
+      }
+      sheet(front,()=>{
+        box(jade,0,1.316,1.79,1.09,2.08,.26)
+        for(let i=-4;i<=4;i++){
+          const l=(i-.5)*.385,r=l+.385,c=i%2?red:cream
+          panel(c,[l,2.61,1.67],[r,2.61,1.67],[r,2.36,2.82],[l,2.36,2.82])
+          panel(c,[l,2.36,2.82],[r,2.36,2.82],[r,2.13,2.82],[l,2.13,2.82])
+        }
+      })
+      sheet(lid,()=>{
+        for(const s of [-1,1]){
+          box(cedar,s*1.249,3.369,0,3.127,.226,4.268,0,0,-s*Math.atan(.75))
+          const tile=(j,z)=>[s*j*.356,4.46-j*.267,z]
+          for(let j=0;j<7;j++)panel(roof[(j*3+1)%5],tile(j,-2.13),tile(j,2.13),tile(j+1,2.13),tile(j+1,-2.13))
+          for(const z of [-2.2,2.2])rod(cream,[0,4.387,z],[s*2.51,2.504,z],.102)
+        }
+        box(0xc45a39,1.4,3.86,-.86,.605,1.47,.581)
+        box(wood,1.4,4.648,-.86,.739,.181,.713)
+      })
+    })
   }
   if(family==='pier'){
     for(let i=0;i<20;i++){
@@ -439,12 +518,16 @@ export function sculpt({family,variant:v,seed}){
     // Cross sections share their outer rail so the bow closes at both ends.
     for(const side of [-1,1]){
       const rail=(t,y,scale)=>[t*2.08,y+.13*t*t,side*.84*(1-t*t)*scale]
-      for(let i=0;i<20;i++){
-        const a=i/10-1,b=(i+1)/10-1
+      const hull=(a,b)=>{
         for(const [y,z,w,h,c] of [[-.24,.62,.19,1,jade],[.19,1,.33,1,cream],[.33,1,.48,1,pine],[.48,1,.48,0,wood]])
           pieces.push(['quad',c,...rail(a,y,z),...rail(b,y,z),...rail(b,w,h),...rail(a,w,h)])
+      }
+      for(let i=0;i<20;i++){
+        const a=i/10-1,b=(i+1)/10-1
+        hull(a,b)
         rod(boards[1],rail(a,.48,1),rail(b,.48,1),.047)
       }
+      stamp(()=>{for(let i=0;i<6;i++)hull(i/3-1,(i+1)/3-1)})
     }
     for(let i of [-1,1])box(boards[2],i*.83,.56,0,.37,.095,1.29)
     tub(bark,0,2.16,0,.058,3.65,.043)
@@ -457,8 +540,21 @@ export function sculpt({family,variant:v,seed}){
       }
       rod(cream,sail(1,0),sail(1,1),.012)
       rod(cream,[0,3.66,0],[s*1.91,.56,0],.013)
+      // Sample the actual sail curve. The jib keeps every painted band.
+      stamp(()=>{
+        const rows=s<0?1:6
+        for(let j=0;j<rows;j++)for(let i=0;i<3;i++){
+          const a=i/3,b=(i+1)/3,k=j/rows,l=(j+1)/rows
+          panel(s<0?cream:j%2?0xffd568:red,sail(a,k),sail(b,k),sail(b,l),sail(a,l))
+        }
+      })
     }
     box(red,-.32,3.86,0,.66,.24,.04)
+    distant.push(pieces.at(-1))
+    stamp(()=>{
+      rod(bark,[0,.34,0],[0,3.985,0],.058)
+      rod(wood,[-1.6,1,0],[1.4,1,0],.05)
+    })
     for(const s of [-1,1]){
       tub(cream,s*1.481,.676,0,.045,.29)
       rod(bark,[s*1.481,.814,-.132],[s*1.481,.814,.132],.043)
@@ -767,6 +863,8 @@ export function sculpt({family,variant:v,seed}){
     ball(cream,0,.07,.132,.127,.072,.075)
     for(const side of [-1,1])rod(0xff9976,[side*.054,.073,.198],[side*.2,.054,.124],.034)
     ball(cream,.046,.169,-.094,.028,.018,.026)
+    // Five alternating ribs still meet at the hinge under the pearl.
+    for(const i of [0,3,5,7,10,11,14])distant.push(pieces[i])
   }
   if(family==='grass')circle(v?7:6,(a,i)=>{
     const size=v?.215:.128

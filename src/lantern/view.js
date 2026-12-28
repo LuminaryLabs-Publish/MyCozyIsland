@@ -184,12 +184,18 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     {id:'compact',qualities:['low'],metadata:{density:.34,sky:.54}}]})
   const plants=foliage.map(instanceWindow),stones=batch(scene,'step',road,false).map(instanceWindow)
   const wild=plantIsland({map,book,scene,batch,place,geometryFor,touch})
-  const roots=[...trees.flat(),light,house,...stacks]
+  const roots=trees.flat()
+  const landmarks=[house,light,boat,...stacks,...scene.children.filter(m=>m.geometry===assets.mill[0])]
+    .map(m=>[m,m.geometry,geometryFor(m.geometry,true),geometryFor(m.geometry,'far')])
+  const miniature=book.performance.miniature
   const props=[pier,...scene.children.filter(o=>o.geometry===assets.stall[0])]
     .map(o=>[o,o.geometry,geometryFor(o.geometry,true),geometryFor(o.geometry,'far')])
-  const silhouette=roots.map(o=>[o,o.geometry,geometryFor(o.geometry,true),geometryFor(o.geometry,'far')])
+  // Some distant silhouettes reuse the compact mesh. Keep the distance
+  // band independent of geometry identity, including across quality changes.
+  const silhouette=roots.map(m=>({m,fine:m.geometry,coarse:geometryFor(m.geometry,true),
+    far:geometryFor(m.geometry,'far'),chart:geometryFor(m.geometry,'miniature'),distant:false}))
   const lastView=new T.Matrix4()
-  let density=1,frustumDirty=true
+  let density=1,cloudLimit=clouds.length,frustumDirty=true,walkingDetail=false
   // The pose solver owns one logical base per plot. Present like bases in
   // a single batch and rebuild only on a stage change, including mid-pour.
   const fields=map.plots.map(o=>{
@@ -229,6 +235,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   farmer.name=game.actor.id;scene.add(farmer)
   const walkingSun=walkingLight(renderer,scene,farmer,sun,ink)
   const distantBody=geometryFor(assets.farmer[0],'far')
+  const travelBody=geometryFor(assets.farmer[0],true)
   shadow.scale.set(.59,.49,1)
   const ring=disk(scene,0xffef89,true)
   const drawSize={height:1}
@@ -262,8 +269,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     Object.assign(renderStats,{worldWidth,worldHeight,samples})
     const form=profile.forms[compact?1:0]
     density=form.metadata.density;frustumDirty=true
-    const coverage=budget.scale<=.5?.39:form.metadata.sky
-    clouds.forEach((m,i)=>m.visible=i<clouds.length*coverage)
+    cloudLimit=clouds.length*(budget.scale<=.5?.39:form.metadata.sky)
     // Neither the output size nor an offscreen scale change moves the sun.
     if(refresh)renderer.shadowMap.needsUpdate=true
     Object.assign(renderStats,{ratio:renderer.getPixelRatio(),width:canvas.width,height:canvas.height,detail:form.id})
@@ -392,9 +398,8 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     scene.fog.far=scene.fog.near+68+overview*210
     const [nearRing,middleRing,horizon]=book.performance.rings
     wild.animate(t,s,reduced,distanceToEye)
-    const skies=budget.compact?.54:1
     for(let i=0;i<clouds.length;i++)
-      clouds[i].visible=i<clouds.length*skies&&distanceToEye<horizon
+      clouds[i].visible=i<cloudLimit&&distanceToEye<horizon
     // Shrink the watercolor cloud edges through the ascent, before
     // their distribution around the distant horizon can become visible.
     const cloudScale=1-smooth(middleRing,horizon,distanceToEye)
@@ -402,10 +407,21 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       m.userData.span??=m.scale.x
       m.scale.setScalar(m.userData.span*cloudScale)
     }
-    for(const [m,fine,coarse,far] of silhouette){
+    const small=budget.compact&&budget.scale<=.56
+    const ringDistance=small?miniature.palms:budget.compact?nearRing:middleRing
+    for(const row of silhouette){
+      const limit=ringDistance*(row.distant?.94:1.06)
+      row.distant=row.m.position.distanceToSquared(camera.position)>limit*limit
+      const radius=miniature.grove*(row.m.geometry===row.chart?.93:1.07)
+      row.m.geometry=row.distant?(budget.compact&&distanceToEye>radius?row.chart:row.far):budget.compact?row.coarse:row.fine
+    }
+    // The original silhouette remains available throughout a cottage
+    // opening or a cast. Never change the position, hit area or hinge.
+    for(const [m,full,lean,small] of landmarks){
+      const radius=miniature.landmark*(m.geometry===small?.94:1.06)
       const d=m.position.distanceToSquared(camera.position)
-      const limit=budget.compact?nearRing:middleRing
-      m.geometry=d>limit*limit?far:budget.compact?coarse:fine
+      const model=budget.compact&&d>radius*radius&&!(m===house&&ink.fold.value>.01)&&!(m===boat&&castHold)
+      m.geometry=model?small:budget.compact||d>middleRing*middleRing?lean:full
     }
     // A map stamp still represents each bed's actual growing stage.
     // Use a distance band, so hovering at an edge cannot toggle details.
@@ -415,10 +431,15 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     }
     const soilRange=camera.position.lengthSq()
     for(const [m,full,lean,stamp] of soil){
-      const radius=(budget.compact?23:40)+(m.geometry===stamp?0:4)
+      const radius=(budget.compact?miniature.garden:40)+(m.geometry===stamp?0:4)
       m.geometry=soilRange>radius*radius?stamp:budget.compact?lean:full
     }
-    body.geometry=distanceToEye>(body.geometry===distantBody?48:54)?distantBody:assets.farmer[0]
+    // At a glance use the same figure with less tessellation. The
+    // hat seams and close silhouette return before the face fills the lens.
+    walkingDetail=budget.compact&&distanceToEye>(walkingDetail?7.7:8.6)
+    const actorRange=budget.compact?miniature.actor:54
+    body.geometry=distanceToEye>(body.geometry===distantBody?actorRange*.89:actorRange)
+      ?distantBody:walkingDetail?travelBody:assets.farmer[0]
     ink.finish.value.z=overview
     ink.player.value.copy(farmer.position)
     ink.wash.value.z=menu||ending?0:1-overview

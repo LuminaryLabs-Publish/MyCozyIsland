@@ -20,7 +20,8 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
         remote.layers.mask=m.layers.mask
         remote.castShadow=shade;remote.receiveShadow=m.receiveShadow
         scene.add(remote)
-        stands.push({type,m,fine,coarse,shade,remote,canopy:row.canopy,cull:splitWindow(row,remote,shade?2.4:.22)})
+        const chart=geometryFor(fine,'miniature')
+        stands.push({type,m,fine,coarse,shade,remote,farGeometry,chart,canopy:row.canopy,cull:splitWindow(row,remote,shade?2.4:.22)})
       }
       else foliage.push({type,m,fine,coarse,cull:instanceWindow(row)})
     }
@@ -63,7 +64,10 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
     // height the aperture and bend are fully closed. Preserve both effects
     // for every intermediate view, where trees can cross the line of sight.
     const clear=distance<near*.85||distance>=100
-    for(const {type,m,fine,coarse,shade,remote,canopy,cull} of stands){
+    for(const {type,m,fine,coarse,shade,remote,canopy,cull,farGeometry,chart} of stands){
+      const threshold=book.performance.miniature.grove
+      const range=threshold*(remote.geometry===chart?.93:1.07)
+      remote.geometry=compact&&(type==='boulder'||distance>range)?chart:farGeometry
       if(shade)remote.material=clear?canopy:m.material
       const small=type==='blossom'
       const ring=shade?(compact?near:canopyRing):(compact?near*.72:near)

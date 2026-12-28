@@ -182,6 +182,17 @@ if(subject.z>0.&&vViewPosition.z<subject.z-.54){
 }
 #endif
 `
+// Conversion stays local to this page. Use the exact transfer at the
+// toe and for High. A fit in successive square roots avoids six component
+// powers per fragment while under pressure.
+const encode=`
+vec3 paintSRGB(vec3 v){
+  if(!fastShadow)return sRGBTransferOETF(vec4(v,1.)).rgb;
+  vec3 s=sqrt(v),q=sqrt(s);
+  vec3 f=.662002687*s+.684122060*q-.323583601*sqrt(q)-.022541147*v;
+  return mix(f,12.92*v,lessThanEqual(v,vec3(.0031308)));
+}
+`
 const shade=`
 vec3 g=texture2D(wax,vStroke.xy).rgb;
 vec3 second=texture2D(wax,mat2(.61,.36,-.27,.62)*vStroke.xy+.33).rgb;
@@ -198,8 +209,8 @@ float skip=smoothstep(.61,.84,g.g*.55+g.b*.45);
 float cross=smoothstep(.59,.83,second.g*.7+second.r*.3);
 float direct=dot(reflectedLight.directDiffuse,vec3(.333))/max(dot(diffuseColor.rgb,vec3(.333)),.01);
 float light=smoothstep(.04,.46,direct);
-vec3 paint=sRGBTransferOETF(vec4(max(outgoingLight,vec3(.0)),1.)).rgb;
-vec3 local=sRGBTransferOETF(diffuseColor).rgb;
+vec3 paint=paintSRGB(max(outgoingLight,vec3(.0)));
+vec3 local=paintSRGB(diffuseColor.rgb);
 paint=mix(paint,local,.38);
 float luma=dot(paint,vec3(.25,.65,.1));
 paint=mix(vec3(luma),paint,1.13);
@@ -233,8 +244,10 @@ gl_FragColor=vec4(clamp(paint,0.,1.),1.);
 // depths. Keep the wider five-tap penumbra at the top two detail levels.
 const shadowFilter=`
 #include <shadowmap_pars_fragment>
+uniform bool fastShadow;
+${encode}
 #if defined(USE_SHADOWMAP) && defined(SHADOWMAP_TYPE_PCF)
- uniform bool fastShadow,localShade;
+ uniform bool localShade;
  uniform highp sampler2DShadow actorDepth;
  varying vec3 vActor;
  float contactShade(sampler2DShadow depthMap, vec2 size, float strength, float bias, float radius, vec4 point){

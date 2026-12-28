@@ -92,3 +92,29 @@ for(const name of ['bed','stall','farmer','pier']){
   }
 }
 console.log('Chart beds, pier, market and actor retain dimensions and model identity')
+
+// Distant clumps stay three-dimensional. No missing surfaces or detached
+// instances after a return to full detail.
+for(const family of ['banyan','palm','boulder','shrub']){
+  for(const fine of assets[family]){
+    const far=geometryFor(fine,'far'),tiny=geometryFor(fine,'miniature')
+    assert.equal(tiny.userData.asset,fine.userData.asset)
+    assert(tiny.index.count<far.index.count&&tiny.index.count>0)
+    assert(tiny.index.array.every(i=>i<tiny.attributes.position.count))
+    for(const attr of Object.values(tiny.attributes))assert(attr.array.every(Number.isFinite))
+    for(const dim of ['x','y','z']){
+      const delta=box=>box.max[dim]-box.min[dim]
+      const ratio=delta(tiny.boundingBox)/delta(far.boundingBox)
+      assert(ratio>.68&&ratio<1.28,[family,dim,ratio])
+    }
+  }
+}
+const highEye=new T.Vector3(0,138,48)
+function groveFaces(compact){
+  clip(()=>true,highEye,compact,146,false)
+  assert.deepEqual(treePositions(),trees)
+  return instances.reduce((n,m)=>n+(m.visible?m.count*m.geometry.index.count/3:0),0)
+}
+const before=groveFaces(false),low=groveFaces(true)
+assert(low<before*.7&&groveFaces(false)===before)
+console.log('Map plantings preserved across detail switches',before,low)

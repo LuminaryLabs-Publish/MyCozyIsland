@@ -1,3 +1,4 @@
+import {plantIsland} from './landscape.js'
 import {composeLens,binder,smooth} from './lens.js'
 import {frameBudget,orbitPoint} from './cadence.js'
 import {instanceWindow,visibleSphere} from './visibility.js'
@@ -72,7 +73,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     navigator.maxTouchPoints>0&&matchMedia('(hover:none)').matches
   const {book}=game
   const budget=frameBudget(touch,book.performance.targets)
-  const {assets,mesh,batch,breeze,ink,detail}=await library(engine,source)
+  const {assets,mesh,batch,breeze,ink,detail,geometryFor}=await library(engine,source)
   const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   const rig=book.camera.lens
@@ -94,14 +95,14 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const [key,fill]=describeSceneLights([{id:'sun',intensity:2.36,color:'#ffe1ab',position:[-10,14,-8],castsShadow:true},
     {id:'sky',kind:'hemisphere',color:'#fffaff',intensity:1.96,metadata:{ground:'#ffbd98'}}])
   const sun=new T.DirectionalLight(key.color,key.intensity)
-  sun.position.set(...key.position)
+  sun.position.set(...key.position).normalize().multiplyScalar(86)
   const sky=new T.HemisphereLight(fill.color,fill.metadata.ground,fill.intensity)
   // Layer one contains the reusable backdrop. Lights illuminate both.
   camera.layers.enable(1);sun.layers.enable(1);sky.layers.enable(1)
   scene.add(sun,sky)
   sun.castShadow=key.castsShadow
-  Object.assign(sun.shadow.camera,{left:-19,right:19,top:18,bottom:-18,near:.1,far:52})
-  sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.026;sun.shadow.bias=-.00034
+  Object.assign(sun.shadow.camera,{left:-54,right:54,top:54,bottom:-54,near:.1,far:148})
+  sun.shadow.mapSize.setScalar(touch?1024:2048);sun.shadow.normalBias=.039;sun.shadow.bias=-.00014
   const rnd=random(7284)
   function place(type,x,y,z,v=0,scale=1,angle=0,parent=scene){
     const m=mesh(type,v)
@@ -121,7 +122,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     shadow.updateMatrix();marks.setMatrixAt(nextMark++,shadow.matrix)
   }
   const cabin=map.anchors.cottage,tower=map.anchors.tower
-  place('cottage',cabin.x,cabin.y,cabin.z)
+  const house=place('cottage',cabin.x,cabin.y,cabin.z)
   const light=place('lighthouse',tower.x,tower.y,tower.z)
   shade(cabin.x,cabin.y,cabin.z,3.65,3);shade(tower.x,tower.y,tower.z,2.8,2.51)
   place('pier',9.25,.63,1.5)
@@ -156,20 +157,15 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const gulls=Array.from({length:6},()=>place('gull',0,0,0))
   const clouds=Array.from({length:13},(_,i)=>{
     const a=i/13*PI*2
-    return place('cloud',sin(a)*57,7+rnd()*10,cos(a)*57,i,.63+rnd()*.84,a)
+    return place('cloud',sin(a)*(64+rnd()*28),10+rnd()*12,cos(a)*(67+rnd()*18),i,.63+rnd()*.84,a)
   })
-  const grass=[],flowers=[],rocks=[],road=[],border=[]
+  const grass=[],flowers=[],road=[],border=[]
   for(let i=0;i<980;i++){
     const x=rnd()*24-12,z=rnd()*20-10,r=radius(x,z)
     if(r>.775||Math.abs(x)<4.3&&z<5.7&&z> -1.7||Math.abs(x-5.55)<1||
       Math.abs(x+5.6)<1.36||Math.abs(z-1.5)<1.31&&x>3.9||Math.abs(z-5.34)<.85)continue
     const p={x,y:ground(x,z)-.016,z,v:i,scale:.45+rnd()*.69,angle:rnd()*6.28}
     if(latticeHash([Math.round(x*10),Math.round(z*10)],7284)%11===0)flowers.push(p);else grass.push(p)
-  }
-  for(let i=0;i<26;i++){
-    let a=i*2.4,x=cos(a)*(15+3*rnd()),z=sin(a)*(12+rnd()*3)
-    if(x>8&&Math.abs(z)<4)continue
-    rocks.push({x,y:-.31,z,angle:a,v:i,scale:.7+rnd()*1.21})
   }
   for(let i=0;i<13;i++){
     let x=i*.72-4.35,z=5.55-.3*cos(x*.74)
@@ -185,7 +181,9 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     {id:'full',qualities:['high'],metadata:{density:1,sky:1}},
     {id:'compact',qualities:['low'],metadata:{density:.34,sky:.54}}]})
   const plants=foliage.map(instanceWindow),stones=batch(scene,'step',road,false).map(instanceWindow)
-  batch(scene,'boulder',rocks)
+  const wild=plantIsland({map,book,scene,batch,place,geometryFor,touch})
+  const roots=[...trees.flat(),light,house,...stacks]
+  const silhouette=roots.map(o=>[o,o.geometry,geometryFor(o.geometry,true)])
   const lastView=new T.Matrix4()
   let density=1,frustumDirty=true
   // The pose solver owns one logical base per plot. Present like bases in
@@ -303,9 +301,9 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     for(let f of border)f.visible=s.meals>2
     for(let i=0;i<lamps.length;i++)lamps[i].visible=blooms[i].visible=glints[i].visible=s.meals>3
     beacon.visible=s.lit
-    const target=s.lit?13.6:18.4
+    const target=s.lit?14.9:18.4
     boat.position.x+=(target-boat.position.x)*(reduced?1:Math.min(1,dt*1.06))
-    boat.position.z+=((s.lit?-.52:-5)-boat.position.z)*(reduced?1:Math.min(1,dt*1.06))
+    boat.position.z+=((s.lit?-.75:-5)-boat.position.z)*(reduced?1:Math.min(1,dt*1.06))
     boat.position.y=.075+.081*sin(t*1.62);boat.rotation.z=.047*sin(t*1.12)
     env.eye.value.set(boat.position.x,boat.position.z)
     env.wakePower.value=reduced?0:Math.min(1,Math.abs(target-boat.position.x)*1.65)
@@ -383,6 +381,16 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     const overview=smooth(30,100,distanceToEye)
     scene.fog.near=19+distanceToEye*.87
     scene.fog.far=scene.fog.near+68+overview*210
+    const [nearRing,middleRing,horizon]=book.performance.rings
+    wild.animate(t,s,reduced,distanceToEye)
+    const skies=budget.compact?.54:1
+    for(let i=0;i<clouds.length;i++)
+      clouds[i].visible=i<clouds.length*skies&&distanceToEye<horizon-4
+    for(const [m,fine,coarse] of silhouette){
+      const d=m.position.distanceToSquared(camera.position)
+      const limit=budget.compact?nearRing:middleRing
+      m.geometry=d>limit*limit?coarse:fine
+    }
     ink.finish.value.z=overview
     ink.player.value.copy(farmer.position)
     ink.wash.value.z=menu||ending?0:1-overview
@@ -440,7 +448,9 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       frustumDirty=false
       const visible=visibleSphere(camera)
       env.cull(visible)
-      for(const cull of plants)cull(visible,density)
+      wild.clip(visible,camera.position,budget.compact,distanceToEye)
+      const plantsNear=distanceToEye<book.performance.rings[2]
+      for(const cull of plants)cull(visible,plantsNear?density:0)
       for(const cull of stones)cull(visible)
     }
     renderStats.motion=(walking?1:0)|(orbit&&priorAngle!==undefined&&a!==priorAngle?2:0)

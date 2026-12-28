@@ -140,13 +140,19 @@ export function assemble(asset,eco=false){
     groups.push(g)
   }
   const geo=T.mergeGeometries(groups)
+  // Linear pigments need less bandwidth than positions. UNORM16 preserves
+  // even the dark ink channels to within one part in 65535.
+  const color=geo.attributes.color
+  color.array=Uint16Array.from(color.array,v=>Math.round(Math.min(1,Math.max(0,v))*65535))
+  color.normalized=true
   geo.computeBoundingBox()
   return geo
 }
 export async function library(engine,source){
   const compact=new Map(),full=new Map()
   const assets={},session=engine.n.sequence.prepare(source)
-  const types={cottage:1,lighthouse:1,boat:1,farmer:1,arm:1,leg:1,pier:1,cloud:3,gull:1,
+  const types={mill:1,sails:1,stall:1,umbrella:1,sign:1,fan:3,
+    banyan:4,shrub:3,reeds:2,lily:2,blossom:3,butterfly:2,cottage:1,lighthouse:1,boat:1,farmer:1,arm:1,leg:1,pier:1,cloud:3,gull:1,
     palm:4,coconuts:4,flowers:4,crop:4,bed:4,grass:2,shell:1,step:4,boulder:3,lamp:1,pennant:4,garland:1,ray:1,
     can:1,hoe:1,pouch:1,rod:1,float:1,oil:1,pot:1,table:1,forearm:1,drop:1,ripple:1,ripe:1,thread:2}
   const breeze={value:0}
@@ -167,16 +173,16 @@ export async function library(engine,source){
       assets[type].push(geo)
       // Derive both profiles from the same accepted factory result. Only
       // background and repeating meshes change. Tools and crops stay intact.
-      if(['palm','coconuts','cloud','shell','pier','gull','grass','flowers','bed','cottage','lighthouse'].includes(type)){
+      if(['fan','banyan','shrub','reeds','lily','blossom','butterfly','palm','coconuts','cloud','shell','pier','gull','grass','flowers','bed','cottage','lighthouse'].includes(type)){
         const coarse=assemble(asset,true)
         coarse.name=descriptor.id+'-eco';coarse.userData.asset=descriptor
         compact.set(geo,coarse);full.set(coarse,geo)
       }
     }
   }
-  const blocking=new Set(['cottage','lighthouse','palm','coconuts'])
+  const blocking=new Set(['fan','banyan','shrub','mill','stall','umbrella','sails','cottage','lighthouse','palm','coconuts'])
   // Keep the two faces of leaves, fabric, open surfaces and apertures.
-  const open=new Set(['boat','gull','flowers','crop','bed','grass','pennant'])
+  const open=new Set(['lily','sign','reeds','blossom','butterfly','boat','gull','flowers','crop','bed','grass','pennant'])
   const material=type=>blocking.has(type)?occluder:open.has(type)?solid:closed
   const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],material(type))
   function batch(scene,type,placements,shadow=true){

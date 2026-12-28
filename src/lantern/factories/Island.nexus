@@ -1,0 +1,11 @@
+{
+  "id":"AtlasIsland","version":"1",
+  "inputs":{"farm":"object","landscape":"object","grove":"object"},
+  "steps":[
+    {"id":"compose","use":"atlas.island","version":"1","bind":{
+      "farm":"input.farm","landscape":"input.landscape","grove":"input.grove",
+      "span":{"value":100}
+    }}
+  ],
+  "outputs":{"island":"object"},"publish":{"island":"compose.island"}
+}

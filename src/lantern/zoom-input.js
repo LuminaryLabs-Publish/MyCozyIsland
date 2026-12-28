@@ -1,28 +1,31 @@
-// Distances are multipliers of the normal walking camera. A spread moves in.
-const stops=[.42,.65,1,1.65,2.6,4.25,7]
-export const closest=stops[0],overview=stops.at(-1)
-const clamp=scale=>Math.max(closest,Math.min(overview,scale))
-
-export function nextZoom(scale,out){
-  if(out)return stops.find(x=>x>scale+.001)??overview
-  for(let i=stops.length-1;i>=0;i--)if(stops[i]<scale-.001)return stops[i]
-  return closest
-}
-export function wheelZoom(scale,{deltaY,deltaMode,ctrlKey},height){
-  // A trackpad pinch usually emits short Ctrl+wheel pixel deltas.
-  const unit=deltaMode===1?16:deltaMode===2?height:1
-  return clamp(scale*Math.exp(deltaY*unit*(ctrlKey?.009:.0026)))
-}
-export function framing(scale){
-  if(scale<.8)return 'Close-up'
-  if(scale<2)return 'Walking view'
-  if(scale<5.5)return 'Explore'
-  return 'Island view'
+// Bind once to the same compiled camera stops as the scene. Halving the
+// logarithmic distance gives one intermediate button step per composition.
+export function zoomControls({stops:[closest,walk,explore,overview]}){
+  const steps=[closest,Math.sqrt(closest*walk),walk,Math.sqrt(walk*explore),explore,Math.sqrt(explore*overview),overview]
+  const clamp=scale=>Math.max(closest,Math.min(overview,scale))
+  function nextZoom(scale,out){
+    if(out)return steps.find(x=>x>scale+.001)??overview
+    for(let i=steps.length-1;i>=0;i--)if(steps[i]<scale-.001)return steps[i]
+    return closest
+  }
+  function wheelZoom(scale,{deltaY,deltaMode,ctrlKey},height){
+    // A trackpad pinch usually emits short Ctrl+wheel pixel deltas.
+    const unit=deltaMode===1?16:deltaMode===2?height:1
+    return clamp(scale*Math.exp(deltaY*unit*(ctrlKey?.009:.0026)))
+  }
+  function framing(scale){
+    if(scale<steps[1])return 'Close-up'
+    if(scale<steps[3])return 'Walking view'
+    if(scale<steps[5])return 'Explore'
+    return 'Island view'
+  }
+  return {closest,walk,explore,overview,nextZoom,wheelZoom,framing,
+    cameraGesture:(camera,zoom)=>cameraGesture(camera,zoom,clamp)}
 }
 
 // Only contacts captured by the canvas participate. A second thumb on
 // the movement pad must remain independent of a camera drag.
-export function cameraGesture(camera,zoom){
+function cameraGesture(camera,zoom,clamp){
   let first,second,drag,pinch
   const point=e=>({id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY})
   const span=()=>Math.max(16,Math.hypot(first.x-second.x,first.y-second.y))
@@ -50,9 +53,9 @@ export function cameraGesture(camera,zoom){
       const d=span()
       if(Math.abs(d-pinch.last)<1.5)return false
       pinch.last=d
-      const scale=clamp(pinch.zoom*pinch.initial/d)
+      const desired=pinch.zoom*pinch.initial/d,scale=clamp(desired)
       // Reverse immediately even after pushing past a zoom limit.
-      if(scale===closest||scale===overview){pinch.initial=d;pinch.zoom=scale}
+      if(scale!==desired){pinch.initial=d;pinch.zoom=scale}
       zoom(scale)
     }else if(drag){
       const x=p.x-drag.x,y=p.y-drag.y

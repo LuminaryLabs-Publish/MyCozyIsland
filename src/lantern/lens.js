@@ -7,7 +7,7 @@ const mix=(a,b,t)=>a+(b-a)*t
 // The map always fits the longer projected diameter, including portrait and
 // arbitrary yaw. The fixed vertical field of view keeps the lens continuous.
 export function frameIsland(aspect,fov,span){
-  return Math.max(1,1/Math.max(.18,aspect))*span*.63/Math.tan(fov*Math.PI/360)
+  return Math.max(1,1/Math.max(.18,aspect))*span*.656/Math.tan(fov*Math.PI/360)
 }
 export function composeLens(profile,span){
   const {camera:{stops:[close,walk,explore,atlas],fov},cinematic}=profile

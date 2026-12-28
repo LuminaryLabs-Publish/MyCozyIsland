@@ -1,7 +1,8 @@
 import {terrainWindow} from './visibility.js'
 import {drawingMaterial} from './paper.js'
 import * as T from './vendor/view.js'
-import {ground,radius,random} from './world.js'
+import {random} from './world.js'
+import {shoreDistance,ground,pathDistance,cliff,tideAtlas} from './terrain.js'
 const vertexShader=`
 varying vec3 p;
 void main(){
@@ -32,6 +33,8 @@ const sea=`
 varying vec3 p;
 uniform float t,night,wakePower,lamps,lineOut,lean;
 uniform vec2 eye;
+uniform sampler2D tide;
+uniform float tideSpan;
 uniform sampler2D wax;
 uniform vec3 sun;
 // Linear filtering does the four-neighbour blend on the original lattice.
@@ -42,15 +45,16 @@ float noise(vec2 v){
 }
 void main(){
  vec2 v=p.xz;
- float r=length(v/vec2(12.5,10.6));
- if(r<4.2){
-   float a=atan(v.y,v.x);
-   r/=1.+.038*sin(a*5.)+.033*cos(a*3.)+.025*sin(a*8.);
- }
+ // The painted wash, bright tide marks and the walkable shore all
+ // follow the same irregular bank, including the harbour and pond.
+ float edge=max(abs(v.x),abs(v.y));
+ float shelf=texture2D(tide,.5+v/tideSpan).r*26.-20.;
+ shelf=mix(shelf,-20.,smoothstep(56.,64.,edge));
+ float r=1.-shelf*.122;
  vec3 d=normalize(p-cameraPosition);
  // Distant water keeps its marker wash and paper tooth. Expensive
  // crest, wake and sparkle work stays around the playable shoreline.
- if(lean>0.&&r>4.1){
+ if(lean>0.&&r>3.42){
    vec2 chalk=texture2D(wax,v*vec2(.063,.153)+vec2(.01*t,.005*t)).rg;
    vec3 wash=vec3(.078,.47,.655);
    float rim=clamp(1.+d.y,0.,1.);rim*=rim;
@@ -65,14 +69,20 @@ void main(){
  float bank=noise(v*.62+t*.03)*.12+noise(v*.17-t*.05)*.19;
  vec3 c=mix(vec3(.43,.94,.795),vec3(.02,.69,.737),smoothstep(.88,1.69,r-bank));
  c=mix(c,vec3(.078,.47,.655),smoothstep(1.5,3.4,r-bank));
+ float pond=1.-smoothstep(7.,8.5,length((v-vec2(-22.,-20.))*vec2(.88,1.1)));
+ c=mix(c,mix(vec3(.55,.88,.69),vec3(.16,.61,.62),smoothstep(.95,1.62,r)),pond);
  float fres=clamp(1.+d.y,.0,1.);fres*=fres;fres*=fres;
  c=mix(c,vec3(.52,.63,.724),fres*.69);
  c+=.19*(bank-.16)+.062*(rough-.51);
  float foam=0.;
  if(r<1.3){
- float wave=sin(33.*r+1.8*t+2.8*rough);
+ float wave=sin(33.*r+(1.8-pond)*t+2.8*rough);
  foam=(1.-smoothstep(1.022,1.066,r+.046*rough+.023*wave))+
     smoothstep(.84,.97,wave)*(1.-smoothstep(1.04,1.29,r))*.68;
+ foam*=1.-pond*.69;
+ // A pale, broken second contour reads like a dry-brush stroke at map scale.
+ float second=abs(r-1.212-.024*wave-.04*rough);
+ foam+=.57*(1.-smoothstep(.01,.034,second))*smoothstep(.26,.68,rough);
  }
  vec3 chalk=texture2D(wax,v*vec2(.063,.153)+vec2(.01*t,.005*t)).rgb;
  c+=.13*(chalk.r-.5)+.16*(chalk.g-.5);
@@ -102,7 +112,13 @@ void main(){
 }`
 export function shore(scene,map,ink){
   const sun=new T.Vector3(.061,.117,-1).normalize()
-  const uniforms={lean:{value:0},lineOut:{value:0},wakePower:{value:0},lamps:{value:0},eye:{value:new T.Vector2()},wax:ink.wax,t:{value:0},sun:{value:sun},night:{value:0}}
+  const {data,side,metres}=tideAtlas()
+  const pixels=new Uint8Array(data.length*4)
+  for(let i=0;i<data.length;i++)pixels[4*i]=data[i]
+  const tide=new T.DataTexture(pixels,side,side)
+  tide.minFilter=tide.magFilter=T.LinearFilter
+  tide.needsUpdate=true
+  const uniforms={tide:{value:tide},tideSpan:{value:metres},lean:{value:0},lineOut:{value:0},wakePower:{value:0},lamps:{value:0},eye:{value:new T.Vector2()},wax:ink.wax,t:{value:0},sun:{value:sun},night:{value:0}}
   // Reconstruct the world ray at the far plane. The chalk and sun are
   // still evaluated per pixel, with no tessellated sky dome or seams.
   const skyMesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,
@@ -113,32 +129,48 @@ export function shore(scene,map,ink){
         gl_Position=vec4(position.xy,1.,1.);
       }`,fragmentShader:sky,depthWrite:false}))
   skyMesh.frustumCulled=false
-  const water=new T.Mesh(new T.PlaneGeometry(385,385),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sea}))
+  const water=new T.Mesh(new T.PlaneGeometry(2200,2200),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:sea}))
   water.rotation.x=-Math.PI/2
   // Fill only the pixels still visible beyond the opaque island.
   water.renderOrder=10;skyMesh.renderOrder=11
   scene.add(skyMesh,water)
-  const grid=new T.PlaneGeometry(30,26,155,138)
-  grid.rotateX(-Math.PI/2)
-  const {position:q}=grid.attributes, colors=[],r=random(map.terrain.seed)
-  const base=new T.Color(),sand=new T.Color(0xffcf84),green=new T.Color(0x8fc342),dry=new T.Color(0xd2b04e),dark=new T.Color(0x479641)
+  // Spend the extra samples where the camera sees painted details up
+  // close. The outer trails and tide line share a 60 cm lattice.
+  const half=104,steps=half*2,stride=steps+1
+  const axis=n=>Math.sign(n)*(Math.min(Math.abs(n),40)*.3+Math.max(0,Math.abs(n)-40)*.625)
+  const grid=new T.PlaneGeometry(104,104,steps,steps)
+  const q=grid.attributes.position,seed=random(map.terrain.seed)
+  const colors=new Float32Array(q.count*3),marks=new Float32Array(q.count*3)
+  const clamp=t=>Math.min(1,Math.max(0,t))
+  const base=new T.Color(),sand=new T.Color(0xffd694),green=new T.Color(0x91c34c)
+  const dark=new T.Color(0x428948),dry=new T.Color(0xd2ad48),ochre=new T.Color(0xc08651)
+  const stone=new T.Color(0x8d7166),straw=new T.Color(0xe5d255),woods=new T.Color(0x3b8e65)
+  const track=new T.Color(0xf5c579),blush=new T.Color(0xd98561)
   for(let i=0;i<q.count;i++){
-    const x=q.getX(i),z=q.getZ(i),y=ground(x,z),rho=radius(x,z)
-    q.setY(i,y)
-    const path=Math.min(Math.abs(z-1.5+.41*Math.sin(x))+(x<3.6?4:0),
-      Math.abs(x+5.24+Math.sin(z*.91)*.62)+(z< -1.45||z>4?3:0),
-      Math.abs(x-5.35-.31*Math.cos(z))+(z< -4||z>4.8?3:0),
-      Math.abs(z-5.47+Math.cos(x*.74)*.3)+(Math.abs(x)>5.4?2:0))
+    const x=axis(i%stride-half),z=axis(Math.floor(i/stride)-half)
+    const bank=shoreDistance(x,z),y=ground(x,z,bank)
+    q.setXYZ(i,x,y,z)
+    const path=pathDistance(x,z)
     const d=.5+.25*Math.cos(.75*x+1.5*z)+.25*Math.sin(2*x-.74*z)
-    base.copy(green).lerp(dark,.51*d).lerp(dry,Math.max(0,.25*Math.sin(x*2+z*.6)))
-    base.lerp(sand,Math.max(0,Math.min(1,(.82-path+r()*.29)*2.1)))
-    base.lerp(sand,Math.min(1,Math.max(0,(rho-.74+.025*d+r()*.017)*14)))
-    base.multiplyScalar((.931+r()*.107)*(1-.25*Math.max(0,Math.min(1,(rho-.9)*12))))
-    colors.push(...base.toArray())
+    const bloom=.5+.34*Math.sin(.21*x+.09*z)+.16*Math.cos(.25*z-.1*x)
+    const field=clamp(1-((x-3)/22)**2-((z-30)/19)**2)
+    const forest=clamp(1-((x+28)/25)**2-((z+12)/21)**2)
+    base.copy(green).lerp(dark,.40*d+.15*bloom).lerp(dry,.21*bloom)
+    base.lerp(straw,field*(.43+.45*bloom)).lerp(woods,forest*(.5+.33*d))
+    const rock=cliff(x,z)
+    const face=rock*clamp((4.45-bank)*1.3)
+    base.lerp(sand,clamp((3.12+.56*d+.34*seed()-bank)*1.24))
+    base.lerp(ochre,face).lerp(stone,face*(.47+.38*Math.sin(3.2*y+.62*x)))
+    base.lerp(blush,clamp((1.41+.19*d-path)*2)*.40)
+    base.lerp(track,clamp((1.10+.21*seed()+.09*bloom-path)*2.45))
+    base.lerp(sand,clamp((.87+.11*d-path)*2.16)*(.44+.3*d))
+    base.multiplyScalar((.94+seed()*.11)*(1-.23*clamp((1-bank)*1.21)))
+    base.toArray(colors,i*3)
+    marks[i*3]=.16*x-.059*z
+    marks[i*3+1]=.21*z+.077*x
   }
-  grid.setAttribute('color',new T.Float32BufferAttribute(colors,3));grid.computeVertexNormals()
-  const marks=[]
-  for(let i=0;i<q.count;i++)marks.push(.16*q.getX(i)-.059*q.getZ(i),.21*q.getZ(i)+.077*q.getX(i),0)
+  grid.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  grid.computeVertexNormals()
   grid.setAttribute('stroke',new T.Float32BufferAttribute(marks,3))
   // Keep the coastal normals and partially submerged triangles unchanged.
   const indices=grid.index.array,dryFaces=[]
@@ -151,11 +183,16 @@ export function shore(scene,map,ink){
   land.layers.set(1);land.receiveShadow=true;scene.add(land)
   // Reuse vertices on a coarser interior grid. Preserve the entire outside
   // ring, including the shoreline and every shared junction with fine cells.
-  const coarse=[],stride=156
-  const interior=(x,y)=>x>=0&&x<154&&y>=0&&y<138&&
-    radius(q.getX((y+1)*stride+x+1),q.getZ((y+1)*stride+x+1))<.74
-  for(let y=0;y<138;y+=2)for(let x=0;x<155;x+=2){
-    const a=y*stride+x,b=a+stride,c=b+stride,w=x===154?1:2
+  const coarse=[],merge=new Uint8Array(q.count)
+  for(let y=0;y<steps;y+=2)for(let x=0;x<steps;x+=2){
+    const i=(y+1)*stride+x+1,u=q.getX(i),v=q.getZ(i)
+    // Preserve the shore, cliff edges and winding trail outlines at
+    // every scale. Broad areas of lawn can share a cheaper fill.
+    if(shoreDistance(u,v)>4.5&&pathDistance(u,v)>1.7)merge[i]=1
+  }
+  const interior=(x,y)=>x>=0&&x<steps&&y>=0&&y<steps&&merge[(y+1)*stride+x+1]
+  for(let y=0;y<steps;y+=2)for(let x=0;x<steps;x+=2){
+    const a=y*stride+x,b=a+stride,c=b+stride,w=2
     if(!interior(x,y)){
       for(let j=0;j<2;j++)for(let i=0;i<w;i++){
         const k=a+j*stride+i,f=k+stride

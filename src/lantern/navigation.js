@@ -1,9 +1,9 @@
-import {walkable,onLand} from './world.js'
+import {walkable,onLand,nearby} from './world.js'
 import {nearest} from './game.js'
 
-// A 32 cm grid covers the Atoll, including the eastern pier (x < 15.9).
-// The outer ring at ±16 is water, so a walkable node has eight valid indices.
-const step=.32,extent=50,width=extent*2+1,size=width*width
+// A 32 cm grid spans the chart. Use 32-bit indices for all 103,041 cells.
+// The outer ring at ±51.2 is water, so a walkable node has eight valid indices.
+const step=.32,extent=160,width=extent*2+1,size=width*width
 const X=i=>(i%width-extent)*step,Z=i=>(Math.floor(i/width)-extent)*step
 const index=(x,z)=>(Math.round(z/step)+extent)*width+Math.round(x/step)+extent
 const offsets=[1,-1,width,-width,width+1,-width-1,width-1,1-width]
@@ -14,7 +14,7 @@ const straight=[]
 // footprint and keep diagonal links on shore, even at the mouth of the pier.
 function clears(map,x,z,u,v){
   const left=Math.min(x,u),right=Math.max(x,u),top=Math.min(z,v),bottom=Math.max(z,v)
-  for(const o of map.obstacles){
+  for(const o of nearby(map,x,z)){
     const dx=Math.max(0,left-o.x,o.x-right),dz=Math.max(0,top-o.z,o.z-bottom)
     if(dx*dx+dz*dz<=(o.r+.24)**2)return false
   }
@@ -103,9 +103,21 @@ function graph(map){
 // A single indexed min-heap permits decrease-key without duplicate entries.
 // Position 0 means unseen and -1 means closed. Ties favor progress toward the
 // goal so a long straight crossing does not fan out over equivalent paths.
+function octile(dx,dz){
+  return Math.max(dx,dz)+(Math.SQRT2-1)*Math.min(dx,dz)
+}
+function remaining(x,z,goal){
+  const dx=Math.abs(x-goal.x),dz=Math.abs(z-goal.z)
+  // Across the inlet a direct estimate would spend dozens of frames
+  // expanding into the sea. Price the detour through the dry head of the
+  // channel when a segment intersects it. This orders the frontier only.
+  if(goal.x>16&&z*goal.z<0&&x+(goal.x-x)*Math.abs(z)/dz>10.7)
+    return octile(Math.abs(x-10.7),Math.abs(z))+octile(goal.x-10.7,Math.abs(goal.z))
+  return octile(dx,dz)
+}
 function frontier(){
-  const heap=new Int16Array(size+1),position=new Int16Array(size)
-  const cost=new Float64Array(size),rank=new Float64Array(size),parent=new Int16Array(size)
+  const heap=new Int32Array(size+1),position=new Int32Array(size)
+  const cost=new Float64Array(size),rank=new Float64Array(size),parent=new Int32Array(size)
   let count=0
   const before=(a,b)=>rank[a]<rank[b]-1e-9||Math.abs(rank[a]-rank[b])<=1e-9&&cost[a]>cost[b]
   function put(at,i){
@@ -113,10 +125,9 @@ function frontier(){
   }
   function offer(i,from,g,goal){
     if(position[i]<0||position[i]&&cost[i]<=g+1e-9)return
-    const dx=Math.abs(X(i)-goal.x),dz=Math.abs(Z(i)-goal.z)
     cost[i]=g;parent[i]=from
     // Weighted A* limits detours explored behind the cottage and tower.
-    rank[i]=g+1.5*(Math.max(dx,dz)+(Math.SQRT2-1)*Math.min(dx,dz))
+    rank[i]=g+1.5*remaining(X(i),Z(i),goal)
     let at=position[i]||++count
     while(at>1&&before(i,heap[at>>1])){
       put(at,heap[at>>1]);at>>=1

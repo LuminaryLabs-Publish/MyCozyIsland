@@ -398,9 +398,63 @@ details p{font-size:15px}
 #here{position:absolute;left:0;top:0;pointer-events:none}
 #here svg{position:absolute;left:-16px;top:-37px;width:32px;height:41px;filter:drop-shadow(0 1px 2px #3f251696)}
 #hud.chart #seeds{display:none}
+#hud.chart #bottom{left:auto;right:max(var(--gap),env(safe-area-inset-right));transform:none;justify-items:end}
+#hud.chart #action{position:relative;left:auto;bottom:auto;margin:0;max-width:min(36vw,300px)}
 #hud.chart #pad:not(:active){opacity:.55}
 @media(max-height:540px) and (min-aspect-ratio:9/10){
   #lens{left:var(--side);right:auto;top:46%;flex-direction:row}
   #atlas{border-block:none;border-inline:1.5px dashed #aa682565}
   #framing{right:auto;left:calc(100% + 10px)}
+}
+@media(max-aspect-ratio:9/10){
+  /* The whole island fills the width of a portrait phone. Park the map
+     strip over the water between the action and the eastern shore. */
+  #hud.chart #lens{top:auto;bottom:calc(var(--base) + 78px);transform:none;flex-direction:row}
+  #hud.chart #atlas{border-block:none;border-inline:1.5px dashed #aa682565}
+  #hud.chart #framing{right:0;bottom:calc(100% + 9px)}
+  #hud.chart #action{max-width:min(70vw,300px)}
+}
+
+/* The journal's walking page is a sheet of pencil studies that fill in
+   with pigment on first visit. The check doubles as a non-colour cue. */
+.bookmarks{display:flex;gap:.66em}
+.bookmarks button{flex:1}
+#walks{font-size:1.08em;letter-spacing:-.03em;margin-top:1em;min-height:max(48px,2.75em);padding:.36em}
+.walkbook{width:min(94vw,680px);padding:clamp(16px,4vw,32px)}
+.walkbook h2{color:var(--sea)}
+.walkbook p{font-size:clamp(14px,2.8vw,16px)}
+.postcards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,1.7vw,14px)}
+.postcards .ticket{min-height:5.2em;gap:.18em;padding:.38em .2em;font-size:clamp(13px,3.3vw,18px);line-height:1.05}
+.postcards .ticket::before{background:var(--grain),#fffae3}
+.postcards .ticket:nth-child(3n+2){rotate:1.1deg}
+.postcards .ticket small{font-size:.82em;font-variant-numeric:tabular-nums;color:#834222}
+.postcards .drawing{width:90%;height:clamp(37px,7.2dvh,62px);fill:none;stroke:#4d341a;stroke-width:2.45;stroke-linecap:round;stroke-linejoin:round}
+.postcards .ticket:not(.collected) .drawing{stroke:#594939}
+.postcards .ticket:not(.collected) .drawing [fill]{fill:#fff3d9}
+.postcards .collected svg:last-child{
+  position:absolute;top:.2em;right:.21em;width:1.35em;height:1.35em;
+  color:var(--sea);background:#ebffcf;border:1px dashed var(--sea);border-radius:50%;rotate:-10deg
+}
+@media(max-width:400px){
+  .walkbook{padding:13px}
+  #walks,#beds{font-size:1em}
+  .bookmarks{gap:7px}
+}
+@media(max-height:540px) and (min-width:500px){
+  #walks{margin-top:.7em;font-size:1.11em}
+  .walkbook{padding:12px}
+  .walkbook h2{margin:4px 0 7px;font-size:21px}
+  .walkbook p{margin:3px 0 9px;font-size:13px}
+  .postcards{gap:6px}
+  .postcards .ticket{display:grid;grid-template-columns:34% 1fr;grid-template-rows:1fr auto;min-height:50px;font-size:13px;gap:1px}
+  .postcards .drawing{grid-row:1/3;width:100%;height:33px}
+  .postcards .collected svg:last-child{left:0;top:0}
+  #backJournal{margin-top:8px;min-height:48px;padding:6px}
+}
+@media(max-height:350px) and (min-width:500px){
+  .walkbook{padding:9px 12px;max-height:93dvh}
+  .walkbook p{display:none}
+  .walkbook h2{margin:2px 0 9px}
+  .walkbook .close{top:1px}
+  .postcards .ticket{min-height:48px}
 }

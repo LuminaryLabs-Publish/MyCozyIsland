@@ -1,9 +1,12 @@
+import {wildSculpt} from './wild-models.js'
 import {random,op} from './world.js'
 const {sin,cos,PI}=Math, tau=2*PI
 const cream=0xffebbd, pine=0x195850, wood=0x995338, bark=0x693c31, gold=0xffb433,red=0xe5533b, jade=0x248779,black=0x302f3c
 const greens=[0x409350,0x287f51,0x86ba3b,0xa4cf48,0x62af42],boards=[0xbe7142,0xd99357,0xe1a562,0xbb7748]
 const roof=[0xbf402c,0xe45731,0xf17840,0xd84b2e,0xf38a4c]
 export function sculpt({family,variant:v,seed}){
+  if(['banyan','shrub','reeds','lily','blossom','butterfly'].includes(family))
+    return wildSculpt({family,variant:v,seed})
   const pieces=[],rand=random(seed+v*333),pick=a=>a[Math.floor(rand()*a.length)]
   const add=(kind,c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>pieces.push([kind,c,x,y,z,w,h,d,rx,ry,rz])
   const box=(...a)=>add('box',...a),ball=(...a)=>add('oval',...a),rock=(...a)=>add('stone',...a)
@@ -31,6 +34,84 @@ export function sculpt({family,variant:v,seed}){
     tub(0xffd66b,x,y,z,.095,.23,.115)
     tub(bark,x,y-.13,z,.115,.04)
     for(const side of [-1,1])rod(pine,[x+side*.083,y-.111,z+.052],[x+side*.092,y+.112,z+.053],.013)
+  }
+  if(family==='mill'){
+    // A broad scuffed stone skirt sinks into the uneven cliff top.
+    tub(bark,0,.07,0,1.9,.67,1.78)
+    tub(cream,0,2.54,0,1.79,4.82,1.24)
+    for(const y of [.36,3.17,4.87]){
+      const r=1.85-.11*y
+      tub(y===3.17?jade:wood,0,y,0,r,.17)
+    }
+    tub(red,0,5.84,0,1.65,1.93,.15);ball(gold,0,6.88,0,.18,.21,.18)
+    box(pine,0,1.28,1.67,1.12,1.96,.19)
+    for(let i=-2;i<=2;i++)box(jade,.2*i,1.28,1.78,.166,1.88,.035)
+    box(bark,0,2.27,1.63,1.43,.13,.65)
+    for(let i=0;i<3;i++)box(boards[i],0,i*.114+.016,2.03-.143*i,1.54,.197,.39)
+    for(const side of [-1,1]){
+      box(pine,side*1.52,2.61,0,.16,.91,.73)
+      box(gold,side*1.62,2.61,0,.04,.76,.59)
+      box(cream,side*1.66,2.61,0,.07,.93,.068)
+    }
+    rod(wood,[0,4.71,1.1],[0,4.71,2.12],.19)
+  }
+  if(family==='sails'){
+    circle(4,a=>{
+      const p=(r,s,z)=>[cos(a)*r-sin(a)*s,sin(a)*r+cos(a)*s,z]
+      rod(bark,p(0,0,0),p(3.74,0,0),.067)
+      for(let j=0;j<5;j++){
+        const u=.89+j*.55
+        pieces.push(['quad',j===4?red:cream,...p(u,.01,0),...p(u+.55,.01,0),...p(u+.55,.65,.11),...p(u,.65,.11)])
+        rod(wood,p(u,0,0),p(u,.71,.105),.025)
+      }
+      rod(wood,p(.89,.65,.11),p(3.65,.65,.11),.041)
+    })
+    ball(jade,0,0,.056,.285,.285,.197);ball(gold,0,0,.22,.127,.127,.104)
+  }
+  if(family==='stall'){
+    for(const x of [-1.22,1.22])for(const z of [-.71,.71])box(wood,x,1,z,.13,2.73,.15)
+    box(bark,0,.59,0,2.57,.64,1.4)
+    for(let j=0;j<9;j++){
+      const x=(j-4)*.322
+      box(j%2?cream:jade,x,2.35,0,.326,.114,2.13,.13)
+      box(j%2?cream:jade,x,2.09,1.018,.319,.31,.09)
+      box(boards[j%4],x*.83,.625,.716,.251,.75,.055)
+    }
+    box(cream,0,.963,0,2.75,.13,1.61)
+    for(let i=0;i<3;i++){
+      const x=(i-1)*.832
+      box(boards[0],x,1.113,.125,.77,.23,.94)
+      for(let j=0;j<9;j++)ball([gold,red,greens[3]][i],x+(j%3-1)*.228,1.266+rand()*.062,.13+(Math.floor(j/3)-1)*.261,.124,.15,.129)
+    }
+    for(let i=0;i<4;i++)bulb((i-1.5)*.59,1.62,1)
+  }
+  if(family==='umbrella'){
+    tub(wood,0,1,0,.056,2.58)
+    circle(12,(a,i)=>{
+      const k=a+tau/12,c=i%2?0xff6654:cream
+      const tip=b=>[cos(b)*1.69,1.89,sin(b)*1.69]
+      pieces.push(['quad',c,0,2.61,0,...tip(a),...tip(k),0,2.61,0])
+      pieces.push(['quad',c,...tip(a),...tip(k),cos(k)*1.69,1.64,sin(k)*1.69,cos(a)*1.69,1.64,sin(a)*1.69])
+      rod(gold,[0,2.56,0],tip(a),.018)
+    })
+    ball(gold,0,2.629,0,.103,.127,.103)
+  }
+  if(family==='sign'){
+    tub(bark,0,.776,0,.079,1.91)
+    for(let i=0;i<2;i++){
+      const y=.94+i*.445,q=i?1:-1,c=i?jade:gold
+      box(c,0,y,.09,1.07,.368,.103)
+      pieces.push(['quad',c,.51*q,y+.189,.14,.80*q,y,.14,.51*q,y-.189,.14,.51*q,y-.189,.14])
+      for(let k=0;k<3;k++)box(cream,(k-1)*.166,y,.152,.116,.043,.022)
+    }
+    ball(red,0,1.727,0,.122,.113,.116)
+  }
+  if(family==='fan'){
+    const h=3.24+v*.405
+    rod(wood,[0,-.08,0],[.22,h*.58,0],.18)
+    rod(wood,[.22,h*.56,0],[.75,h,0],.137)
+    circle(11,(a,i)=>leaf(.75,h,0,a,1.9+rand()*.74,.35+rand()*.18,i%2?.02:-.94,greens[i%5]))
+    for(let i=0;i<3;i++)rock(0x8c6427,.50+.25*i,h-.24,-.08+.14*i,.23,.27,.24)
   }
   if(family==='palm'){
     let h=3.45+rand()*.6,bend=.56+rand()*.7

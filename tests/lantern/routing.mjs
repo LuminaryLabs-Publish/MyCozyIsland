@@ -1,11 +1,12 @@
+import {docs} from './survey.mjs'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
 import {createGame,nearest,key,load} from '../../src/lantern/game.js'
 import {createNavigator,route} from '../../src/lantern/navigation.js'
-import {distance,walkable} from '../../src/lantern/world.js'
+import {distance,walkable,ground,floor,onLand,shoreDistance,pathDistance,pond,regions,pickIsland} from '../../src/lantern/world.js'
 
 const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
-const {api,engine,map}=await createGame(readFileSync(new URL('../../src/lantern/factories/Atoll.nexus',import.meta.url),'utf8'),{storage})
+const {api,engine,map}=await createGame(readFileSync(new URL('../../src/lantern/factories/Atoll.nexus',import.meta.url),'utf8'),{storage,docs})
 const start=api.read(),pier=map.stations[2],nav=createNavigator(map)
 const sites=[...map.stations,...map.palms,...map.plots]
 assert.equal(sites.length,33)
@@ -104,3 +105,40 @@ assert(api.save())
 assert.deepEqual(load(storage,map).s,api.read())
 assert.equal(store.get(key+'.backup'),original)
 console.log('Verified 1,122 trips, off-grid taps, blocked footprints, cancellation and save isolation.')
+
+// Exercise traversals longer than the old 16 m routing extent. A 32-bit
+// frontier and parent chain must cover all four quadrants including the
+// southern shore, and every segment must work with actual X-then-Z steps.
+assert.equal(map.terrain.width,100)
+assert.equal(map.terrain.depth,100)
+assert.deepEqual(map.terrain.regions,regions)
+for(const [x,z] of [[-50,-6],[50,21],[6,-50],[6,50]]){
+  assert(Math.abs(ground(x,z))<.002)
+  assert(shoreDistance(x*.98,z*.98)>0)
+  assert(shoreDistance(x*1.02,z*1.02)<0)
+}
+for(const region of regions){
+  const {x,z}=region
+  assert(walkable(map,x,z),region.id+' unreachable')
+  if(region.id!=='harbor')assert(pathDistance(x,z)<.01,region.id+' missing trail')
+  for(const goal of regions){
+    nav.request({...region,shell:start.shell},goal)
+    replay(region,goal,complete())
+  }
+  // At map scale even a portrait camera high above the island can pick
+  // a trail or station. Use an oblique ray, not just a vertical probe.
+  const eye={x:x-16,y:280,z:z+84}
+  const dy=floor(x,z)-eye.y,d=Math.hypot(16,dy,84)
+  const picked=pickIsland(map,eye,{x:16/d,y:dy/d,z:-84/d},start)
+  assert(picked&&distance(picked,region)<.002,region.id+' aerial pick missed')
+}
+for(const {x,z} of [pond,{x:17,z:1.5},{x:42,z:0},{x:-55,z:0}]){
+  assert(!onLand(x,z))
+  assert.equal(pickIsland(map,{x,y:260,z},{x:0,y:-1,z:0},start),null)
+  assert.equal(route(map,start,{x,z}),null)
+}
+for(let i=0;i<=100;i++){
+  const u=i/100
+  assert(shoreDistance(18.4-3.5*u,-5+4.25*u)<-2.9,'hull touched shore')
+}
+console.log(regions.length**2,'regional passages, four coastline limits, map picking, pond and hull clearance passed.')

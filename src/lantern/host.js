@@ -1,7 +1,8 @@
 import {displayClock,frameHistory,travelPose} from './cadence.js'
-import {cameraGesture,closest,overview,framing,nextZoom,wheelZoom} from './zoom-input.js'
+import {zoomControls} from './zoom-input.js'
 import {sceneInputBindings} from './vendor/services.js'
 import {createGame,nearest,prompt,hint,crops,items,orders,recipe,castProgress} from './game.js'
+import {maps} from './atlas.js'
 import {names,direction,studio} from './studio.js'
 import {atelier} from './models.js'
 import {createView} from './view.js'
@@ -33,9 +34,11 @@ function fail(e){
   summary.textContent='The island could not load. Check WebGL 2 and refresh.'
 }
 async function boot(){
-  const [layout,models,...docs]=await Promise.all(['Atoll','Model',...names].map(fetchDoc))
-  const game=await createGame(layout,{storage:store,models:[...atelier,...direction]})
-  game.book=await studio(game.engine,Object.fromEntries(names.map((name,i)=>[name,docs[i]])))
+  const files=['Atoll','Model',...maps,...names]
+  const docs=Object.fromEntries(await Promise.all(files.map(async n=>[n,await fetchDoc(n)])))
+  const models=docs.Model
+  const game=await createGame(docs.Atoll,{storage:store,models:[...atelier,...direction],docs})
+  game.book=await studio(game.engine,docs)
   const {api,map,engine}=game
   function install(name,services,api){
     engine.installKit(defineDomainServiceKit({id:'lantern-'+name,domain:name,domainPath:'n:'+name,apiName:name,
@@ -71,7 +74,8 @@ async function boot(){
   let padBounds,padId,previous,yawStep=0,turn=0,moveX=0,moveZ=0
   const here=el('here'),lens=el('lens'),readout=el('framing'),atlas=el('atlas')
   const closer=el('closer'),farther=el('farther')
-  let frameTimer,previousView=1
+  const {closest,walk,explore,overview,framing,nextZoom,wheelZoom,cameraGesture}=zoomControls(game.book.camera)
+  let frameTimer,previousView=walk
   function setZoom(scale,silent=false){
     if(mode!=='play'||api.read().cast)return
     if(!silent)cs.intro=false
@@ -81,7 +85,7 @@ async function boot(){
     atlas.title=map?'Return to the path (M)':'Island map (M)'
     closer.setAttribute('aria-disabled',String(scale===closest))
     farther.setAttribute('aria-disabled',String(map))
-    if(scale<3.6)previousView=scale
+    if(scale<=explore)previousView=scale
     if(silent)return
     const label=framing(scale)
     if(readout.textContent!==label)readout.textContent=label
@@ -139,7 +143,7 @@ async function boot(){
   el('sound').onclick=()=>{prefs.sound=!prefs.sound;setAudio();remember();audio.toggle(prefs.sound)}
   function play(){
     panel.close();mode='play';el('cover').hidden=el('shade').hidden=true;el('hud').hidden=false
-    cs.intro=!cs.reduced;setZoom(1,true)
+    cs.intro=!cs.reduced;setZoom(walk,true)
     audio.toggle(prefs.sound);wipe();canvas.focus({preventScroll:true})
     if(!saved)toast('Grow food for the sailors. Open the journal for directions.',5)
     else if(game.status==='backup')toast('Restored your last good save')
@@ -197,6 +201,7 @@ async function boot(){
       '<div class="row">Sound'+button('audio',prefs.sound?'On':'Off')+'</div>'+
       timingNote()+'<details><summary>How to play</summary><p>Tap the island to skip the opening flight. Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Turn by dragging, using Q / R or moving the right stick.</p>'+
       '<p>Pinch, scroll or use + and − to zoom. Tap the folded map or press M for the whole island. The red pin marks your spot. Tap the map again to return, or press 0 for walking distance.</p>'+
+      '<p>Open Island walks in the journal to explore. Your first visit to each place adds a sketch to the page.</p>'+
       '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are unlimited. Opening the journal puts your fishing line away.</p></details>'+
       button('back',live?'Resume':'Back','primary wide')+
       (live?button('home',saving?'Save & return to title':'Return to title','secondary wide'):'')+
@@ -224,7 +229,7 @@ async function boot(){
       dialog('Start over?','<p>This replaces the current garden, supplies and lantern supper progress. You cannot undo this.</p>'+button('keep','Keep this island','primary wide')+button('replace','Replace this island','link'),'Whole island','warning','keep')
       el('keep').onclick=close
       el('replace').onclick=()=>{
-        saving=api.restart();saved=false;lastSeed=-1;lastGoal='';hintRevision=-1;cs.angle=0;cs.zoom=1;play()
+        saving=api.restart();saved=false;lastSeed=-1;lastGoal='';hintRevision=-1;cs.angle=0;play()
       }
     }
   }
@@ -234,6 +239,44 @@ async function boot(){
     api.move(0,0)
     if(!o){toast('Nothing ready nearby yet');return}
     nav.request(api.read(),o)
+  }
+  // The ink changes to colour as each location is discovered. Indexing the
+  // stamps in survey order keeps this page tied to the saved discovery bits.
+  const sketches={
+    cottage:['Lantern Cottage','#d75d31','M17 23L39 5 65 22 62 24 62 40 19 40ZM32 40V28H42V40M49 28H56V34H49Z','M12 25L39 4 69 25M51 11V5H57V15'],
+    woodland:['West Woods','#589454','M14 29Q3 24 15 17Q11 5 28 9Q36 0 44 10Q59 6 64 20Q77 29 58 32Q46 34 38 29Q26 36 14 29Z','M24 20L28 40M19 23L26 28M49 38L53 17M57 23L51 29'],
+    pond:['Mirror Pond','#43a7aa','M8 28Q24 14 63 23Q90 32 54 39Q10 44 8 28Z','M20 30L16 11M16 15L15 8M24 29L27 8M30 30Q36 27 41 30T56 30M47 35H60'],
+    cliffs:['Gull Cliffs','#cf8e52','M12 39L15 20 40 10 53 16 45 26 51 39Z','M23 20L19 36M36 17L31 32M53 31Q61 28 69 31M47 6Q55 5 57 11Q61 6 68 8'],
+    grove:['Coconut Grove','#6f9f37','M38 17Q24 10 13 21Q15 7 30 10Q27 2 18 4Q35 0 40 12Q52 1 64 8Q52 8 48 13Q64 11 66 25Q55 15 44 18Q52 26 44 31Q43 23 38 17Z','M38 17Q29 24 28 40L35 39Q33 29 40 19M29 33L34 34'],
+    harbor:['Homeward Pier','#d65d35','M9 30L69 29 59 39 22 40ZM37 5L36 25 14 24ZM43 10L43 25 60 26Z','M39 4V29M21 35H46'],
+    cove:['Shell Cove','#e99160','M33 39Q-1 16 17 14Q17 3 30 9Q38 0 47 9Q62 3 63 14Q81 18 46 39Z','M37 35L18 15M40 31L31 10M43 33L47 10M46 34L62 14'],
+    meadow:['Flower Meadow','#da5848','M37 13C26 0 16 13 24 18C10 22 25 34 33 24C35 37 47 30 44 24C58 29 63 17 51 15C58 3 42 2 37 13Z','M38 29L39 41M37 37Q20 26 19 35Q25 40 37 37M42 39Q50 28 60 30Q58 37 42 39M33 18a5 4 0 1 0 10 0a5 4 0 1 0 -10 0'],
+    orchard:['Sunset Orchard','#da9223','M29 39C19 32 16 16 32 16L45 15C62 15 56 32 46 39Z','M33 15L26 6 35 10 40 3 44 11 55 6 46 15M25 21L41 38M34 17L50 32M28 32L44 16M37 39L52 23']
+  }
+  const regions=map.terrain.regions
+  function walks(){
+    const s=api.read()
+    let count=0
+    const cards=regions.map((site,i)=>{
+      const [name,colour,shape,lines]=sketches[site.id]
+      const visited=(s.sketches??0)&(1<<i)
+      if(visited)count++
+      const tag=visited?'Sketched':'Unvisited'
+      const metres=Math.round(distance(s,site))
+      const image='<svg class="drawing" viewBox="0 0 80 46" aria-hidden="true">'+
+        '<path d="M6 40Q35 43 73 39" stroke="#226453" opacity=".6"/>'+
+        '<path d="'+shape+'" fill="'+colour+'"/><path d="'+lines+'"/></svg>'
+      return '<button id="visit'+i+'" class="ticket'+(visited?' collected':'')+'" aria-label="Walk to '+name+', '+metres+' metres, '+tag+'">'+
+        image+'<b>'+name+'</b><small>'+metres+' m</small>'+(visited?icon('check'):'')+'</button>'
+    }).join('')
+    dialog('Island walks','<p>Pick a place to walk there and sketch it.</p><div class="postcards">'+cards+'</div>'+
+      button('backJournal','Back to journal','secondary wide'),'Sketchbook · '+count+' / '+regions.length,'walkbook')
+    regions.forEach((site,i)=>el('visit'+i).onclick=()=>{
+      close()
+      go(site)
+      toast('Walking to '+sketches[site.id][0])
+    })
+    el('backJournal').onclick=journal
   }
   function beds(){
     const s=api.read(),o=nearest(s,map)
@@ -256,7 +299,7 @@ async function boot(){
     }
   }
   function journal(){
-    if(mode!=='play')return
+    if(mode!=='play'&&!(mode==='panel'&&el('backJournal')))return
     if(api.read().cast)api.command('cancel')
     const s=api.read(),r=recipe(s),light=s.meals&&!s.lit
     const rows=items.map((name,i)=>{
@@ -284,7 +327,8 @@ async function boot(){
       '<div class="tabs" role="group" aria-label="Journal pages">'+button('recipeTab',light?'Supplies':'Recipe')+button('walkTab','Walk to')+'</div>'+
       '<div class="leaves"><div class="leaf recipe" id="provisions"><span class="pressed">'+stamp('flower')+'</span><!--title-->'+
       provision+rows+'<div class="memo">'+seal+'<p>'+tips+'</p></div></div>'+
-      '<div class="leaf ways" id="directions"><h2>Walk to</h2><div class="route">'+routes+'</div>'+button('beds','Manage garden beds','primary wide')+
+      '<div class="leaf ways" id="directions"><h2>Walk to</h2><div class="route">'+routes+'</div><div class="bookmarks">'+
+      button('beds','Garden beds','primary')+button('walks','Island walks','secondary')+'</div>'+
       '<small class="save">'+(saving?'Saved on this device':'Session only · Storage unavailable')+'</small></div></div>','Island journal','book')
     function turn(next){
       panel.dataset.page=next
@@ -296,6 +340,7 @@ async function boot(){
     el('recipeTab').onclick=()=>{turn('recipe');audio.fx('paper')}
     el('walkTab').onclick=()=>{turn('ways');audio.fx('paper')}
     el('beds').onclick=beds
+    el('walks').onclick=walks
     const closest=arr=>arr.sort((a,b)=>distance(s,a)-distance(s,b))[0]
     const targets=[map.plots[9],closest(map.palms.filter(p=>!s.palm[p.id])),map.stations[2],map.stations[0],closest(map.stations.filter(o=>o.kind==='shell'&&!s.shell[o.id])),map.stations[1]]
     targets.forEach((p,i)=>el('way'+i).onclick=()=>{close();go(p)})
@@ -351,13 +396,13 @@ async function boot(){
     const k=e.key.toLowerCase()
     if(mode==='ending'&&['escape',' ','enter'].includes(k)){e.preventDefault();endingTime=0;return}
     if(mode==='menu'&&e.key==='Enter'&&document.activeElement.tagName!=='BUTTON'){start.click();return}
-    if(mode==='panel'&&k==='j'&&el('way0')){close();return}
+    if(mode==='panel'&&k==='j'&&(el('way0')||el('backJournal'))){close();return}
     if(mode!=='play'||e.ctrlKey||e.altKey||e.metaKey)return
     if((e.key===' '||e.key==='Enter')&&document.activeElement.tagName==='BUTTON')return
     if(['+','=','-','0','m'].includes(k)){
       e.preventDefault()
       if(k==='m'){if(!e.repeat)mapView()}
-      else setZoom(k==='0'?1:nextZoom(cs.zoom,k==='-'))
+      else setZoom(k==='0'?walk:nextZoom(cs.zoom,k==='-'))
       return
     }
     if(cs.intro&&e.key==='Enter'){cs.intro=false;e.preventDefault();return}
@@ -478,6 +523,13 @@ async function boot(){
       feedback=api.drain()
       if(toastTime>0&&(toastTime-=dt)<=0)notice.textContent=''
       for(const event of feedback){
+        if(event.type==='discover'){
+          if(!api.read().cast&&feedback.every(f=>f.type==='discover')){
+            audio.fx('paper')
+            toast(sketches[regions[event.index].id][0]+' · '+event.text,3.5)
+          }
+          continue
+        }
         audio.fx(event.type);toast(event.text,event.type==='info'?3.5:2.2,event.type==='bite')
         if(event.type==='ending'||event.type==='festival'){
           wipe();mode='ending';endingTime=cs.reduced?.1:4.2

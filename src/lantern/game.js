@@ -1,5 +1,6 @@
 import {assertPortableValue,createCharacterDescriptor} from './vendor/services.js'
 import {createEngine,defineResource,defineDomainServiceKit} from './vendor/core.js'
+import {landscapeOps,populate} from './atlas.js'
 import {walkable,layout} from './world.js'
 export const crops=['Taro','Sweet potato','Pineapple','Coconut']
 export const seconds=[14,20,28,36]
@@ -16,7 +17,7 @@ const bed=()=>({stage:0,crop:-1,wait:0})
 export function fresh(map){
   return {version:1,...map.spawn,angle:Math.PI,seed:0,time:0,beds:map.plots.map(bed),
     palm:zeros(map.palms.length),shell:zeros(map.stations.length),bag:zeros(6),harvest:zeros(4),
-    meals:0,lit:false,cast:0,steps:0,visits:0,revision:0}
+    meals:0,lit:false,cast:0,steps:0,sketches:0,visits:0,revision:0}
 }
 export function valid(s,map){
   const count=n=>Number.isSafeInteger(n)&&n>=0&&n<1e9
@@ -24,7 +25,7 @@ export function valid(s,map){
   const list=(v,n,test)=>Array.isArray(v)&&v.length===n&&v.every(test)
   return s?.version===1&&[s.x,s.z,s.angle].every(Number.isFinite)&&walkable(map,s.x,s.z)&&
     count(s.seed)&&s.seed<4&&positive(s.time)&&positive(s.steps)&&count(s.visits)&&count(s.revision)&&
-    typeof s.lit==='boolean'&&count(s.meals)&&(!s.lit||s.meals>0)&&positive(s.cast)&&
+    (s.sketches===undefined||count(s.sketches)&&s.sketches<512)&&typeof s.lit==='boolean'&&count(s.meals)&&(!s.lit||s.meals>0)&&positive(s.cast)&&
     list(s.bag,6,count)&&list(s.harvest,4,count)&&list(s.palm,map.palms.length,positive)&&
     list(s.shell,map.stations.length,positive)&&list(s.beds,12,b=>b&&count(b.stage)&&b.stage<=4&&
       (b.stage<2?b.crop===-1:count(b.crop)&&b.crop<4)&&positive(b.wait))
@@ -167,9 +168,10 @@ function act(s,o,emit){
       s.bag[5]-=3;s.lit=true;emit('ending','The light is back!');break
   }
 }
-export async function createGame(source,{storage,models=[],seed=1967}={}){
-  const engine=createEngine({sequence:{operations:[...layout,...models]}})
-  const {island:map}=await engine.n.sequence.run(source,{seed})
+export async function createGame(source,{storage,models=[],seed=1967,docs}={}){
+  const engine=createEngine({sequence:{operations:[...layout,...models,...landscapeOps]}})
+  const {island:farm}=await engine.n.sequence.run(source,{seed})
+  const map=docs?await populate(engine,docs,farm,seed):farm
   assertPortableValue(map,'Island')
   const actor=createCharacterDescriptor({id:'gardener',creatureId:'farmer',status:'active',bindings:{motionActorId:'walker',poseId:'stride'}})
   const saved=storage?snapshot(storage,map):{s:fresh(map),status:'new'}
@@ -215,6 +217,14 @@ export async function createGame(source,{storage,models=[],seed=1967}={}){
     if(walkable(map,px+x*d,pz))s.x+=x*d
     if(walkable(map,s.x,pz+z*d))s.z+=z*d
     s.angle=Math.atan2(x,z);s.steps+=Math.hypot(s.x-px,s.z-pz)
+    // Crossing a landmark in either walking mode inks it once in the journal.
+    if(s.sketches!==511)for(const [i,o] of map.terrain.regions.entries()){
+      if((s.sketches&(1<<i))||(s.x-o.x)**2+(s.z-o.z)**2>3.24)continue
+      s.sketches|=1<<i
+      const n=map.terrain.regions.reduce((n,_,j)=>n+((s.sketches>>j)&1),0)
+      control.events.push({type:'discover',index:i,text:'Sketched · '+n+' of 9'})
+      break
+    }
   })
   kit('orchard','simulate',(_,dt)=>grow(read(),dt,emit))
   kit('supper','resolve',()=>{

@@ -1,0 +1,19 @@
+{
+  "id":"AtlasBotanical","version":"1","inputs":{"seed":"integer","clearings":"array"},
+  "steps":[
+    {"id":"canopy","use":"botanical.grove","version":"1","bind":{
+      "seed":"input.seed","clearings":"input.clearings","spacing":{"value":3.65},
+      "belts":{"value":[
+        ["banyan",-33,-10,14,21,34],["banyan",-12,-22,17,16,17],
+        ["palm",26,-23,16,13,21],["palm",30,24,15,14,18],
+        ["banyan",-25,21,13,13,19],["banyan",-9,33,13,10,9],
+        ["palm",6,27,20,17,11],["palm",5,-24,12,13,9]
+      ]}
+    }},
+    {"id":"bloom","use":"botanical.understory","version":"1","bind":{
+      "trees":"canopy.trees","seed":"input.seed","meadow":{"value":[7,31,18]},
+      "clearings":"input.clearings","count":{"value":2200}
+    }}
+  ],
+  "outputs":{"grove":"object"},"publish":{"grove":"bloom.grove"}
+}

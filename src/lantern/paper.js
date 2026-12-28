@@ -51,7 +51,9 @@ export function markPart(g,part,asset,index){
   const vertical=kind==='round'&&h>Math.max(w,d)*2||kind==='box'&&h>w&&h>d
   const dir=leaf?w:beam?Math.atan2(d-cz,w-cx):kind==='quad'?0:-ry+(kind==='box'&&d>w?PI/2:0)
   const c=cos(dir),s=sin(dir)
-  const move=fac==='palm'||fac==='coconuts'?1:fac==='gull'?2:fac==='grass'||fac==='flowers'?3:
+  const move=fac==='shrub'?14:fac==='butterfly'?15:
+    fac==='banyan'||fac==='fan'?1:fac==='reeds'||fac==='blossom'?3:
+    fac==='mill'||fac==='stall'?13:fac==='palm'||fac==='coconuts'?1:fac==='gull'?2:fac==='grass'||fac==='flowers'?3:
     fac==='boat'&&kind==='quad'&&cy>1?4:fac==='cottage'?(part[14]??5):fac==='lighthouse'?13:fac==='cloud'?6:fac==='bed'&&asset.variant===3&&['stone','quad'].includes(kind)?7:0
   for(let i=0;i<p.count;i++){
     const x=p.getX(i)-cx,y=p.getY(i)-cy,z=p.getZ(i)-cz
@@ -123,6 +125,8 @@ if(stroke.z==1.){
   float sway=smoothstep(2.,4.9,position.y);
   transformed.x+=.096*sin(phase+position.z*.84)*sway;
   transformed.y+=.084*sin(phase*1.22+position.x*1.65)*sway;
+}else if(stroke.z==15.){
+  transformed.y+=abs(position.x)*.8*sin(phase*6.);
 }else if(stroke.z==2.){
   transformed.y+=abs(position.x)*.46*sin(phase*4.)*smoothstep(-.52,.41,sin(phase*.87));
 }else if(stroke.z==3.){

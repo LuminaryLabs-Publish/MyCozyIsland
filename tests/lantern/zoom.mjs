@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict'
-import {nextZoom,wheelZoom,framing,cameraGesture} from '../../src/lantern/zoom-input.js'
-for(const [a,b] of [[.42,.65],[.65,1],[1,1.65],[1.65,2.6],[2.6,4.25],[4.25,7]]){
-  assert.equal(nextZoom(a,true),b)
-  assert.equal(nextZoom(b,false),a)
+import {readFileSync} from 'node:fs'
+import {zoomControls} from '../../src/lantern/zoom-input.js'
+const inputFile=new URL('../../src/lantern/factories/Camera.nexus',import.meta.url)
+const profile=JSON.parse(readFileSync(inputFile)).steps[0].bind.settings.value
+const {nextZoom,wheelZoom,framing,cameraGesture}=zoomControls(profile)
+const alternative=zoomControls({stops:[.3,1.2,3,10]})
+assert.equal(alternative.nextZoom(1.2,false),.6)
+assert.equal(alternative.wheelZoom(1.2,{deltaY:5000},800),10)
+for(const [i,a] of profile.stops.slice(0,-1).entries()){
+  const b=profile.stops[i+1],half=nextZoom(a,true)
+  assert(half>a&&half<b)
+  assert.equal(nextZoom(half,false),a)
+  assert.equal(nextZoom(half,true),b)
+  assert.equal(nextZoom(b,false),half)
 }
 assert.equal(nextZoom(.42,false),.42)
 assert.equal(nextZoom(7,true),7)

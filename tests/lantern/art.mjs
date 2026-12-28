@@ -21,8 +21,8 @@ for(const [type,variants] of Object.entries(assets)){
 }
 console.log(models,'factory outputs inspected across',Object.keys(assets).length,'families')
 
-assert.equal(models,62)
-assert.equal(Object.keys(assets).length,35)
+assert.equal(models,86)
+assert.equal(Object.keys(assets).length,47)
 for(const name of ['can','hoe','pouch','rod','forearm','float','oil','pot','table','ripe','drop','thread','ripple']){
   assert(assets[name].length)
 }

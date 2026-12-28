@@ -2,7 +2,7 @@
 
 Explore a 100 × 100 metre paper island and guide the last boat home. Raise three crops, gather a wild coconut and catch a reef fish. Make supper, collect three shells and light the tower. Keep gardening for more recipes and island decorations. Follow the illustrated walks to collect nine sketches in your journal.
 
-[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [100 m island motion results](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/motion-island.md) · [Island camera, factory and audit notes](production/atlas.md) · [Earlier art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md) · [Paper edition upgrade and device results](production/upgrade.md)
+[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [World rendering during rotation and zoom](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/world-cost.md) · [100 m island motion results](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/motion-island.md) · [Island camera, factory and audit notes](production/atlas.md) · [Earlier art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md) · [Paper edition upgrade and device results](production/upgrade.md)
 
 ![Approaching the cottage and harbour](production/art/atlas-desk-flight-10.jpg)
 

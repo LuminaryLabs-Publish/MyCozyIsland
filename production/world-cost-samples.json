@@ -1,0 +1,1857 @@
+{
+  "baseline": "111cc7e8e2356d60c86be5dfe74b20aec3265d7d",
+  "tested": "b3c197ae26771da127e0bf247ffe0888d42cb0eb",
+  "physicalDeviceQualified": false,
+  "environment": "Chromium 143 with ANGLE Vulkan and Mesa Lavapipe on CPU. Automatic detail. 1280x720 DPR 1 and 390x844 DPR 2 with touch emulation.",
+  "drawIntervals": {
+    "baseline1": [
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "orbit",
+        "eyeRange": [
+          11.03,
+          11.03
+        ],
+        "zoomRange": [
+          1,
+          1
+        ],
+        "n": 163,
+        "seconds": 7.92,
+        "fps": 20.58,
+        "median": 42.9,
+        "p95": 88.7,
+        "p99": 163.4,
+        "over1_5Periods": 149,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 11.4
+          }
+        ],
+        "submitMs": 2.35,
+        "metres": 0,
+        "yaw": 15.04,
+        "shadowPct": 0,
+        "triangles": 61331.71,
+        "calls": 77.24,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 88
+      },
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "zoom",
+        "eyeRange": [
+          4.21,
+          140.55
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 125,
+        "seconds": 7.97,
+        "fps": 15.68,
+        "median": 54.9,
+        "p95": 131.6,
+        "p99": 203.2,
+        "over1_5Periods": 120,
+        "firstSubmit": [],
+        "submitMs": 1.72,
+        "metres": 0,
+        "yaw": 0.0,
+        "shadowPct": 0,
+        "triangles": 58835.94,
+        "calls": 73.59,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 89
+      },
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "tour",
+        "eyeRange": [
+          4.21,
+          140.51
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 96,
+        "seconds": 7.89,
+        "fps": 12.16,
+        "median": 69.6,
+        "p95": 206.1,
+        "p99": 236.9,
+        "over1_5Periods": 90,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 61.8
+          },
+          {
+            "key": "w",
+            "ms": 58.2
+          }
+        ],
+        "submitMs": 2.58,
+        "metres": 35.48,
+        "yaw": 14.98,
+        "shadowPct": 0,
+        "triangles": 70404.97,
+        "calls": 88.9,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 89
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "orbit",
+        "eyeRange": [
+          13.41,
+          13.41
+        ],
+        "zoomRange": [
+          1,
+          1
+        ],
+        "n": 207,
+        "seconds": 8.0,
+        "fps": 25.87,
+        "median": 33.4,
+        "p95": 81.4,
+        "p99": 108.0,
+        "over1_5Periods": 34,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 243.2
+          }
+        ],
+        "submitMs": 2.17,
+        "metres": 0,
+        "yaw": 15.2,
+        "shadowPct": 0,
+        "triangles": 35937.29,
+        "calls": 55.18,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 74
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "zoom",
+        "eyeRange": [
+          5.08,
+          303.83
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 149,
+        "seconds": 8.0,
+        "fps": 18.63,
+        "median": 34.5,
+        "p95": 120.4,
+        "p99": 369.0,
+        "over1_5Periods": 46,
+        "firstSubmit": [],
+        "submitMs": 2.89,
+        "metres": 0,
+        "yaw": 0.0,
+        "shadowPct": 0,
+        "triangles": 43096.72,
+        "calls": 60.07,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 76
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "tour",
+        "eyeRange": [
+          5.08,
+          304.15
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 138,
+        "seconds": 7.92,
+        "fps": 17.41,
+        "median": 41.85,
+        "p95": 150.0,
+        "p99": 226.6,
+        "over1_5Periods": 56,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 55.8
+          },
+          {
+            "key": "w",
+            "ms": 53.6
+          }
+        ],
+        "submitMs": 3.61,
+        "metres": 35.1,
+        "yaw": 14.82,
+        "shadowPct": 0,
+        "triangles": 51040.05,
+        "calls": 73.04,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 78
+      }
+    ],
+    "candidate1": [
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "orbit",
+        "eyeRange": [
+          11.03,
+          11.03
+        ],
+        "zoomRange": [
+          1,
+          1
+        ],
+        "n": 73,
+        "seconds": 8.07,
+        "fps": 9.05,
+        "median": 75.0,
+        "p95": 339.7,
+        "p99": 783.8,
+        "over1_5Periods": 71,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 48.6
+          }
+        ],
+        "submitMs": 6.79,
+        "metres": 0,
+        "yaw": 13.55,
+        "shadowPct": 0,
+        "triangles": 54250.27,
+        "calls": 82.11,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 110
+      },
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "zoom",
+        "eyeRange": [
+          4.21,
+          140.43
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 75,
+        "seconds": 7.97,
+        "fps": 9.41,
+        "median": 74.8,
+        "p95": 293.2,
+        "p99": 531.2,
+        "over1_5Periods": 72,
+        "firstSubmit": [],
+        "submitMs": 4.63,
+        "metres": 0,
+        "yaw": 0.0,
+        "shadowPct": 0,
+        "triangles": 45654.46,
+        "calls": 70.43,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 112
+      },
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "tour",
+        "eyeRange": [
+          4.29,
+          140.31
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 47,
+        "seconds": 7.88,
+        "fps": 5.97,
+        "median": 119.3,
+        "p95": 456.3,
+        "p99": 859.9,
+        "over1_5Periods": 47,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 59.6
+          },
+          {
+            "key": "w",
+            "ms": 58.1
+          }
+        ],
+        "submitMs": 4.52,
+        "metres": 29.1,
+        "yaw": 12.29,
+        "shadowPct": 0,
+        "triangles": 54362.62,
+        "calls": 90.42,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 113
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "orbit",
+        "eyeRange": [
+          13.41,
+          13.41
+        ],
+        "zoomRange": [
+          1,
+          1
+        ],
+        "n": 134,
+        "seconds": 8.0,
+        "fps": 16.75,
+        "median": 47.4,
+        "p95": 129.8,
+        "p99": 273.1,
+        "over1_5Periods": 59,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 35.9
+          }
+        ],
+        "submitMs": 3.75,
+        "metres": 0,
+        "yaw": 15.14,
+        "shadowPct": 0,
+        "triangles": 28866.81,
+        "calls": 55.99,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 97
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "zoom",
+        "eyeRange": [
+          5.08,
+          304.17
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 118,
+        "seconds": 7.85,
+        "fps": 15.04,
+        "median": 50.35,
+        "p95": 168.7,
+        "p99": 296.3,
+        "over1_5Periods": 59,
+        "firstSubmit": [],
+        "submitMs": 2.78,
+        "metres": 0,
+        "yaw": 0.0,
+        "shadowPct": 0,
+        "triangles": 31126.14,
+        "calls": 59.74,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 100
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "tour",
+        "eyeRange": [
+          5.08,
+          304.07
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 116,
+        "seconds": 7.79,
+        "fps": 14.89,
+        "median": 54.75,
+        "p95": 135.4,
+        "p99": 288.8,
+        "over1_5Periods": 73,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 35
+          },
+          {
+            "key": "w",
+            "ms": 34
+          }
+        ],
+        "submitMs": 2.91,
+        "metres": 34.35,
+        "yaw": 14.5,
+        "shadowPct": 0,
+        "triangles": 36479.21,
+        "calls": 73.78,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 103
+      }
+    ],
+    "baseline2": [
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "orbit",
+        "eyeRange": [
+          11.03,
+          11.03
+        ],
+        "zoomRange": [
+          1,
+          1
+        ],
+        "n": 106,
+        "seconds": 7.69,
+        "fps": 13.78,
+        "median": 61.7,
+        "p95": 161.3,
+        "p99": 278.5,
+        "over1_5Periods": 97,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 194.9
+          }
+        ],
+        "submitMs": 3.69,
+        "metres": 0,
+        "yaw": 14.41,
+        "shadowPct": 0,
+        "triangles": 63397.0,
+        "calls": 79.98,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 87
+      },
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "zoom",
+        "eyeRange": [
+          4.21,
+          140.04
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 66,
+        "seconds": 8.02,
+        "fps": 8.23,
+        "median": 102.5,
+        "p95": 224.5,
+        "p99": 621.0,
+        "over1_5Periods": 66,
+        "firstSubmit": [],
+        "submitMs": 4.53,
+        "metres": 0,
+        "yaw": 0.0,
+        "shadowPct": 0,
+        "triangles": 60115.28,
+        "calls": 76.01,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 89
+      },
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "tour",
+        "eyeRange": [
+          4.21,
+          140.54
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 68,
+        "seconds": 7.71,
+        "fps": 8.82,
+        "median": 101.75,
+        "p95": 259.5,
+        "p99": 369.0,
+        "over1_5Periods": 68,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 59
+          },
+          {
+            "key": "w",
+            "ms": 55.3
+          }
+        ],
+        "submitMs": 3.63,
+        "metres": 33.98,
+        "yaw": 14.34,
+        "shadowPct": 0,
+        "triangles": 69036.36,
+        "calls": 87.17,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 89
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "orbit",
+        "eyeRange": [
+          13.41,
+          13.41
+        ],
+        "zoomRange": [
+          1,
+          1
+        ],
+        "n": 213,
+        "seconds": 7.95,
+        "fps": 26.81,
+        "median": 33.8,
+        "p95": 66.8,
+        "p99": 96.8,
+        "over1_5Periods": 30,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 14.6
+          }
+        ],
+        "submitMs": 2.54,
+        "metres": 0,
+        "yaw": 15.1,
+        "shadowPct": 0,
+        "triangles": 36240.5,
+        "calls": 55.52,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 74
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "zoom",
+        "eyeRange": [
+          5.08,
+          302.76
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 151,
+        "seconds": 8.03,
+        "fps": 18.81,
+        "median": 37.9,
+        "p95": 128.5,
+        "p99": 250.2,
+        "over1_5Periods": 50,
+        "firstSubmit": [],
+        "submitMs": 2.64,
+        "metres": 0,
+        "yaw": 0.0,
+        "shadowPct": 0,
+        "triangles": 42712.63,
+        "calls": 61.07,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 77
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "tour",
+        "eyeRange": [
+          5.08,
+          304.04
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 126,
+        "seconds": 8.13,
+        "fps": 15.49,
+        "median": 55.2,
+        "p95": 139.0,
+        "p99": 203.2,
+        "over1_5Periods": 74,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 36.7
+          },
+          {
+            "key": "w",
+            "ms": 24.5
+          }
+        ],
+        "submitMs": 3.94,
+        "metres": 36.23,
+        "yaw": 15.29,
+        "shadowPct": 0,
+        "triangles": 50810.99,
+        "calls": 72.79,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 77
+      }
+    ],
+    "candidate2": [
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "orbit",
+        "eyeRange": [
+          11.03,
+          11.03
+        ],
+        "zoomRange": [
+          1,
+          1
+        ],
+        "n": 125,
+        "seconds": 7.95,
+        "fps": 15.73,
+        "median": 51.1,
+        "p95": 161.3,
+        "p99": 237.6,
+        "over1_5Periods": 107,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 23.7
+          }
+        ],
+        "submitMs": 3.49,
+        "metres": 0,
+        "yaw": 14.98,
+        "shadowPct": 0,
+        "triangles": 51861.24,
+        "calls": 77.67,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 108
+      },
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "zoom",
+        "eyeRange": [
+          4.21,
+          140.56
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 142,
+        "seconds": 7.95,
+        "fps": 17.86,
+        "median": 45.55,
+        "p95": 117.3,
+        "p99": 313.6,
+        "over1_5Periods": 140,
+        "firstSubmit": [],
+        "submitMs": 2.2,
+        "metres": 0,
+        "yaw": 0.0,
+        "shadowPct": 0,
+        "triangles": 46624.69,
+        "calls": 74.62,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 111
+      },
+      {
+        "device": "desktop",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          1280,
+          720,
+          1
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "tour",
+        "eyeRange": [
+          4.21,
+          140.46
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 123,
+        "seconds": 7.99,
+        "fps": 15.4,
+        "median": 55.6,
+        "p95": 135.0,
+        "p99": 250.7,
+        "over1_5Periods": 118,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 29.2
+          },
+          {
+            "key": "w",
+            "ms": 28.2
+          }
+        ],
+        "submitMs": 2.8,
+        "metres": 35.7,
+        "yaw": 15.07,
+        "shadowPct": 0,
+        "triangles": 54324.24,
+        "calls": 90.02,
+        "last": [
+          1126,
+          633,
+          "compact"
+        ],
+        "target": 60,
+        "retained": 0.0,
+        "world": [
+          537,
+          302
+        ],
+        "textures": 11,
+        "geometries": 112
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "orbit",
+        "eyeRange": [
+          13.41,
+          13.41
+        ],
+        "zoomRange": [
+          1,
+          1
+        ],
+        "n": 196,
+        "seconds": 8.0,
+        "fps": 24.5,
+        "median": 33.5,
+        "p95": 67.6,
+        "p99": 252.3,
+        "over1_5Periods": 19,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 26.3
+          }
+        ],
+        "submitMs": 3.4,
+        "metres": 0,
+        "yaw": 15.07,
+        "shadowPct": 0,
+        "triangles": 29074.41,
+        "calls": 55.99,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 97
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "zoom",
+        "eyeRange": [
+          5.08,
+          303.97
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 179,
+        "seconds": 7.79,
+        "fps": 22.98,
+        "median": 33.6,
+        "p95": 110.5,
+        "p99": 192.6,
+        "over1_5Periods": 28,
+        "firstSubmit": [],
+        "submitMs": 2.35,
+        "metres": 0,
+        "yaw": 0.0,
+        "shadowPct": 0,
+        "triangles": 31413.44,
+        "calls": 60.47,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 100
+      },
+      {
+        "device": "mobile",
+        "browser": "chromium",
+        "version": "143.0.7499.0",
+        "run": 1,
+        "afterSustain": false,
+        "viewport": [
+          390,
+          844,
+          2
+        ],
+        "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+        "quality": "auto",
+        "scene": "tour",
+        "eyeRange": [
+          5.09,
+          304.16
+        ],
+        "zoomRange": [
+          0.42,
+          7
+        ],
+        "n": 67,
+        "seconds": 7.4,
+        "fps": 9.05,
+        "median": 73.2,
+        "p95": 307.6,
+        "p99": 555.7,
+        "over1_5Periods": 47,
+        "firstSubmit": [
+          {
+            "key": "q",
+            "ms": 98.5
+          },
+          {
+            "key": "w",
+            "ms": 96.6
+          }
+        ],
+        "submitMs": 5.75,
+        "metres": 30.22,
+        "yaw": 12.76,
+        "shadowPct": 0,
+        "triangles": 35370.31,
+        "calls": 74.28,
+        "last": [
+          468,
+          1013,
+          "compact"
+        ],
+        "target": 30,
+        "retained": 0.0,
+        "world": [
+          237,
+          512
+        ],
+        "textures": 11,
+        "geometries": 104
+      }
+    ]
+  },
+  "controlledPoseTests": {
+    "sampleOrder": [
+      "world milliseconds including synchronization",
+      "submitted triangles",
+      "world width",
+      "world height",
+      "eye distance in metres"
+    ],
+    "rows": [
+      {
+        "device": "desktop",
+        "scene": "orbit",
+        "n": 24,
+        "before": {
+          "worldMedianMs": 116.05,
+          "meanTriangles": 62692,
+          "samples": [
+            [154.59999999962747, 75828, 537, 302, 11.02956553994762],
+            [97.70000000018626, 70994, 537, 302, 11.029565539947619],
+            [75.40000000037253, 72005, 537, 302, 11.029565539947619],
+            [94.5, 66792, 537, 302, 11.02956553994762],
+            [100, 66988, 537, 302, 11.029565539947617],
+            [83.29999999981374, 65248, 537, 302, 11.029565539947619],
+            [97.59999999962747, 63878, 537, 302, 11.029565539947619],
+            [189.79999999981374, 59608, 537, 302, 11.029565539947617],
+            [189.09999999962747, 60545, 537, 302, 11.029565539947617],
+            [130.90000000037253, 56681, 537, 302, 11.029565539947619],
+            [183.09999999962747, 56580, 537, 302, 11.029565539947619],
+            [98.29999999981374, 53849, 537, 302, 11.029565539947617],
+            [104.79999999981374, 53514, 537, 302, 11.029565539947619],
+            [74.59999999962747, 53233, 537, 302, 11.02956553994762],
+            [93.90000000037253, 57687, 537, 302, 11.029565539947619],
+            [696.4000000003725, 51476, 537, 302, 11.029565539947619],
+            [147.70000000018626, 55676, 537, 302, 11.029565539947619],
+            [117.70000000018626, 56034, 537, 302, 11.029565539947619],
+            [142.1000000005588, 56695, 537, 302, 11.029565539947619],
+            [90.40000000037253, 62808, 537, 302, 11.029565539947619],
+            [114.3999999994412, 67686, 537, 302, 11.029565539947619],
+            [171.70000000018626, 69932, 537, 302, 11.029565539947619],
+            [131.09999999962747, 74399, 537, 302, 11.029565539947619],
+            [187.20000000018626, 76470, 537, 302, 11.02956553994762]
+          ]
+        },
+        "after": {
+          "worldMedianMs": 107.95,
+          "meanTriangles": 53052,
+          "samples": [
+            [85.69999999925494, 63306, 537, 302, 11.02956553994762],
+            [66.70000000018626, 61693, 537, 302, 11.029565539947619],
+            [76.69999999925494, 61472, 537, 302, 11.029565539947619],
+            [60.40000000037253, 56362, 537, 302, 11.02956553994762],
+            [88.40000000037253, 56530, 537, 302, 11.029565539947617],
+            [116.20000000018626, 54694, 537, 302, 11.029565539947619],
+            [102.20000000018626, 53444, 537, 302, 11.029565539947619],
+            [106.79999999981374, 49266, 537, 302, 11.029565539947617],
+            [114.40000000037253, 50131, 537, 302, 11.029565539947617],
+            [100.20000000018626, 44702, 537, 302, 11.029565539947619],
+            [106.20000000018626, 44701, 537, 302, 11.029565539947619],
+            [102.70000000018626, 40695, 537, 302, 11.029565539947617],
+            [103.90000000037253, 43465, 537, 302, 11.029565539947619],
+            [102.59999999962747, 44744, 537, 302, 11.02956553994762],
+            [187.20000000018626, 48814, 537, 302, 11.029565539947619],
+            [141.59999999962747, 44600, 537, 302, 11.029565539947619],
+            [274, 48608, 537, 302, 11.029565539947619],
+            [109.1000000005588, 48774, 537, 302, 11.029565539947619],
+            [132.09999999962747, 49527, 537, 302, 11.029565539947619],
+            [204.09999999962747, 55592, 537, 302, 11.029565539947619],
+            [158.59999999962747, 59602, 537, 302, 11.029565539947619],
+            [153.5, 62304, 537, 302, 11.029565539947619],
+            [159.09999999962747, 64907, 537, 302, 11.029565539947619],
+            [119.79999999981374, 65316, 537, 302, 11.02956553994762]
+          ]
+        },
+        "faster": 14
+      },
+      {
+        "device": "desktop",
+        "scene": "zoom",
+        "n": 24,
+        "before": {
+          "worldMedianMs": 103.55,
+          "meanTriangles": 69635,
+          "samples": [
+            [118.29999999981374, 67100, 537, 302, 4.206512391803927],
+            [122.5, 65793, 537, 302, 4.39229866044285],
+            [103.3999999994412, 65665, 537, 302, 5.061047061430578],
+            [99.5, 60464, 537, 302, 6.569282889581951],
+            [94.29999999981374, 62669, 537, 302, 9.354480582822431],
+            [115, 66585, 537, 302, 12.844407573226457],
+            [129.59999999962747, 69773, 537, 302, 18.57826071863546],
+            [94, 68270, 537, 302, 28.525918475416457],
+            [89.80000000074506, 66804, 537, 302, 41.549262093921335],
+            [103.69999999925494, 75671, 537, 302, 82.9122346314161],
+            [140.79999999981374, 80121, 537, 302, 123.21421499110141],
+            [160.59999999962747, 80121, 537, 302, 139.23632440428435],
+            [156.8999999994412, 80121, 537, 302, 140.67965398542708],
+            [100.29999999981374, 80121, 537, 302, 139.23632440428435],
+            [101.79999999981374, 80121, 537, 302, 123.21421499110141],
+            [143.20000000018626, 76383, 537, 302, 82.91223463141618],
+            [83.1000000005588, 66562, 537, 302, 41.549262093921435],
+            [108.20000000018626, 60191, 537, 302, 28.525918475416457],
+            [124, 62841, 537, 302, 18.578260718635462],
+            [87.09999999962747, 61701, 537, 302, 12.844407573226462],
+            [86.70000000018626, 65815, 537, 302, 9.354480582822433],
+            [91.09999999962747, 67639, 537, 302, 6.5692828895819515],
+            [120.90000000037253, 70649, 537, 302, 5.061047061430581],
+            [76.8999999994412, 70055, 537, 302, 4.392298660442851]
+          ]
+        },
+        "after": {
+          "worldMedianMs": 87.2,
+          "meanTriangles": 54247,
+          "samples": [
+            [113.70000000018626, 59612, 537, 302, 4.206512391803927],
+            [131.5, 59832, 537, 302, 4.39229866044285],
+            [113.79999999981374, 59728, 537, 302, 5.061047061430578],
+            [119.20000000018626, 56628, 537, 302, 6.569282889581951],
+            [87.29999999981374, 54108, 537, 302, 9.354480582822431],
+            [118.30000000074506, 57832, 537, 302, 12.844407573226457],
+            [113.5, 59552, 537, 302, 18.57826071863546],
+            [85.30000000074506, 56894, 537, 302, 28.525918475416457],
+            [80, 55840, 537, 302, 41.549262093921335],
+            [64.19999999925494, 48459, 537, 302, 82.9122346314161],
+            [108.40000000037253, 49261, 537, 302, 123.21421499110141],
+            [102.90000000037253, 49261, 537, 302, 139.23632440428435],
+            [97.20000000018626, 49261, 537, 302, 140.67965398542708],
+            [84.8999999994412, 49261, 537, 302, 139.23632440428435],
+            [63.59999999962747, 49261, 537, 302, 123.21421499110141],
+            [83.20000000018626, 47915, 537, 302, 82.91223463141618],
+            [353.1000000005588, 46368, 537, 302, 41.549262093921435],
+            [196.19999999925494, 49969, 537, 302, 28.525918475416457],
+            [79.8999999994412, 47722, 537, 302, 18.578260718635462],
+            [65.79999999981374, 48175, 537, 302, 12.844407573226462],
+            [65.79999999981374, 57803, 537, 302, 9.354480582822433],
+            [67.8999999994412, 61246, 537, 302, 6.5692828895819515],
+            [87.09999999962747, 62464, 537, 302, 5.061047061430581],
+            [65.70000000018626, 65475, 537, 302, 4.392298660442851]
+          ]
+        },
+        "faster": 18
+      },
+      {
+        "device": "desktop",
+        "scene": "chart",
+        "n": 24,
+        "before": {
+          "worldMedianMs": 162.45,
+          "meanTriangles": 80121,
+          "samples": [
+            [166.79999999981374, 80121, 537, 302, 140.67965398542708],
+            [179.79999999981374, 80121, 537, 302, 140.67965398542708],
+            [130.70000000018626, 80121, 537, 302, 140.6796539854271],
+            [176.40000000037253, 80121, 537, 302, 140.6796539854271],
+            [284.1000000005588, 80121, 537, 302, 140.67965398542708],
+            [152.5, 80121, 537, 302, 140.67965398542708],
+            [141.40000000037253, 80121, 537, 302, 140.67965398542708],
+            [156.3999999994412, 80121, 537, 302, 140.67965398542708],
+            [143.90000000037253, 80121, 537, 302, 140.6796539854271],
+            [151.90000000037253, 80121, 537, 302, 140.6796539854271],
+            [139.1000000005588, 80121, 537, 302, 140.6796539854271],
+            [205.79999999981374, 80121, 537, 302, 140.67965398542708],
+            [128.5, 80121, 537, 302, 140.67965398542708],
+            [398, 80121, 537, 302, 140.67965398542708],
+            [266.29999999981374, 80121, 537, 302, 140.6796539854271],
+            [163.5, 80121, 537, 302, 140.67965398542708],
+            [180.20000000018626, 80121, 537, 302, 140.67965398542708],
+            [196, 80121, 537, 302, 140.67965398542708],
+            [145.59999999962747, 80121, 537, 302, 140.67965398542708],
+            [107, 80121, 537, 302, 140.67965398542708],
+            [94.59999999962747, 80121, 537, 302, 140.67965398542708],
+            [348.5, 80121, 537, 302, 140.6796539854271],
+            [161.40000000037253, 80121, 537, 302, 140.67965398542708],
+            [196.79999999981374, 80121, 537, 302, 140.6796539854271]
+          ]
+        },
+        "after": {
+          "worldMedianMs": 118.8,
+          "meanTriangles": 49261,
+          "samples": [
+            [63.799999999813735, 49261, 537, 302, 140.67965398542708],
+            [62, 49261, 537, 302, 140.67965398542708],
+            [182.6000000005588, 49261, 537, 302, 140.6796539854271],
+            [98.3999999994412, 49261, 537, 302, 140.6796539854271],
+            [119.80000000074506, 49261, 537, 302, 140.67965398542708],
+            [156.8999999994412, 49261, 537, 302, 140.67965398542708],
+            [155.79999999981374, 49261, 537, 302, 140.67965398542708],
+            [157.90000000037253, 49261, 537, 302, 140.67965398542708],
+            [82, 49261, 537, 302, 140.6796539854271],
+            [99.69999999925494, 49261, 537, 302, 140.6796539854271],
+            [122.19999999925494, 49261, 537, 302, 140.6796539854271],
+            [153.09999999962747, 49261, 537, 302, 140.67965398542708],
+            [125.8999999994412, 49261, 537, 302, 140.67965398542708],
+            [104.29999999981374, 49261, 537, 302, 140.67965398542708],
+            [122.30000000074506, 49261, 537, 302, 140.6796539854271],
+            [100.09999999962747, 49261, 537, 302, 140.67965398542708],
+            [200.30000000074506, 49261, 537, 302, 140.67965398542708],
+            [106.5, 49261, 537, 302, 140.67965398542708],
+            [95.09999999962747, 49261, 537, 302, 140.67965398542708],
+            [83.80000000074506, 49261, 537, 302, 140.67965398542708],
+            [117.79999999981374, 49261, 537, 302, 140.67965398542708],
+            [106.5, 49261, 537, 302, 140.6796539854271],
+            [120.8999999994412, 49261, 537, 302, 140.67965398542708],
+            [141.09999999962747, 49261, 537, 302, 140.6796539854271]
+          ]
+        },
+        "faster": 18
+      },
+      {
+        "device": "mobile",
+        "scene": "orbit",
+        "n": 24,
+        "before": {
+          "worldMedianMs": 79.65,
+          "meanTriangles": 36723,
+          "samples": [
+            [110.5, 46152, 237, 512, 13.40530585253466],
+            [66, 40608, 237, 512, 13.40530585253466],
+            [83.09999999962747, 38838, 237, 512, 13.40530585253466],
+            [89.90000000037253, 38670, 237, 512, 13.40530585253466],
+            [92.5, 41889, 237, 512, 13.40530585253466],
+            [139.59999999962747, 41303, 237, 512, 13.405305852534658],
+            [53, 35367, 237, 512, 13.40530585253466],
+            [202.3999999994412, 33587, 237, 512, 13.405305852534658],
+            [67.19999999925494, 31497, 237, 512, 13.405305852534658],
+            [82.29999999981374, 30838, 237, 512, 13.40530585253466],
+            [448.59999999962747, 29389, 237, 512, 13.40530585253466],
+            [80.5, 28645, 237, 512, 13.40530585253466],
+            [51.299999999813735, 32316, 237, 512, 13.40530585253466],
+            [67.80000000074506, 32883, 237, 512, 13.40530585253466],
+            [65.59999999962747, 34145, 237, 512, 13.405305852534662],
+            [46.799999999813735, 36427, 237, 512, 13.40530585253466],
+            [227.09999999962747, 33136, 237, 512, 13.40530585253466],
+            [52.40000000037253, 38397, 237, 512, 13.40530585253466],
+            [48.299999999813735, 33938, 237, 512, 13.40530585253466],
+            [178.79999999981374, 37303, 237, 512, 13.40530585253466],
+            [122.3999999994412, 40353, 237, 512, 13.405305852534662],
+            [75.90000000037253, 43848, 237, 512, 13.40530585253466],
+            [78.79999999981374, 37981, 237, 512, 13.40530585253466],
+            [48.89999999944121, 43841, 237, 512, 13.40530585253466]
+          ]
+        },
+        "after": {
+          "worldMedianMs": 64.4,
+          "meanTriangles": 29510,
+          "samples": [
+            [89.90000000037253, 39100, 237, 512, 13.40530585253466],
+            [79, 33648, 237, 512, 13.40530585253466],
+            [124.29999999981374, 31902, 237, 512, 13.40530585253466],
+            [74.1000000005588, 31590, 237, 512, 13.40530585253466],
+            [179.79999999981374, 34669, 237, 512, 13.40530585253466],
+            [152, 35479, 237, 512, 13.405305852534658],
+            [62.39999999944121, 29471, 237, 512, 13.40530585253466],
+            [89.59999999962747, 27715, 237, 512, 13.405305852534658],
+            [69, 26097, 237, 512, 13.405305852534658],
+            [56.700000000186265, 25534, 237, 512, 13.40530585253466],
+            [48, 23989, 237, 512, 13.40530585253466],
+            [44.799999999813735, 21132, 237, 512, 13.40530585253466],
+            [46, 24971, 237, 512, 13.40530585253466],
+            [91, 25754, 237, 512, 13.40530585253466],
+            [41.59999999962747, 25264, 237, 512, 13.405305852534662],
+            [66.40000000037253, 27406, 237, 512, 13.40530585253466],
+            [58.200000000186265, 25968, 237, 512, 13.40530585253466],
+            [53.200000000186265, 30773, 237, 512, 13.40530585253466],
+            [41.09999999962747, 26526, 237, 512, 13.40530585253466],
+            [55.10000000055879, 29746, 237, 512, 13.40530585253466],
+            [129.79999999981374, 32508, 237, 512, 13.405305852534662],
+            [62, 34727, 237, 512, 13.40530585253466],
+            [50.299999999813735, 29052, 237, 512, 13.40530585253466],
+            [75.3999999994412, 35225, 237, 512, 13.40530585253466]
+          ]
+        },
+        "faster": 13
+      },
+      {
+        "device": "mobile",
+        "scene": "zoom",
+        "n": 24,
+        "before": {
+          "worldMedianMs": 95.05,
+          "meanTriangles": 50600,
+          "samples": [
+            [39.69999999925494, 40788, 237, 512, 5.0816537505028805],
+            [90.79999999981374, 38586, 237, 512, 5.320634732309127],
+            [82.59999999962747, 39268, 237, 512, 6.147928552211139],
+            [79.29999999981374, 38280, 237, 512, 7.933765945382687],
+            [67.20000000018626, 41339, 237, 512, 11.25659384721094],
+            [283.59999999962747, 42184, 237, 512, 15.873997490124083],
+            [87.70000000018626, 40038, 237, 512, 23.80708958517131],
+            [60.69999999925494, 40127, 237, 512, 37.3654281013755],
+            [117.59999999962747, 44056, 237, 512, 70.79828211881204],
+            [122.8999999994412, 75074, 237, 512, 174.24181778379867],
+            [189.20000000018626, 80121, 237, 512, 266.8354626864718],
+            [168.79999999981374, 80121, 237, 512, 301.4064618366758],
+            [165.5, 80121, 237, 512, 304.44519990692424],
+            [112.29999999981374, 80121, 237, 512, 301.4064618366758],
+            [99.29999999981374, 80121, 237, 512, 266.8354626864718],
+            [106.3999999994412, 75491, 237, 512, 174.2418177837989],
+            [83.59999999962747, 42818, 237, 512, 70.7982821188123],
+            [156.5, 35370, 237, 512, 37.3654281013755],
+            [106.3999999994412, 26602, 237, 512, 23.80708958517132],
+            [148.29999999981374, 35204, 237, 512, 15.873997490124093],
+            [66.29999999981374, 38790, 237, 512, 11.256593847210942],
+            [71.59999999962747, 42474, 237, 512, 7.933765945382688],
+            [68.09999999962747, 35574, 237, 512, 6.14792855221114],
+            [64.79999999981374, 41742, 237, 512, 5.3206347323091245]
+          ]
+        },
+        "after": {
+          "worldMedianMs": 96.55,
+          "meanTriangles": 36431,
+          "samples": [
+            [129.5, 37700, 237, 512, 5.0816537505028805],
+            [145.70000000018626, 35990, 237, 512, 5.320634732309127],
+            [64, 35040, 237, 512, 6.147928552211139],
+            [67.20000000018626, 35516, 237, 512, 7.933765945382687],
+            [155.20000000018626, 34143, 237, 512, 11.25659384721094],
+            [160.8999999994412, 36336, 237, 512, 15.873997490124083],
+            [50.200000000186265, 29958, 237, 512, 23.80708958517131],
+            [47.40000000037253, 31197, 237, 512, 37.3654281013755],
+            [52.200000000186265, 29256, 237, 512, 70.79828211881204],
+            [109.5, 46618, 237, 512, 174.24181778379867],
+            [115.1000000005588, 49261, 237, 512, 266.8354626864718],
+            [141.90000000037253, 49261, 237, 512, 301.4064618366758],
+            [136.8999999994412, 49261, 237, 512, 304.44519990692424],
+            [179.40000000037253, 49261, 237, 512, 301.4064618366758],
+            [115.70000000018626, 49261, 237, 512, 266.8354626864718],
+            [95.20000000018626, 46541, 237, 512, 174.2418177837989],
+            [33.59999999962747, 27560, 237, 512, 70.7982821188123],
+            [63.19999999925494, 24532, 237, 512, 37.3654281013755],
+            [83.6000000005588, 20862, 237, 512, 23.80708958517132],
+            [177.40000000037253, 19652, 237, 512, 15.873997490124093],
+            [76.40000000037253, 30808, 237, 512, 11.256593847210942],
+            [97.8999999994412, 34970, 237, 512, 7.933765945382688],
+            [74.6000000005588, 32834, 237, 512, 6.14792855221114],
+            [65.6000000005588, 38534, 237, 512, 5.3206347323091245]
+          ]
+        },
+        "faster": 14
+      },
+      {
+        "device": "mobile",
+        "scene": "chart",
+        "n": 24,
+        "before": {
+          "worldMedianMs": 149.0,
+          "meanTriangles": 80121,
+          "samples": [
+            [149.79999999981374, 80121, 237, 512, 304.44519990692424],
+            [129.40000000037253, 80121, 237, 512, 304.44519990692424],
+            [130.90000000037253, 80121, 237, 512, 304.44519990692424],
+            [388.79999999981374, 80121, 237, 512, 304.44519990692424],
+            [187.79999999981374, 80121, 237, 512, 304.44519990692424],
+            [148.20000000018626, 80121, 237, 512, 304.44519990692424],
+            [130.20000000018626, 80121, 237, 512, 304.44519990692424],
+            [131.79999999981374, 80121, 237, 512, 304.44519990692424],
+            [156.59999999962747, 80121, 237, 512, 304.44519990692424],
+            [109.3999999994412, 80121, 237, 512, 304.44519990692424],
+            [154.40000000037253, 80121, 237, 512, 304.44519990692424],
+            [505, 80121, 237, 512, 304.44519990692424],
+            [188.8999999994412, 80121, 237, 512, 304.44519990692424],
+            [180.29999999981374, 80121, 237, 512, 304.44519990692424],
+            [192.70000000018626, 80121, 237, 512, 304.44519990692424],
+            [204.79999999981374, 80121, 237, 512, 304.4451999069242],
+            [198.1000000005588, 80121, 237, 512, 304.4451999069242],
+            [346, 80121, 237, 512, 304.44519990692424],
+            [105.5, 80121, 237, 512, 304.44519990692424],
+            [67.09999999962747, 80121, 237, 512, 304.44519990692424],
+            [87.6000000005588, 80121, 237, 512, 304.44519990692424],
+            [90.59999999962747, 80121, 237, 512, 304.44519990692424],
+            [97.59999999962747, 80121, 237, 512, 304.4451999069242],
+            [94.5, 80121, 237, 512, 304.44519990692424]
+          ]
+        },
+        "after": {
+          "worldMedianMs": 118.95,
+          "meanTriangles": 49261,
+          "samples": [
+            [102.79999999981374, 49261, 237, 512, 304.44519990692424],
+            [130.29999999981374, 49261, 237, 512, 304.44519990692424],
+            [111.5, 49261, 237, 512, 304.44519990692424],
+            [105.8999999994412, 49261, 237, 512, 304.44519990692424],
+            [688.2000000001863, 49261, 237, 512, 304.44519990692424],
+            [94.70000000018626, 49261, 237, 512, 304.44519990692424],
+            [90.8999999994412, 49261, 237, 512, 304.44519990692424],
+            [120.09999999962747, 49261, 237, 512, 304.44519990692424],
+            [127.8999999994412, 49261, 237, 512, 304.44519990692424],
+            [117.79999999981374, 49261, 237, 512, 304.44519990692424],
+            [145.8999999994412, 49261, 237, 512, 304.44519990692424],
+            [184.09999999962747, 49261, 237, 512, 304.44519990692424],
+            [149.70000000018626, 49261, 237, 512, 304.44519990692424],
+            [125.30000000074506, 49261, 237, 512, 304.44519990692424],
+            [141.90000000037253, 49261, 237, 512, 304.44519990692424],
+            [144.40000000037253, 49261, 237, 512, 304.4451999069242],
+            [228.3999999994412, 49261, 237, 512, 304.4451999069242],
+            [216.5, 49261, 237, 512, 304.44519990692424],
+            [51, 49261, 237, 512, 304.44519990692424],
+            [73, 49261, 237, 512, 304.44519990692424],
+            [59.10000000055879, 49261, 237, 512, 304.44519990692424],
+            [56.200000000186265, 49261, 237, 512, 304.44519990692424],
+            [82.20000000018626, 49261, 237, 512, 304.4451999069242],
+            [53.299999999813735, 49261, 237, 512, 304.44519990692424]
+          ]
+        },
+        "faster": 19
+      }
+    ]
+  },
+  "jpegChecks": {
+    "960x540/cliffs.jpg": {
+      "meanAbsoluteChannelChange": 0.83,
+      "p95": 3.0,
+      "fractionOver30": 0.002
+    },
+    "960x540/home.jpg": {
+      "meanAbsoluteChannelChange": 3.53,
+      "p95": 18.0,
+      "fractionOver30": 0.031
+    },
+    "960x540/front.jpg": {
+      "meanAbsoluteChannelChange": 3.21,
+      "p95": 16.0,
+      "fractionOver30": 0.029
+    },
+    "960x540/map.jpg": {
+      "meanAbsoluteChannelChange": 1.77,
+      "p95": 7.0,
+      "fractionOver30": 0.005
+    },
+    "960x540/behind.jpg": {
+      "meanAbsoluteChannelChange": 2.67,
+      "p95": 10.0,
+      "fractionOver30": 0.023
+    },
+    "960x540/grove.jpg": {
+      "meanAbsoluteChannelChange": 0.62,
+      "p95": 2.0,
+      "fractionOver30": 0.001
+    },
+    "960x540/map2.jpg": {
+      "meanAbsoluteChannelChange": 1.91,
+      "p95": 7.0,
+      "fractionOver30": 0.006
+    },
+    "960x540/pond.jpg": {
+      "meanAbsoluteChannelChange": 0.76,
+      "p95": 3.0,
+      "fractionOver30": 0.002
+    },
+    "960x540/explore.jpg": {
+      "meanAbsoluteChannelChange": 1.7,
+      "p95": 6.0,
+      "fractionOver30": 0.009
+    },
+    "960x540/cove.jpg": {
+      "meanAbsoluteChannelChange": 1.74,
+      "p95": 5.0,
+      "fractionOver30": 0.011
+    },
+    "960x540/close.jpg": {
+      "meanAbsoluteChannelChange": 1.21,
+      "p95": 4.0,
+      "fractionOver30": 0.007
+    },
+    "960x540/pier.jpg": {
+      "meanAbsoluteChannelChange": 2.29,
+      "p95": 9.0,
+      "fractionOver30": 0.016
+    },
+    "390x844/cliffs.jpg": {
+      "meanAbsoluteChannelChange": 0.91,
+      "p95": 3.0,
+      "fractionOver30": 0.004
+    },
+    "390x844/home.jpg": {
+      "meanAbsoluteChannelChange": 1.53,
+      "p95": 6.0,
+      "fractionOver30": 0.01
+    },
+    "390x844/front.jpg": {
+      "meanAbsoluteChannelChange": 1.48,
+      "p95": 5.0,
+      "fractionOver30": 0.01
+    },
+    "390x844/map.jpg": {
+      "meanAbsoluteChannelChange": 1.51,
+      "p95": 7.0,
+      "fractionOver30": 0.004
+    },
+    "390x844/behind.jpg": {
+      "meanAbsoluteChannelChange": 1.44,
+      "p95": 4.0,
+      "fractionOver30": 0.01
+    },
+    "390x844/grove.jpg": {
+      "meanAbsoluteChannelChange": 0.46,
+      "p95": 2.0,
+      "fractionOver30": 0.001
+    },
+    "390x844/map2.jpg": {
+      "meanAbsoluteChannelChange": 1.56,
+      "p95": 7.0,
+      "fractionOver30": 0.004
+    },
+    "390x844/pond.jpg": {
+      "meanAbsoluteChannelChange": 1.86,
+      "p95": 8.0,
+      "fractionOver30": 0.009
+    },
+    "390x844/explore.jpg": {
+      "meanAbsoluteChannelChange": 1.64,
+      "p95": 6.0,
+      "fractionOver30": 0.012
+    },
+    "390x844/cove.jpg": {
+      "meanAbsoluteChannelChange": 1.28,
+      "p95": 4.0,
+      "fractionOver30": 0.007
+    },
+    "390x844/close.jpg": {
+      "meanAbsoluteChannelChange": 1.18,
+      "p95": 4.0,
+      "fractionOver30": 0.006
+    },
+    "390x844/pier.jpg": {
+      "meanAbsoluteChannelChange": 2.52,
+      "p95": 9.0,
+      "fractionOver30": 0.012
+    }
+  }
+}

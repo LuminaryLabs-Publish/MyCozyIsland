@@ -1,7 +1,7 @@
 import {op,random,ground,shoreDistance,pathDistance,pond,walkable} from './world.js'
 const tau=2*Math.PI
 const point=(kind,x,z,r=0,angle=0,scale=1,v=0)=>({kind,x,z,r,angle,scale,v,y:ground(x,z)})
-const blocked=(list,x,z,r)=>list.some(p=>(x-p.x)**2+(z-p.z)**2<( (p.r??0)+r)**2)
+const blocked=(list,x,z,r)=>list.some(p=>(x-p.x)**2+(z-p.z)**2<((p.r??0)+r)**2)
 function mark({seed,landmarks,samples}){
   const rand=random(seed+49),sites=landmarks.map(row=>point(...row)),rocks=[]
   for(const stop of sites){

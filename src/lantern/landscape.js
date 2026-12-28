@@ -12,7 +12,7 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
   function group(type,points,shade=false){
     for(const row of batch(scene,type,points,shade)){
       const {m}=row,fine=m.geometry,coarse=geometryFor(fine,true)
-      if(shade)stands.push({m,fine,coarse})
+      if(shade)stands.push({m,fine,coarse,cull:instanceWindow(row)})
       else foliage.push({type,m,fine,coarse,cull:instanceWindow(row)})
     }
   }
@@ -45,9 +45,14 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
       m.rotation.y=-a
     }
   }
-  function clip(visible,eye,compact,distance){
+  function clip(visible,eye,compact,distance,sunPass){
     const scale=touch?book.performance.touchDensity:1
-    for(const {m,fine,coarse} of stands)m.geometry=distance>mid||compact?coarse:fine
+    // Restore the complete stand on a sun capture. Every intervening
+    // camera-only draw reuses that texture and can omit off-camera trees.
+    for(const {m,fine,coarse,cull} of stands){
+      m.geometry=distance>mid||compact?coarse:fine
+      cull(sunPass?()=>true:visible)
+    }
     const inside=(range)=>(x,y,z,r)=>(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2<(range+r)**2&&visible(x,y,z,r)
     const tuft=inside(compact?near:mid),flowers=inside(compact?mid:far)
     for(const {m,fine,coarse,cull,type} of foliage){

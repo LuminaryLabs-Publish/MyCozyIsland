@@ -67,3 +67,37 @@ export function binder({architecture,occlusion},cabin){
     return fold
   }
 }
+
+// The windmill and light tower share a hinge with their attachments. Choose
+// the side once per obstruction so crossing the centre cannot flip a building.
+export function paperHinge(anchor,high,profile){
+  let hand=0
+  return (eye,pos,dt,enabled,still,out)=>{
+    const dx=eye.x-pos.x,dz=eye.z-pos.z,len=Math.max(.01,Math.hypot(dx,dz))
+    const u=dx/len,v=dz/len,x=anchor.x-pos.x,z=anchor.z-pos.z
+    const along=x*u+z*v,side=x*v-z*u
+    const height=pos.y+1+(eye.y-pos.y-1)*along/len-anchor.y
+    const blocked=enabled?smooth(.05,1.4,along)*(1-smooth(len-.2,len+1.9,along))*
+      (1-smooth(1.1,3.9,Math.abs(side)))*(1-smooth(high-1,high+1.7,height)):0
+    if(!blocked)hand=0
+    else if(!hand||still)hand=side<-.02?-1:1
+    const k=still?1:1-Math.exp(-dt*profile.response)
+    const oldX=out.x,oldY=out.y,oldZ=out.z
+    const bend=hand*Math.sin(blocked*1.21)
+    out.x+=(bend*v-out.x)*k
+    out.z+=(-bend*u-out.z)*k
+    out.y=Math.sqrt(Math.max(0,1-out.x*out.x-out.z*out.z))
+    if(!blocked&&out.x*out.x+out.z*out.z<1e-6)out.set(0,1,0)
+    return Math.abs(out.x-oldX)+Math.abs(out.y-oldY)+Math.abs(out.z-oldZ)>.0002
+  }
+}
+
+export function clearGround(eye,s,y,ground){
+  let correction=0
+  for(let j=1;j<=6;j++){
+    const u=j/6
+    const h=ground(s.x+(eye.x-s.x)*u,s.z+(eye.z-s.z)*u)
+    correction=Math.max(correction,(h+.47-(y+1+(eye.y-y-1)*u))/u)
+  }
+  eye.y+=correction
+}

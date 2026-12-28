@@ -30,6 +30,24 @@ export function valid(s,map){
     list(s.shell,map.stations.length,positive)&&list(s.beds,12,b=>b&&count(b.stage)&&b.stage<=4&&
       (b.stage<2?b.crop===-1:count(b.crop)&&b.crop<4)&&positive(b.wait))
 }
+// The first paper edition used this same save key. Its eastern beach
+// predates the inlet. Only relocate positions possible on that old survey.
+function restore(s,map){
+  if(s?.version===1&&s.sketches===undefined){
+    const {x,z}=s
+    if(!Number.isFinite(x)||!Number.isFinite(z))return null
+    const a=Math.atan2(z,x)
+    const coast=.965*(1+.038*Math.sin(a*5)+.033*Math.cos(a*3)+.025*Math.sin(a*8))
+    const pier=x>9.2&&x<15.9&&Math.abs(z-1.5)<.85
+    if(!pier&&Math.hypot(x/12.5,z/10.6)>=coast)return null
+    s={...s,sketches:0}
+    if(!walkable(map,x,z)){
+      // Recover on the garden path. Keep every field besides the two coordinates.
+      s.x=map.spawn.x;s.z=map.spawn.z
+    }
+  }
+  return valid(s,map)?s:null
+}
 function snapshot(storage,map){
   let status='new',original=null
   for(const k of [key,key+'.backup']){
@@ -37,8 +55,8 @@ function snapshot(storage,map){
       const raw=storage.getItem(k)
       if(k===key)original=raw
       if(raw===null)continue
-      const s=JSON.parse(raw)
-      if(valid(s,map))return {s:{...s,cast:0},status:k===key?'saved':'backup',original}
+      const s=restore(JSON.parse(raw),map)
+      if(s)return {s:{...s,cast:0},status:k===key?'saved':'backup',original}
       status='invalid'
     }catch{status='unavailable'}
   }
@@ -56,7 +74,7 @@ function write(storage,s,map,reset,old){
     if(!reset&&old){
       let p
       try{p=JSON.parse(old)}catch{}
-      if(valid(p,map))storage.setItem(key+'.backup',old)
+      if(restore(p,map))storage.setItem(key+'.backup',old)
     }
     storage.setItem(key,data)
     if(storage.getItem(key)!==data)return null
@@ -218,7 +236,8 @@ export async function createGame(source,{storage,models=[],seed=1967,docs}={}){
     if(walkable(map,s.x,pz+z*d))s.z+=z*d
     s.angle=Math.atan2(x,z);s.steps+=Math.hypot(s.x-px,s.z-pz)
     // Crossing a landmark in either walking mode inks it once in the journal.
-    if(s.sketches!==511)for(const [i,o] of map.terrain.regions.entries()){
+    if(s.sketches!==511)for(let i=0;i<map.terrain.regions.length;i++){
+      const o=map.terrain.regions[i]
       if((s.sketches&(1<<i))||(s.x-o.x)**2+(s.z-o.z)**2>3.24)continue
       s.sketches|=1<<i
       const n=map.terrain.regions.reduce((n,_,j)=>n+((s.sketches>>j)&1),0)

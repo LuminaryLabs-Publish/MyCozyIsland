@@ -139,6 +139,7 @@ def desktop(browser):
 
 def joystick(browser):
     page, advance = open_game(browser, touch=True)
+    page.keyboard.press("Enter")
     start = advance(2)
     pad = page.locator("#pad").bounding_box()
     assert pad, "Touch layout must show the movement pad"

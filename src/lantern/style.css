@@ -395,6 +395,9 @@ details p{font-size:15px}
   position:absolute;right:calc(100% + 10px);isolation:isolate;width:max-content;padding:.48em .78em;
   font:800 clamp(14px,1.25vw,20px) Fraunces,Georgia,serif;rotate:-2deg
 }
+#land{display:none;position:absolute;bottom:var(--base);right:max(var(--gap),env(safe-area-inset-right));font-size:15px;rotate:-1deg}
+#hud.arriving #land{display:inline-flex}
+#hud.arriving>:not(#land){visibility:hidden}
 #here{position:absolute;left:0;top:0;pointer-events:none}
 #here svg{position:absolute;left:-16px;top:-37px;width:32px;height:41px;filter:drop-shadow(0 1px 2px #3f251696)}
 #hud.chart #seeds{display:none}
@@ -420,12 +423,19 @@ details p{font-size:15px}
 .bookmarks{display:flex;gap:.66em}
 .bookmarks button{flex:1}
 #walks{font-size:1.08em;letter-spacing:-.03em;margin-top:1em;min-height:max(48px,2.75em);padding:.36em}
-.walkbook{width:min(94vw,680px);padding:clamp(16px,4vw,32px)}
+.walkbook{width:min(94vw,680px);padding:clamp(16px,4vw,32px);isolation:isolate;transform:translateZ(0)}
+.walkbook::backdrop{background:#271a118a;backdrop-filter:none}
 .walkbook h2{color:var(--sea)}
 .walkbook p{font-size:clamp(14px,2.8vw,16px)}
-.postcards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,1.7vw,14px)}
-.postcards .ticket{min-height:5.2em;gap:.18em;padding:.38em .2em;font-size:clamp(13px,3.3vw,18px);line-height:1.05}
-.postcards .ticket::before{background:var(--grain),#fffae3}
+.postcards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,1.7vw,14px);transform:translateZ(0)}
+.postcards .ticket{
+  min-height:5.2em;gap:.18em;padding:.38em .2em;font-size:clamp(13px,3.3vw,18px);line-height:1.05;
+  filter:none;background:#fff8de96;border-radius:6px 10px 4px 9px;
+  box-shadow:inset 0 0 0 2px #fff8dd,0 3px 2px #8b511550
+}
+/* Share the page's grain instead of compositing nine filtered paper tiles. */
+.postcards .ticket::before{display:none}
+.postcards .ticket:is(:hover,:focus-visible){background:#ffdf89bd}
 .postcards .ticket:nth-child(3n+2){rotate:1.1deg}
 .postcards .ticket small{font-size:.82em;font-variant-numeric:tabular-nums;color:#834222}
 .postcards .drawing{width:90%;height:clamp(37px,7.2dvh,62px);fill:none;stroke:#4d341a;stroke-width:2.45;stroke-linecap:round;stroke-linejoin:round}
@@ -455,6 +465,6 @@ details p{font-size:15px}
   .walkbook{padding:9px 12px;max-height:93dvh}
   .walkbook p{display:none}
   .walkbook h2{margin:2px 0 9px}
-  .walkbook .close{top:1px}
+  .walkbook .close{top:5px}
   .postcards .ticket{min-height:48px}
 }

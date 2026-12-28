@@ -92,7 +92,7 @@ export function floor(x,z){return deck(x,z)?max(.63,ground(x,z)):ground(x,z)}
 export function onLand(x,z){
   if(x>9.2&&x<15.9&&abs(z-1.5)<.85)return true
   const bank=shoreDistance(x,z)
-  return bank>.32+cliff(x,z)*2.82
+  return bank>.32+cliff(x,z)*3.30
 }
 
 // Author strokes from waypoint knots. Subdivide once to keep the curves

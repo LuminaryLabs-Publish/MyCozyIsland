@@ -188,7 +188,7 @@ export function shore(scene,map,ink){
     const i=(y+1)*stride+x+1,u=q.getX(i),v=q.getZ(i)
     // Preserve the shore, cliff edges and winding trail outlines at
     // every scale. Broad areas of lawn can share a cheaper fill.
-    if(shoreDistance(u,v)>4.5&&pathDistance(u,v)>1.7)merge[i]=1
+    if(cliff(u,v)===0&&shoreDistance(u,v)>4.5&&pathDistance(u,v)>1.7)merge[i]=1
   }
   const interior=(x,y)=>x>=0&&x<steps&&y>=0&&y<steps&&merge[(y+1)*stride+x+1]
   for(let y=0;y<steps;y+=2)for(let x=0;x<steps;x+=2){

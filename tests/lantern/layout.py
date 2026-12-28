@@ -25,7 +25,7 @@ with sync_playwright() as p:
    return issues
   }""",items)
  for mode,items in [('menu',['h1','#start','nav']),('play',['#journal','nav','#pad','#action','#seeds','#toast'])]:
-  if mode=='play':page.evaluate('document.querySelector("#start").click();window.pump()')
+  if mode=='play':page.evaluate('document.querySelector("#start").click();document.querySelector("#land").click();window.pump()')
   for w,h in [(320,568),(360,640),(390,844),(568,320),(667,375),(844,390),(768,1024),(1280,720),(1920,1080)]:
    page.set_viewport_size({'width':w,'height':h})
    result=test(items)

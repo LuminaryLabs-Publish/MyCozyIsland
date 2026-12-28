@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "serve": "python3 -m http.server 8080",
-    "test": "node tests/lantern/run.mjs && node tests/lantern/travel.mjs && node tests/lantern/art.mjs && node tests/lantern/contact.mjs && node tests/lantern/budget.mjs && node tests/lantern/soak.mjs && node tests/lantern/zoom.mjs && node tests/lantern/static.mjs",
+    "test": "node tests/lantern/run.mjs && node tests/lantern/travel.mjs && node tests/lantern/art.mjs && node tests/lantern/contact.mjs && node tests/lantern/budget.mjs && node tests/lantern/soak.mjs && node tests/lantern/zoom.mjs && node tests/lantern/atlas.mjs && node tests/lantern/regions.mjs && node tests/lantern/static.mjs",
     "vendor": "node build/vendor.mjs"
   }
 }

@@ -73,6 +73,12 @@ async function boot(){
   const pose={}
   let padBounds,padId,previous,yawStep=0,turn=0,moveX=0,moveZ=0
   const here=el('here'),lens=el('lens'),readout=el('framing'),atlas=el('atlas')
+  const overlay=el('hud'),land=el('land')
+  land.onclick=()=>{cs.intro=false;canvas.focus({preventScroll:true})}
+  function showLanding(){
+    if(document.activeElement===land)canvas.focus({preventScroll:true})
+    overlay.classList.remove('arriving')
+  }
   const closer=el('closer'),farther=el('farther')
   const {closest,walk,explore,overview,framing,nextZoom,wheelZoom,cameraGesture}=zoomControls(game.book.camera)
   let frameTimer,previousView=walk
@@ -144,6 +150,7 @@ async function boot(){
   function play(){
     panel.close();mode='play';el('cover').hidden=el('shade').hidden=true;el('hud').hidden=false
     cs.intro=!cs.reduced;setZoom(walk,true)
+    overlay.classList.toggle('arriving',cs.intro)
     audio.toggle(prefs.sound);wipe();canvas.focus({preventScroll:true})
     if(!saved)toast('Grow food for the sailors. Open the journal for directions.',5)
     else if(game.status==='backup')toast('Restored your last good save')
@@ -157,6 +164,7 @@ async function boot(){
   }
   function dialog(heading,body,label='My Cozy Island',kind='note',focus=''){
     cs.intro=false
+    showLanding()
     audio.fx(mode==='panel'?'paper':'cover')
     if(mode!=='panel')returnTo=mode==='menu'?'menu':'play'
     mode='panel';meter?.pause();wipe()
@@ -521,7 +529,7 @@ async function boot(){
         acc-=1/60
       }
       feedback=api.drain()
-      if(toastTime>0&&(toastTime-=dt)<=0)notice.textContent=''
+      if(!cs.intro&&toastTime>0&&(toastTime-=dt)<=0)notice.textContent=''
       for(const event of feedback){
         if(event.type==='discover'){
           if(!api.read().cast&&feedback.every(f=>f.type==='discover')){
@@ -544,7 +552,10 @@ async function boot(){
     const state=api.read(),smooth=mode==='play'&&!cs.reduced&&!feedback.length
     const frame=smooth?travelPose(pose,previous,state,acc*60):state
     view.draw(frame,mode,elapsed,feedback,near,cs.angle+(smooth?yawStep*acc*60:0))
-    if(mode==='play')showPosition()
+    if(mode==='play'){
+      if(!cs.intro&&overlay.classList.contains('arriving'))showLanding()
+      showPosition()
+    }
     // One short search slice after a title draw, only with 3 ms to spare.
     // play() calls wipe(), discarding unfinished work even on an early start.
     if(mode==='menu'&&warming&&performance.now()-ms<1000/view.renderStats.target-3)

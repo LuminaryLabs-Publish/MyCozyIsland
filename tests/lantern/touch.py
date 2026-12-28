@@ -20,6 +20,9 @@ with sync_playwright() as p:
         page.evaluate('pump(1)')
         assert not errors,errors
     tap('#start')
+    assert page.locator('#land').is_visible() and page.locator('#action').is_hidden()
+    tap('#land')
+    assert page.locator('#land').is_hidden() and page.locator('#action').is_visible()
     assert 'Storage unavailable' in page.locator('#toast').text_content()
     tap('#action');tap('.seed:nth-child(4)');tap('#action');tap('#action')
     assert 'Coconut' in page.locator('#action').text_content()

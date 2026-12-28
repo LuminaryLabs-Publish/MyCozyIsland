@@ -2,6 +2,7 @@ import {strict as assert} from 'node:assert'
 import {readFileSync,statSync} from 'node:fs'
 import {resolve,dirname,relative} from 'node:path'
 import {execFileSync} from 'node:child_process'
+import {docs} from './survey.mjs'
 const seen=new Set()
 function walk(path){
   const file=resolve(path)
@@ -18,6 +19,7 @@ function walk(path){
     walk(resolve(dirname(file),url))
   }
 }
-for(const f of ['index.html','menu.html','game.html','src/lantern/factories/Atoll.nexus','src/lantern/factories/Model.nexus'])walk(f)
+for(const f of ['index.html','menu.html','game.html'])walk(f)
+for(const name of Object.keys(docs))walk('src/lantern/factories/'+name+'.nexus')
 assert(seen.size>=23,seen.size)
 console.log('Static paths and JavaScript syntax verified for',seen.size,'files.')

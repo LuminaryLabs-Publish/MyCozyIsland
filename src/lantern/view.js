@@ -1,5 +1,5 @@
 import {plantIsland} from './landscape.js'
-import {composeLens,binder,smooth} from './lens.js'
+import {composeLens,binder,smooth,paperHinge,clearGround} from './lens.js'
 import {frameBudget,orbitPoint} from './cadence.js'
 import {instanceWindow,visibleSphere} from './visibility.js'
 import {feedback} from './feedback.js'
@@ -123,6 +123,8 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   }
   const cabin=map.anchors.cottage,tower=map.anchors.tower
   const house=place('cottage',cabin.x,cabin.y,cabin.z)
+  const windmill=map.landscape.sites.find(p=>p.kind==='mill')
+  const leanMill=paperHinge(windmill,8,occlusion),leanTower=paperHinge(tower,8.2,occlusion)
   const light=place('lighthouse',tower.x,tower.y,tower.z)
   shade(cabin.x,cabin.y,cabin.z,3.65,3);shade(tower.x,tower.y,tower.z,2.8,2.51)
   place('pier',9.25,.63,1.5)
@@ -364,18 +366,11 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     camera.position.lerp(camPos,alpha);focus.lerp(cameraTarget,alpha)
     camera.position.y=eyeY+(camPos.y-eyeY)*lift
     focus.y=focusY+(cameraTarget.y-focusY)*lift
+    if(!menu&&!ending&&!castHold)clearGround(camPos,s,y,ground)
     const settled=camera.position.distanceToSquared(camPos)<1e-9&&focus.distanceToSquared(cameraTarget)<1e-9
     if(settled){camera.position.copy(camPos);focus.copy(cameraTarget)}
     // Clear hilltops on a descending approach, without lifting the subject.
-    if(!menu&&!ending&&!castHold){
-      let correction=0
-      for(let j=1;j<=6;j++){
-        const u=j/6
-        const h=ground(s.x+(camera.position.x-s.x)*u,s.z+(camera.position.z-s.z)*u)
-        correction=Math.max(correction,(h+.47-(y+1+(camera.position.y-y-1)*u))/u)
-      }
-      camera.position.y+=correction
-    }
+    if(!menu&&!ending&&!castHold)clearGround(camera.position,s,y,ground)
     camera.lookAt(focus);active=true
     const distanceToEye=camera.position.distanceTo(focus)
     const overview=smooth(30,100,distanceToEye)
@@ -385,7 +380,14 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     wild.animate(t,s,reduced,distanceToEye)
     const skies=budget.compact?.54:1
     for(let i=0;i<clouds.length;i++)
-      clouds[i].visible=i<clouds.length*skies&&distanceToEye<horizon-4
+      clouds[i].visible=i<clouds.length*skies&&distanceToEye<horizon
+    // Shrink the watercolor cloud edges through the ascent, before
+    // their distribution around the distant horizon can become visible.
+    const cloudScale=1-smooth(middleRing,horizon,distanceToEye)
+    for(const m of clouds){
+      m.userData.span??=m.scale.x
+      m.scale.setScalar(m.userData.span*cloudScale)
+    }
     for(const [m,fine,coarse] of silhouette){
       const d=m.position.distanceToSquared(camera.position)
       const limit=budget.compact?nearRing:middleRing
@@ -402,6 +404,11 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     ink.walls.value.set(sideX/sideLength,sideZ/sideLength,smooth(0,1.8,across))
     renderStats.fold=ink.fold.value
     renderStats.distance=distanceToEye
+    const defend=!menu&&!ending&&overview<.2
+    const millMoving=leanMill(camera.position,farmer.position,delta,defend,reduced,ink.mill.value)
+    const towerMoving=leanTower(camera.position,farmer.position,delta,defend,reduced,ink.tower.value)
+    beacon.position.copy(ink.tower.value).multiplyScalar(6.65).add(light.position)
+    beam.position.copy(beacon.position)
     crown.visible=beam.visible=beacon.visible=s.lit&&light.visible
     crown.position.copy(beacon.position).addScaledVector(eyeDirection.subVectors(camera.position,beacon.position).normalize(),.86)
     beam.rotation.y=1.29+.97*sin(t*.72)
@@ -443,19 +450,19 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     if(menu||ending)ink.subject.value.set(0,0,0)
     else ink.subject.value.copy(farmer.position).add(headOffset).applyMatrix4(camera.matrixWorldInverse).multiplyScalar(-1)
     const dragged=a!==priorAngle||zoom!==priorZoom||s.x!==priorX||s.z!==priorZ
-    if(frustumDirty||!lastView.equals(camera.matrixWorld)){
+    if(renderStats.shadow||frustumDirty||!lastView.equals(camera.matrixWorld)){
       lastView.copy(camera.matrixWorld)
-      frustumDirty=false
+      frustumDirty=renderStats.shadow
       const visible=visibleSphere(camera)
       env.cull(visible)
-      wild.clip(visible,camera.position,budget.compact,distanceToEye)
+      wild.clip(visible,camera.position,budget.compact,distanceToEye,renderStats.shadow)
       const plantsNear=distanceToEye<book.performance.rings[2]
       for(const cull of plants)cull(visible,plantsNear?density:0)
       for(const cull of stones)cull(visible)
     }
     renderStats.motion=(walking?1:0)|(orbit&&priorAngle!==undefined&&a!==priorAngle?2:0)
     priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
-    const still=oldFold===ink.fold.value&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
+    const still=!millMoving&&!towerMoving&&oldFold===ink.fold.value&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003
     renderStats.retained=press.draw(scene,still?(reduced?30:.20):0,delta)
     const {calls,triangles}=renderer.info.render

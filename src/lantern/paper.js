@@ -53,7 +53,7 @@ export function markPart(g,part,asset,index){
   const c=cos(dir),s=sin(dir)
   const move=fac==='shrub'?14:fac==='butterfly'?15:
     fac==='banyan'||fac==='fan'?1:fac==='reeds'||fac==='blossom'?3:
-    fac==='mill'||fac==='stall'?13:fac==='palm'||fac==='coconuts'?1:fac==='gull'?2:fac==='grass'||fac==='flowers'?3:
+    fac==='mill'?16:fac==='sails'?17:fac==='stall'?18:fac==='palm'||fac==='coconuts'?1:fac==='gull'?2:fac==='grass'||fac==='flowers'?3:
     fac==='boat'&&kind==='quad'&&cy>1?4:fac==='cottage'?(part[14]??5):fac==='lighthouse'?13:fac==='cloud'?6:fac==='bed'&&asset.variant===3&&['stone','quad'].includes(kind)?7:0
   for(let i=0;i<p.count;i++){
     const x=p.getX(i)-cx,y=p.getY(i)-cy,z=p.getZ(i)-cz
@@ -93,7 +93,22 @@ if(stroke.z>=8.&&stroke.z<=12.){
   transformed.x-=walls.x*fold*.042*position.y;
   transformed.z-=walls.y*fold*.042*position.y;
 }
-if(stroke.z==1.||stroke.z==3.||stroke.z==13.||stroke.z==14.){
+if(stroke.z==13.||stroke.z==16.||stroke.z==17.){
+  vec3 skew=stroke.z==13.?tower:mill;
+  vec3 p=mat3(modelMatrix)*position;
+  float height=p.y+(stroke.z==17.?4.71:0.);
+  vec3 delta=vec3(0.);
+  float sine=length(skew.xz);
+  if(sine>.0001){
+    vec2 axis=skew.xz/sine;
+    vec2 offset=p.xz+(stroke.z==17.?vec2(0.,2.13):vec2(0.));
+    float run=dot(offset,axis);
+    delta.xz=axis*(height*sine+run*(skew.y-1.));
+    delta.y=height*(skew.y-1.)-run*sine;
+  }
+  transformed+=delta*mat3(modelMatrix);
+}
+if(stroke.z==1.||stroke.z==3.||stroke.z==18.||stroke.z==14.){
   mat4 frame=modelMatrix;
   #ifdef USE_INSTANCING
     frame=modelMatrix*instanceMatrix;
@@ -114,10 +129,14 @@ if(stroke.z==1.||stroke.z==3.||stroke.z==13.||stroke.z==14.){
     bend=(foot.xz-player.xz+vec2(.04))/max(.2,length(foot.xz-player.xz));
     bend*=f*position.y*(.59+reaction.z);
   }else{
-    float tower=step(12.,stroke.z);
-    float f=k*(1.-smoothstep(.48,2.62,abs(side)))*(1.-smoothstep(4.2,6.5+2.5*tower,h));
-    bend*=reaction.x*f*smoothstep(.04,4.25,position.y)*mix(1.,.32,tower);
-    if(stroke.z==1.)transformed.y+=f*.22*abs(position.x)*smoothstep(2.,3.45,position.y);
+    float shop=step(12.,stroke.z);
+    float f=k*(1.-smoothstep(.8,3.9,abs(side)))*(1.-smoothstep(4.2,6.5,h));
+    // Lean the crown away. Shorten the near panel where the lens would
+    // otherwise clip the leaf tip or enter the canopy from inside.
+    bend*=reaction.x*f*smoothstep(.04,3.25,position.y)*mix(1.72,.4,shop);
+    float tuck=1.-smoothstep(1.1,2.7,abs(side));
+    transformed.y*=1.-f*tuck*mix(.63,.76,shop);
+    if(stroke.z==1.)transformed.y+=f*.26*abs(position.x)*smoothstep(2.,3.45,position.y);
   }
   transformed.xz+=(vec3(bend.x,0.,bend.y)*mat3(frame)).xz/max(.05,dot(frame[0].xyz,frame[0].xyz));
 }
@@ -230,7 +249,7 @@ export function drawingMaterial(controls,kind='solid'){
   if(kind==='occluder')m.defines={...m.defines,APERTURE:1}
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,controls)
-    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet,vActor; uniform mat4 actorLight; uniform float clock,fold; uniform vec3 walls,hinge,player,reaction,wash;\n'+
+    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet,vActor; uniform mat4 actorLight; uniform float clock,fold; uniform vec3 walls,hinge,player,reaction,wash,mill,tower;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',deform)
         .replace('#include <shadowmap_vertex>',`#include <shadowmap_vertex>
           #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0

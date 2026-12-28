@@ -1,4 +1,5 @@
-import {instanceWindow} from './visibility.js'
+import {InstancedMesh} from './vendor/view.js'
+import {instanceWindow,splitWindow} from './visibility.js'
 import {ground} from './world.js'
 
 // Static canopies cast from a stable population even when the camera turns.
@@ -8,11 +9,19 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
   const {sites,rocks}=map.landscape
   const {trees,beds}=map.grove
   const [near,mid,far]=book.performance.rings
+  const canopyRing=Math.sqrt(near*mid)
   const foliage=[],stands=[]
   function group(type,points,shade=false){
     for(const row of batch(scene,type,points,shade)){
       const {m}=row,fine=m.geometry,coarse=geometryFor(fine,true)
-      if(shade)stands.push({m,fine,coarse,cull:instanceWindow(row)})
+      const farGeometry=geometryFor(fine,'far')
+      if(farGeometry!==coarse){
+        const remote=new InstancedMesh(farGeometry,m.material,row.total)
+        remote.layers.mask=m.layers.mask
+        remote.castShadow=shade;remote.receiveShadow=m.receiveShadow
+        scene.add(remote)
+        stands.push({type,m,fine,coarse,shade,cull:splitWindow(row,remote,shade?2.4:.22)})
+      }
       else foliage.push({type,m,fine,coarse,cull:instanceWindow(row)})
     }
   }
@@ -47,19 +56,22 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
   }
   function clip(visible,eye,compact,distance,sunPass){
     const scale=touch?book.performance.touchDensity:1
-    // Restore the complete stand on a sun capture. Every intervening
-    // camera-only draw reuses that texture and can omit off-camera trees.
-    for(const {m,fine,coarse,cull} of stands){
-      m.geometry=distance>mid||compact?coarse:fine
-      cull(sunPass?()=>true:visible)
+    // Restore every shadow caster on sun captures. On intervening
+    // frames draw only visible instances. Distant rocks, flowers and
+    // crowns still have the original plant anchors and paint colours.
+    for(const {type,m,fine,coarse,shade,cull} of stands){
+      const small=type==='blossom'
+      const ring=shade?(compact?near:canopyRing):(compact?near*.72:near)
+      m.geometry=compact?coarse:fine
+      cull(visible,eye,ring,small?(compact?mid:far):Infinity,
+        small?scale*(compact?.65:1):1,shade&&sunPass)
     }
     const inside=(range)=>(x,y,z,r)=>(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2<(range+r)**2&&visible(x,y,z,r)
     const tuft=inside(compact?near:mid),flowers=inside(compact?mid:far)
     for(const {m,fine,coarse,cull,type} of foliage){
-      const large=type==='boulder'||type==='shrub'
       m.geometry=distance>near||compact?coarse:fine
-      const density=large?1:scale*(compact?.65:1)
-      cull(large?visible:type==='grass'?tuft:flowers,density)
+      const density=scale*(compact?.65:1)
+      cull(type==='grass'?tuft:flowers,density)
     }
   }
   return {animate,clip}

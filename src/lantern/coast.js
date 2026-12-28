@@ -1,4 +1,3 @@
-import {terrainWindow} from './visibility.js'
 import {drawingMaterial} from './paper.js'
 import * as T from './vendor/view.js'
 import {random} from './world.js'
@@ -34,7 +33,7 @@ varying vec3 p;
 uniform float t,night,wakePower,lamps,lineOut,lean;
 uniform vec2 eye;
 uniform sampler2D tide;
-uniform float tideSpan;
+uniform float tideSpan,deepRadius;
 uniform sampler2D wax;
 uniform vec3 sun;
 // Linear filtering does the four-neighbour blend on the original lattice.
@@ -48,13 +47,13 @@ void main(){
  // The painted wash, bright tide marks and the walkable shore all
  // follow the same irregular bank, including the harbour and pond.
  float edge=max(abs(v.x),abs(v.y));
- float shelf=texture2D(tide,.5+v/tideSpan).r*26.-20.;
- shelf=mix(shelf,-20.,smoothstep(56.,64.,edge));
+ float shelf=-20.;
+ if(edge<64.)shelf=mix(textureLod(tide,.5+v/tideSpan,0.).r*26.-20.,-20.,smoothstep(56.,64.,edge));
  float r=1.-shelf*.122;
  vec3 d=normalize(p-cameraPosition);
  // Distant water keeps its marker wash and paper tooth. Expensive
  // crest, wake and sparkle work stays around the playable shoreline.
- if(lean>0.&&r>3.42){
+ if(r>3.42&&(lean>0.||dot(v,v)>deepRadius*deepRadius)){
    vec2 chalk=texture2D(wax,v*vec2(.063,.153)+vec2(.01*t,.005*t)).rg;
    vec3 wash=vec3(.078,.47,.655);
    float rim=clamp(1.+d.y,0.,1.);rim*=rim;
@@ -118,7 +117,7 @@ export function shore(scene,map,ink){
   const tide=new T.DataTexture(pixels,side,side)
   tide.minFilter=tide.magFilter=T.LinearFilter
   tide.needsUpdate=true
-  const uniforms={tide:{value:tide},tideSpan:{value:metres},lean:{value:0},lineOut:{value:0},wakePower:{value:0},lamps:{value:0},eye:{value:new T.Vector2()},wax:ink.wax,t:{value:0},sun:{value:sun},night:{value:0}}
+  const uniforms={deepRadius:{value:2200},tide:{value:tide},tideSpan:{value:metres},lean:{value:0},lineOut:{value:0},wakePower:{value:0},lamps:{value:0},eye:{value:new T.Vector2()},wax:ink.wax,t:{value:0},sun:{value:sun},night:{value:0}}
   // Reconstruct the world ray at the far plane. The chalk and sun are
   // still evaluated per pixel, with no tessellated sky dome or seams.
   const skyMesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,
@@ -141,6 +140,7 @@ export function shore(scene,map,ink){
   const grid=new T.PlaneGeometry(104,104,steps,steps)
   const q=grid.attributes.position,seed=random(map.terrain.seed)
   const colors=new Float32Array(q.count*3),marks=new Float32Array(q.count*3)
+  const banks=new Float32Array(q.count),paths=new Float32Array(q.count)
   const clamp=t=>Math.min(1,Math.max(0,t))
   const base=new T.Color(),sand=new T.Color(0xffd694),green=new T.Color(0x91c34c)
   const dark=new T.Color(0x428948),dry=new T.Color(0xd2ad48),ochre=new T.Color(0xc08651)
@@ -151,6 +151,7 @@ export function shore(scene,map,ink){
     const bank=shoreDistance(x,z),y=ground(x,z,bank)
     q.setXYZ(i,x,y,z)
     const path=pathDistance(x,z)
+    banks[i]=bank;paths[i]=path
     const d=.5+.25*Math.cos(.75*x+1.5*z)+.25*Math.sin(2*x-.74*z)
     const bloom=.5+.34*Math.sin(.21*x+.09*z)+.16*Math.cos(.25*z-.1*x)
     const field=clamp(1-((x-3)/22)**2-((z-30)/19)**2)
@@ -172,54 +173,115 @@ export function shore(scene,map,ink){
   grid.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   grid.computeVertexNormals()
   grid.setAttribute('stroke',new T.Float32BufferAttribute(marks,3))
-  // Keep the coastal normals and partially submerged triangles unchanged.
-  const indices=grid.index.array,dryFaces=[]
-  for(let i=0;i<indices.length;i+=3){
-    const a=indices[i],b=indices[i+1],c=indices[i+2]
-    if(q.getY(a)>=0||q.getY(b)>=0||q.getY(c)>=0)dryFaces.push(a,b,c)
+  // A patch keeps every sample along its perimeter, even at map scale.
+  // This lets adjacent patches choose different detail without skirts or
+  // cracks. Every level shares the original colours, normals and stroke UVs.
+  const patch=16,pieces=[],levels=[[],[],[]],boundary=new Uint8Array(q.count)
+  function dryFace(list,a,b,c){
+    if(q.getY(a)>=0||q.getY(b)>=0||q.getY(c)>=0)list.push(a,b,c)
   }
-  grid.setIndex(dryFaces)
-  const land=new T.Mesh(grid,[drawingMaterial(ink,'terrain')])
-  land.layers.set(1);land.receiveShadow=true;scene.add(land)
-  // Reuse vertices on a coarser interior grid. Preserve the entire outside
-  // ring, including the shoreline and every shared junction with fine cells.
-  const coarse=[],merge=new Uint8Array(q.count)
-  for(let y=0;y<steps;y+=2)for(let x=0;x<steps;x+=2){
-    const i=(y+1)*stride+x+1,u=q.getX(i),v=q.getZ(i)
-    // Preserve the shore, cliff edges and winding trail outlines at
-    // every scale. Broad areas of lawn can share a cheaper fill.
-    if(cliff(u,v)===0&&shoreDistance(u,v)>4.5&&pathDistance(u,v)>1.7)merge[i]=1
-  }
-  const interior=(x,y)=>x>=0&&x<steps&&y>=0&&y<steps&&merge[(y+1)*stride+x+1]
-  for(let y=0;y<steps;y+=2)for(let x=0;x<steps;x+=2){
-    const a=y*stride+x,b=a+stride,c=b+stride,w=2
-    if(!interior(x,y)){
-      for(let j=0;j<2;j++)for(let i=0;i<w;i++){
-        const k=a+j*stride+i,f=k+stride
-        if(Math.max(q.getY(k),q.getY(f),q.getY(k+1))>=0)coarse.push(k,f,k+1)
-        if(Math.max(q.getY(f),q.getY(f+1),q.getY(k+1))>=0)coarse.push(f,f+1,k+1)
+  function bake(start,level){
+    const list=levels[level],tiles=[],first=list.length
+    const mark=(at,size)=>{
+      if(size===1){
+        const b=at+stride
+        dryFace(list,at,b,at+1);dryFace(list,b,b+1,at+1)
+        if(level)boundary[at]=boundary[b]=boundary[at+1]=boundary[b+1]=1
+        return
       }
-      continue
+      const h=size/2,m=at+h*(stride+1),v=at+size*stride
+      // Resolve narrow paths and steep banks at higher density than lawns.
+      // Keep every intersected wet cell at native resolution in all levels.
+      const span=(q.getX(at+size)-q.getX(at)+q.getZ(v)-q.getZ(at))*.5
+      if(banks[m]<-span*1.6)return
+      const rock=cliff(q.getX(m),q.getZ(m))
+      const rough=Math.abs(q.getY(m)-(q.getY(at+size)+q.getY(v))*.5)
+      const merge=level===1?rock===0&&banks[m]>4.5&&paths[m]>1.7:
+        banks[m]>span*1.5&&rough<.12&&
+        (size===2||(!rock&&paths[m]>.95+span*.5))
+      if(!merge){
+        mark(at,h);mark(at+h,h);mark(at+h*stride,h);mark(at+h*(stride+1),h)
+        return
+      }
+      boundary[at]=boundary[v]=boundary[at+size]=boundary[v+size]=1
+      tiles.push(at,size)
     }
-    const l=interior(x-2,y),r=interior(x+2,y),t=interior(x,y-2),d=interior(x,y+2)
-    if(l&&r&&t&&d){coarse.push(a,c,a+2,c,c+2,a+2);continue}
-    // Where two cells meet a fine edge, triangulate a fan and include its
-    // midpoint. No T-junctions and no cracks when the camera approaches.
-    const fan=[a]
-    if(!l)fan.push(b)
-    fan.push(c)
-    if(!d)fan.push(c+1)
-    fan.push(c+2)
-    if(!r)fan.push(b+2)
-    fan.push(a+2)
-    if(!t)fan.push(a+1)
-    fan.push(a)
-    for(let i=1;i<fan.length;i++)coarse.push(b+1,fan[i-1],fan[i])
+    const side=1<<level
+    if(level)for(let y=0;y<=patch;y++){
+      const i=start+y*stride
+      boundary.fill(0,i,i+patch+1)
+      if(!y||y===patch)boundary.fill(1,i,i+patch+1)
+      else boundary[i]=boundary[i+patch]=1
+    }
+    for(let j=0;j<patch;j+=side)for(let i=0;i<patch;i+=side)mark(start+j*stride+i,side)
+    for(let k=0;k<tiles.length;k+=2){
+      const a=tiles[k],w=tiles[k+1],b=a+w*stride,c=b+w,d=a+w
+      const edge=[]
+      for(let i=a;i<b;i+=stride)if(boundary[i])edge.push(i)
+      for(let i=b;i<c;i++)if(boundary[i])edge.push(i)
+      for(let i=c;i>d;i-=stride)if(boundary[i])edge.push(i)
+      for(let i=d;i>a;i--)if(boundary[i])edge.push(i)
+      if(edge.length===4)list.push(a,b,d,b,c,d)
+      else{
+        // A shared edge can border several shorter cells.
+        const mid=(a+c)/2
+        for(let j=0;j<edge.length;j++)list.push(mid,edge[j],edge[(j+1)%edge.length])
+      }
+    }
+    return {start:first,count:list.length-first,materialIndex:0}
   }
-  // Share the vertex attributes. Only the index buffers differ.
-  const lean=new T.BufferGeometry().setIndex(coarse)
-  for(const [name,attribute] of Object.entries(grid.attributes))lean.setAttribute(name,attribute)
-  const fullView=terrainWindow(grid),leanView=terrainWindow(lean)
-  return {...uniforms,detail:compact=>land.geometry=compact?lean:grid,
-    cull:visible=>(land.geometry===grid?fullView:leanView)(visible)}
+  for(let j=0;j<steps;j+=patch)for(let i=0;i<steps;i+=patch){
+    const a=j*stride+i,c=a+patch*(stride+1)
+    const full=bake(a,0)
+    if(!full.count)continue
+    let lo=Infinity,hi=-Infinity
+    for(let y=0;y<=patch;y++)for(let x=0;x<=patch;x++){
+      const v=q.getY(a+y*stride+x)
+      lo=Math.min(lo,v);hi=Math.max(hi,v)
+    }
+    const dx=q.getX(c)-q.getX(a),dz=q.getZ(c)-q.getZ(a)
+    pieces.push({x:q.getX(a)+dx*.5,y:(lo+hi)*.5,z:q.getZ(a)+dz*.5,
+      r:Math.hypot(dx,dz,hi-lo)*.5+.001,runs:[full,bake(a,1),bake(a,2)],far:false})
+  }
+  const material=[drawingMaterial(ink,'terrain')]
+  const meshes=levels.map((index,l)=>{
+    const g=l?new T.BufferGeometry():grid
+    if(l)for(const [k,attr] of Object.entries(grid.attributes))g.setAttribute(k,attr)
+    g.setIndex(index)
+    return g
+  })
+  const land=new T.Mesh(grid,material),atlas=new T.Mesh(meshes[2],material)
+  for(const m of [land,atlas]){m.layers.set(1);m.receiveShadow=true;scene.add(m)}
+  atlas.visible=false
+  const pool=levels.map(()=>pieces.map(()=>({materialIndex:0})))
+  let local=0
+  function detail(compact){
+    local=compact?1:0
+    land.geometry=meshes[local]
+    land.visible=true;atlas.visible=false
+  }
+  function cull(visible,eye){
+    const near=land.geometry.groups,far=atlas.geometry.groups
+    near.length=far.length=0
+    // Bring the simpler open-water wash in from the horizon as the lens
+    // rises. Do not toggle every deep-water pixel at a single altitude.
+    uniforms.deepRadius.value=eye?Math.max(0,150-2*eye.y):2200
+    for(const tile of pieces){
+      const {x,y,z,r}=tile
+      if(!visible(x,y,z,r))continue
+      const radius=(local?18:32)+r+(tile.far?0:3)
+      tile.far=!!eye&&(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2>radius*radius
+      const level=tile.far?2:local,groups=tile.far?far:near
+      const {start,count}=tile.runs[level]
+      if(!count)continue
+      const last=groups[groups.length-1]
+      if(last&&last.start+last.count===start)last.count+=count
+      else{
+        const run=pool[level][groups.length]
+        run.start=start;run.count=count;groups.push(run)
+      }
+    }
+    land.visible=!!near.length;atlas.visible=!!far.length
+  }
+  return {...uniforms,detail,cull}
 }

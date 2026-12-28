@@ -185,7 +185,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const plants=foliage.map(instanceWindow),stones=batch(scene,'step',road,false).map(instanceWindow)
   const wild=plantIsland({map,book,scene,batch,place,geometryFor,touch})
   const roots=[...trees.flat(),light,house,...stacks]
-  const silhouette=roots.map(o=>[o,o.geometry,geometryFor(o.geometry,true)])
+  const silhouette=roots.map(o=>[o,o.geometry,geometryFor(o.geometry,true),geometryFor(o.geometry,'far')])
   const lastView=new T.Matrix4()
   let density=1,frustumDirty=true
   // The pose solver owns one logical base per plot. Present like bases in
@@ -238,7 +238,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec(),headOffset=vec(0,.95,0)
   const cameraState={angle:0,zoom:1,scale:1,quality:'auto',reduced:false}
   const renderStats={frames:0,ratio:0,target:budget.target}
-  let priorAngle,priorZoom,priorX,priorZ,orbiting=false
+  let priorAngle,priorZoom,priorX,priorZ,orbiting=false,zooming=false
   let festival=false,prevSteps=0,t=0,active=false,soak=2,castHold=0
   function resize(){
     const w=innerWidth,h=innerHeight
@@ -362,15 +362,18 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     const span=Math.min(delta,.25)
     const alpha=snap?1:1-Math.exp(-span*(menu||ending?2.65:orbit?9.4:5.7))
     const lift=orbit&&!snap?1-Math.exp(-span*5.7):alpha
+    // Apply the hill correction before interpolating towards the desired pose.
+    // Otherwise a lifted lens continually eases back into the hill.
+    const follow=mode==='play'&&!castHold
+    if(follow)clearGround(camPos,s,y,ground)
     const eyeY=camera.position.y,focusY=focus.y
     camera.position.lerp(camPos,alpha);focus.lerp(cameraTarget,alpha)
     camera.position.y=eyeY+(camPos.y-eyeY)*lift
     focus.y=focusY+(cameraTarget.y-focusY)*lift
-    if(!menu&&!ending&&!castHold)clearGround(camPos,s,y,ground)
     const settled=camera.position.distanceToSquared(camPos)<1e-9&&focus.distanceToSquared(cameraTarget)<1e-9
     if(settled){camera.position.copy(camPos);focus.copy(cameraTarget)}
     // Clear hilltops on a descending approach, without lifting the subject.
-    if(!menu&&!ending&&!castHold)clearGround(camera.position,s,y,ground)
+    if(follow&&!settled)clearGround(camera.position,s,y,ground)
     camera.lookAt(focus);active=true
     const distanceToEye=camera.position.distanceTo(focus)
     const overview=smooth(30,100,distanceToEye)
@@ -388,10 +391,10 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       m.userData.span??=m.scale.x
       m.scale.setScalar(m.userData.span*cloudScale)
     }
-    for(const [m,fine,coarse] of silhouette){
+    for(const [m,fine,coarse,far] of silhouette){
       const d=m.position.distanceToSquared(camera.position)
       const limit=budget.compact?nearRing:middleRing
-      m.geometry=d>limit*limit?coarse:fine
+      m.geometry=d>limit*limit?far:budget.compact?coarse:fine
     }
     ink.finish.value.z=overview
     ink.player.value.copy(farmer.position)
@@ -454,13 +457,19 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       lastView.copy(camera.matrixWorld)
       frustumDirty=renderStats.shadow
       const visible=visibleSphere(camera)
-      env.cull(visible)
+      env.cull(visible,camera.position)
       wild.clip(visible,camera.position,budget.compact,distanceToEye,renderStats.shadow)
       const plantsNear=distanceToEye<book.performance.rings[2]
       for(const cull of plants)cull(visible,plantsNear?density:0)
       for(const cull of stones)cull(visible)
     }
-    renderStats.motion=(walking?1:0)|(orbit&&priorAngle!==undefined&&a!==priorAngle?2:0)
+    // Include damping after the final wheel event. The lens can still be
+    // moving for several presents after a pinch or a map button release.
+    if(zoom!==priorZoom&&priorZoom!==undefined)zooming=true
+    if(!follow||lens.flight)zooming=false
+    const turning=priorAngle!==undefined&&a!==priorAngle
+    renderStats.motion=(walking?1:0)|(turning?2:0)|(zooming?4:0)
+    if(settled||Math.abs(distanceToEye-camPos.distanceTo(cameraTarget))<.015)zooming=false
     priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
     const still=!millMoving&&!towerMoving&&oldFold===ink.fold.value&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003

@@ -9,6 +9,7 @@ export function sculpt({family,variant:v,seed}){
     return wildSculpt({family,variant:v,seed})
   const pieces=[],rand=random(seed+v*333),pick=a=>a[Math.floor(rand()*a.length)]
   const add=(kind,c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>pieces.push([kind,c,x,y,z,w,h,d,rx,ry,rz])
+  const distant=[]
   const box=(...a)=>add('box',...a),ball=(...a)=>add('oval',...a),rock=(...a)=>add('stone',...a)
   const tub=(c,x,y,z,r,h,t=r,rx=0,ry=0,rz=0)=>add('round',c,x,y,z,r,h,t,rx,ry,rz)
   const rod=(color,a,b,w)=>pieces.push(['beam',color,...a,...b,w])
@@ -116,6 +117,8 @@ export function sculpt({family,variant:v,seed}){
   if(family==='palm'){
     let h=3.45+rand()*.6,bend=.56+rand()*.7
     const at=t=>[bend*t*t,h*t,.18*sin(t*PI)]
+    // Reuse the same bent centreline for the distant trunk.
+    for(let i=0;i<4;i++)distant.push(['beam',i%2?0x9a5436:0xb66e3f,...at(i/4),...at((i+1)/4),.23-i*.024])
     for(let i=0;i<15;i++){
       const [x,y,z]=at((i+.5)/15),r=.225-.094*i/15
       tub(i%3===1?0x9a5436:0xb66e3f,x,y,z,r,h/15+.05,r+.028,0,0,-Math.atan((2*i+1)*bend/15/h))
@@ -824,10 +827,25 @@ export function sculpt({family,variant:v,seed}){
   }
   if(family==='ray')tub(0xffe69e,0,0,0,3.2,21,.13)
   if(family==='lamp')bulb(0,0,0)
-  return {geometry:{family,variant:v,pieces}}
+  if(family==='palm'||family==='fan'){
+    for(const p of pieces)if(p[0]==='frond'||p[0]==='beam'&&family==='fan')distant.push(p)
+  }
+  if(family==='coconuts'){
+    // A narrow stem still joins each distant coconut to the crown.
+    for(const p of pieces){
+      if(p[0]==='oval')distant.push(p)
+      if(p[0]==='beam'){
+        const [,c,x,y,z,a,b,d]=p
+        distant.push(['quad',c,x-.036,y,z,x+.036,y,z,a,b,d,a,b,d])
+      }
+    }
+  }
+  // Keep the two main rock masses, shoulder and sunlit cap.
+  if(family==='boulder')distant.push(...pieces.slice(0,4))
+  return {geometry:{family,variant:v,pieces,...(distant.length?{distant}:{})}}
 }
 export const atelier=[op('atelier.sculpt',{family:'string',variant:'integer',seed:'integer'},{geometry:'geometry'},sculpt),
   op('atelier.inspect',{geometry:'geometry'},{asset:'geometry'},({geometry})=>{
-    if(!geometry.pieces.length||geometry.pieces.some(p=>p.slice(1).some(n=>!Number.isFinite(n))))throw Error('Invalid model '+geometry.family)
+    if(!geometry.pieces.length||[geometry.pieces,geometry.distant].some(list=>list?.some(p=>p.slice(1).some(n=>!Number.isFinite(n)))))throw Error('Invalid model '+geometry.family)
     return {asset:geometry}
   })]

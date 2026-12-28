@@ -56,7 +56,7 @@ async function boot(){
     const sample=meter.report(),stats=view.renderStats
     const rate=sample?sample.fps.toFixed(1)+' fps · '+sample.p95.toFixed(1)+' ms at the 95th percentile over '+sample.count+' frame intervals.':'Walk around, then open Settings again.'
     const detail=sample?'<p>Scene '+stats.worldWidth+' × '+stats.worldHeight+' · '+stats.detail+' · '+stats.calls+' draws on the last frame.</p>':''
-    const travel=['Walking','Turning','Walking and turning'].map((label,i)=>{
+    const travel=['Walking','Turning','Walking and turning','Zooming'].map((label,i)=>{
       const m=meter.report(i+1)
       return m?'<p>'+label+' · '+m.fps.toFixed(1)+' fps · p95 '+m.p95.toFixed(1)+' ms · '+m.count+' intervals</p>':''
     }).join('')
@@ -81,21 +81,27 @@ async function boot(){
   }
   const closer=el('closer'),farther=el('farther')
   const {closest,walk,explore,overview,framing,nextZoom,wheelZoom,cameraGesture}=zoomControls(game.book.camera)
-  let frameTimer,previousView=walk
+  let frameTimer,previousView=walk,lastMap,lastMin
   function setZoom(scale,silent=false){
     if(mode!=='play'||api.read().cast)return
     if(!silent)cs.intro=false
     cs.zoom=scale
     const map=scale===overview
-    atlas.setAttribute('aria-pressed',String(map))
-    atlas.title=map?'Return to the path (M)':'Island map (M)'
-    closer.setAttribute('aria-disabled',String(scale===closest))
-    farther.setAttribute('aria-disabled',String(map))
+    if(lastMap!==map){
+      lastMap=map
+      atlas.setAttribute('aria-pressed',String(map))
+      atlas.title=map?'Return to the path (M)':'Island map (M)'
+      farther.setAttribute('aria-disabled',String(map))
+    }
+    if(lastMin!==(scale===closest)){
+      lastMin=scale===closest
+      closer.setAttribute('aria-disabled',String(lastMin))
+    }
     if(scale<=explore)previousView=scale
     if(silent)return
     const label=framing(scale)
     if(readout.textContent!==label)readout.textContent=label
-    readout.hidden=false
+    if(readout.hidden)readout.hidden=false
     clearTimeout(frameTimer)
     frameTimer=setTimeout(()=>{readout.hidden=true},950)
   }
@@ -104,13 +110,17 @@ async function boot(){
   farther.onclick=()=>setZoom(nextZoom(cs.zoom,true))
   atlas.onclick=mapView
   const gesture=cameraGesture(cs,setZoom)
+  let lastPin
   function showPosition(){
     const pin=cs.pin
     if(here.hidden===!!pin){
       here.hidden=!pin
       el('hud').classList.toggle('chart',!!pin)
     }
-    if(pin)here.style.transform='translate3d('+pin.x+'px,'+pin.y+'px,0)'
+    if(pin){
+      const move='translate3d('+pin.x.toFixed(2)+'px,'+pin.y.toFixed(2)+'px,0)'
+      if(move!==lastPin){here.style.transform=move;lastPin=move}
+    }
   }
   function toast(text,time=2.5,announceOnly=false){
     // A bite already lights the ticket and changes the journal. Keep the

@@ -88,3 +88,60 @@ export function instanceWindow({m,total}){
     if(dirty){attr.clearUpdateRanges();attr.addUpdateRange(0,end*16);attr.needsUpdate=true}
   }
 }
+
+// Stable instance slots for the near and distant meshes. A change to one
+// stand never re-uploads the entire island. Hysteresis belongs to each
+// planting, so small camera movements cannot switch a whole grove at once.
+export function splitWindow({m,total},remote,pad=0){
+  const source=m.instanceMatrix.array.slice()
+  const centers=new Float32Array(total*4),far=new Uint8Array(total)
+  m.geometry.computeBoundingSphere()
+  const {center,radius}=m.geometry.boundingSphere
+  for(let i=0;i<total;i++){
+    const j=i*16,k=i*4
+    for(let t=0;t<3;t++)centers[k+t]=source[j+12+t]+source[j+t]*center.x+source[j+t+4]*center.y+source[j+t+8]*center.z
+    centers[k+3]=(radius+.18)*Math.hypot(source[j],source[j+1],source[j+2])+pad
+  }
+  function stream(mesh){
+    mesh.frustumCulled=false
+    const slot=new Int32Array(total).fill(-1),attr=mesh.instanceMatrix
+    let first=total,last=0,end=0
+    return {
+      add(i){
+        if(slot[end]!==i){
+          slot[end]=i
+          if(first>end)first=end
+          last=end+1
+          for(let k=0;k<16;k++)attr.array[end*16+k]=source[i*16+k]
+        }
+        end++
+      },
+      finish(){
+        mesh.visible=end>0;mesh.count=end
+        if(last>first){
+          attr.clearUpdateRanges()
+          attr.addUpdateRange(first*16,(last-first)*16)
+          attr.needsUpdate=true
+        }
+        first=total;end=last=0
+      }
+    }
+  }
+  const close=stream(m),distant=stream(remote)
+  return (visible,eye,ring,limit,density,all)=>{
+    const count=Math.ceil(total*density)
+    for(let i=0;i<count;i++){
+      const k=i*4,x=centers[k],y=centers[k+1],z=centers[k+2],r=centers[k+3]
+      if(!all&&!visible(x,y,z,r))continue
+      const square=(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2
+      if(square>(limit+r)**2)continue
+      const cut=ring*(far[i]?.94:1.06)+r
+      const away=square>cut*cut
+      far[i]=+away
+      if(away)distant.add(i)
+      else close.add(i)
+    }
+    close.finish()
+    distant.finish()
+  }
+}

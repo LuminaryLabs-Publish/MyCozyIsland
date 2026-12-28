@@ -29,7 +29,7 @@ with sync_playwright() as p:
             route.fulfill(response=response,body=original.replace(hook,hook+"""
   const submit=view.draw
   window.sampleLog=[]
-  window.routeTime=0;window.drive=""
+  window.routeTime=0;window.drive="";window.began=0
   // Browser event to first matching submitted pose. Excludes device and scanout latency.
   window.responses=[]
   const waiting=new Map()
@@ -40,8 +40,16 @@ with sync_playwright() as p:
   addEventListener('keyup',e=>waiting.delete(e.key),true)
   view.draw=(...args)=>{
     const at=performance.now()
+    // Issue wheel events through the normal input handler. Traverse close-up,
+    // the map and back on a real six-second cycle, independent of draw rate.
+    if(window.drive==='zoom'||window.drive==='tour'){
+      const phase=(at-window.began)*Math.PI/3000
+      const scale=.42*Math.pow(7/.42,.5-.55*Math.cos(phase))
+      canvas.dispatchEvent(new WheelEvent('wheel',{deltaY:Math.log(scale/cs.zoom)/.0026,cancelable:true}))
+    }
+    const submitting=performance.now()
     submit(...args)
-    const elapsed=performance.now()-at
+    const elapsed=performance.now()-submitting
     const state=api.read()
     for(const [key,event] of waiting){
       if(key==='q'?cs.angle!==event.yaw:args[0].steps!==event.steps){
@@ -49,7 +57,7 @@ with sync_playwright() as p:
         waiting.delete(key)
       }
     }
-    if(!window.warming)window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,mode:args[1],clock:state.time,distance:state.steps,yaw:cs.angle})
+    if(!window.warming)window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,mode:args[1],clock:state.time,distance:state.steps,yaw:cs.angle,eye:view.renderStats.distance,zoom:cs.zoom})
     if(window.drive==='walk'){
       const left=(state.time-window.routeTime)%2.4>=1.2
       held.delete(left?'KeyD':'KeyA');held.delete(left?'d':'a');held.add(left?'KeyA':'KeyD');held.add(left?'a':'d')
@@ -68,7 +76,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(8500 if quality=='auto' else 1800)
         if os.getenv('ISLAND_NATIVE')=='1':
             assert not any(k in renderer.lower() for k in ('swiftshader','llvmpipe','software','softpipe')),renderer
-        scenes=os.getenv('SCENES','walk orbit combined').split()
+        scenes=os.getenv('SCENES','walk orbit combined zoom').split()
         for run in range(runs*(2 if hold else 1)):
           if hold and run==runs:
             page.evaluate("window.warming=true;sampleLog.length=0")
@@ -79,10 +87,10 @@ with sync_playwright() as p:
             page.keyboard.up('q')
             page.evaluate("window.warming=false")
           for scenario in scenes:
-            assert scenario in ['garden','walk','orbit','combined']
-            page.evaluate("s=>{window.routeTime=sampleLog.at(-1)?.clock||0;window.drive=s;window.responses=[]}",scenario)
-            if scenario in ('orbit','combined'):page.keyboard.down('q')
-            if scenario=='combined':page.keyboard.down('w')
+            assert scenario in ['garden','walk','orbit','combined','zoom','tour']
+            page.evaluate("s=>{window.routeTime=sampleLog.at(-1)?.clock||0;window.drive=s;window.began=performance.now();window.responses=[]}",scenario)
+            if scenario in ('orbit','combined','tour'):page.keyboard.down('q')
+            if scenario in ('combined','tour'):page.keyboard.down('w')
             if scenario=='walk':page.keyboard.down('d')
             page.wait_for_timeout(650)
             page.evaluate('sampleLog.length=0')
@@ -93,8 +101,13 @@ with sync_playwright() as p:
             for k in 'adwq':page.keyboard.up(k)
             travelled=samples[-1]['distance']-samples[0]['distance']
             turn=abs(samples[-1]['yaw']-samples[0]['yaw'])
-            if scenario in ('walk','combined'):assert travelled>1,travelled
-            if scenario in ('orbit','combined'):assert turn>.5,turn
+            if scenario in ('walk','combined','tour'):assert travelled>1,travelled
+            if scenario in ('orbit','combined','tour'):assert turn>.5,turn
+            eyes=[s['eye'] for s in samples]
+            scales=[s['zoom'] for s in samples]
+            if scenario in ('zoom','tour'):
+                assert min(scales)<.8 and max(scales)>6.3 and max(eyes)-min(eyes)>45,(min(scales),max(scales),min(eyes),max(eyes))
+                page.keyboard.press('0')
             times=[b['at']-a['at'] for a,b in zip(samples,samples[1:])]
             assert not errors and all(x['mode']=='play' for x in samples),errors
             ordered=sorted(times)
@@ -107,7 +120,7 @@ with sync_playwright() as p:
             end=samples[-1]
             print(json.dumps(dict(device=name,browser=browser.browser_type.name,version=browser.version,
                 run=run%runs+1,afterSustain=run>=runs,viewport=[w,h,dpr],renderer=renderer,quality=quality,scene=scenario,
-                n=len(times),seconds=round(sum(times)/1000,2),fps=round(1000/statistics.mean(times),2),
+                eyeRange=[round(min(eyes),2),round(max(eyes),2)],zoomRange=[round(min(scales),3),round(max(scales),3)],n=len(times),seconds=round(sum(times)/1000,2),fps=round(1000/statistics.mean(times),2),
                 median=round(statistics.median(times),2),p95=round(p95,2),p99=round(p99,2),over1_5Periods=over,firstSubmit=response,submitMs=avg('submitMs'),
                 metres=round(travelled,2),yaw=round(turn,2),shadowPct=round(100*avg('shadow')),triangles=avg('triangles'),calls=avg('calls'),last=[end['width'],end['height'],end['detail']],
                 target=end.get('target'),retained=round(sum(bool(r.get('retained')) for r in samples)/len(samples),3),world=[end.get('worldWidth'),end.get('worldHeight')],textures=end['textures'],geometries=end['geometries'])),flush=True)

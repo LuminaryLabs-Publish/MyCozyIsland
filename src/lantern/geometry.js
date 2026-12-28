@@ -36,8 +36,14 @@ const templates=new Map()
 function form(key){
   if(templates.has(key))return new T.BufferGeometry().copy(templates.get(key))
   let geo
-  // Tiny repeated petals keep the same five-sided outline with one ring.
-  if(key==='floret')geo=new T.SphereGeometry(1,5,2).scale(.866,1,.866)
+  // Preserve the exact icosahedral outline of a distant crown. Use a
+  // radial normal at each shared corner instead of 60 face corners.
+  if(key==='crown'){
+    geo=new T.IcosahedronGeometry(1,0)
+    geo.attributes.normal.array.set(geo.attributes.position.array)
+  }
+  else if(key==='silhouette')geo=new T.SphereGeometry(1,5,2)
+  else if(key==='floret')geo=new T.SphereGeometry(1,5,2).scale(.866,1,.866)
   else if(key==='crumb'){
     // Five angular facets along each hemisphere of an Eco soil crumb.
     geo=new T.SphereGeometry(1,5,2).toNonIndexed()
@@ -58,7 +64,7 @@ import {createAssetDescriptor,createMaterialDescriptor,sceneInstance,sceneSort} 
 import * as T from './vendor/view.js'
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 function frond([kind,c,x,y,z,a,l,w,rise,cuts],small,eco){
-  const pts=[],indices=[],n=cuts?(eco?12:24):small?(eco?2:3):(eco?4:7)
+  const pts=[],indices=[],n=eco==='far'?(cuts?5:2):cuts?(eco?12:24):small?(eco?2:3):(eco?4:7)
   const vein=kind==='vein',ca=Math.cos(a),sa=Math.sin(a)
   function at(t,s){
     const arc=Math.sin(Math.PI*t)
@@ -90,7 +96,9 @@ function frond([kind,c,x,y,z,a,l,w,rise,cuts],small,eco){
 }
 export function assemble(asset,eco=false){
   const groups=[]
-  for(const [partIndex,p] of asset.pieces.entries()){
+  const far=eco==='far'
+  const pieces=far?asset.distant:asset.pieces
+  for(const [partIndex,p] of pieces.entries()){
     if(eco&&p[15])continue
     const [kind,c,x,y,z,w,h,d,rx,ry,rz]=p
     let g
@@ -101,21 +109,25 @@ export function assemble(asset,eco=false){
     }else if(kind==='frond'||kind==='vein')g=frond(p,asset.family==='grass'||asset.family==='flowers',eco)
     else if(kind==='beam'){
       const diff=vec(w-x,h-y,d-z)
-      g=form(rx<.015||eco&&rx<.04?'pin':'spar').scale(rx,diff.length()+.015,rx)
+      g=form(far||rx<.015||eco&&rx<.04?'pin':'spar').scale(rx,diff.length()+.015,rx)
       g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),diff.normalize()))
       g.translate((x+w)/2,(y+h)/2,(z+d)/2)
     }else{
       if(kind==='box')g=form('box').scale(w,h,d)
       if(kind==='oval'){
         const flower=asset.family==='flowers'
-        const key=flower&&eco?'floret':flower||eco||Math.max(w,h,d)<.058?'petal':'oval'
+        const key=far?'silhouette':flower&&eco?'floret':flower||eco||Math.max(w,h,d)<.058?'petal':'oval'
         g=form(key)
         // Align the low-poly poles down each scallop rib so the fine tips
         // retain their length and a turn cannot invert the highlight.
         if(eco&&asset.family==='shell'&&d>2*w)g.rotateX(Math.PI/2)
         g.scale(w,h,d)
       }
-      if(kind==='stone')g=(eco&&asset.family==='bed'&&w<.1?form('crumb'):new T.IcosahedronGeometry(1,0)).scale(w,h,d)
+      if(kind==='stone'){
+        if(far)g=form(asset.family==='banyan'?'crown':'silhouette')
+        else g=eco&&asset.family==='bed'&&w<.1?form('crumb'):new T.IcosahedronGeometry(1,0)
+        g.scale(w,h,d)
+      }
       if(kind==='round'){
         const r=Math.max(w,d)
         const sides=eco?(r<.04?4:h<.05?6:7):(r<.095?9:16)
@@ -124,7 +136,9 @@ export function assemble(asset,eco=false){
       g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z)
     }
     if(!g.index||kind==='round')indexPart(g)
-    markPart(g,kind==='vein'?['frond',...p.slice(1)]:p,asset,partIndex)
+    // Retained leaf and fruit panels retain their original ink phase.
+    const original=far?asset.pieces.indexOf(p):partIndex
+    markPart(g,kind==='vein'?['frond',...p.slice(1)]:p,asset,original<0?partIndex:original)
     g.deleteAttribute('uv')
     const colors=new Float32Array(g.attributes.position.count*3),col=new T.Color(c),pos=g.attributes.position
     for(let i=0;i<pos.count;i++){
@@ -149,7 +163,7 @@ export function assemble(asset,eco=false){
   return geo
 }
 export async function library(engine,source){
-  const compact=new Map(),full=new Map()
+  const compact=new Map(),full=new Map(),distant=new Map()
   const assets={},session=engine.n.sequence.prepare(source)
   const types={mill:1,sails:1,stall:1,umbrella:1,sign:1,fan:3,
     banyan:4,shrub:3,reeds:2,lily:2,blossom:3,butterfly:2,cottage:1,lighthouse:1,boat:1,farmer:1,arm:1,leg:1,pier:1,cloud:3,gull:1,
@@ -171,6 +185,11 @@ export async function library(engine,source){
       const geo=assemble(asset)
       geo.name=descriptor.id;geo.userData.asset=descriptor
       assets[type].push(geo)
+      if(asset.distant){
+        const far=assemble(asset,'far')
+        far.name=descriptor.id+'-far';far.userData.asset=descriptor
+        distant.set(geo,far)
+      }
       // Derive both profiles from the same accepted factory result. Only
       // background and repeating meshes change. Tools and crops stay intact.
       if(['fan','banyan','shrub','reeds','lily','blossom','butterfly','palm','coconuts','cloud','shell','pier','gull','grass','flowers','bed','cottage','lighthouse'].includes(type)){
@@ -209,6 +228,9 @@ export async function library(engine,source){
       if(g)node.geometry=g
     })
   }
-  const geometryFor=(asset,eco)=>eco?compact.get(asset)??asset:asset
+  const geometryFor=(asset,eco)=>{
+    if(eco==='far'&&distant.has(asset))return distant.get(asset)
+    return eco?compact.get(asset)??asset:asset
+  }
   return {assets,mesh,batch,breeze,ink,detail,geometryFor}
 }

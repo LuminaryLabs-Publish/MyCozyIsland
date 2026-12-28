@@ -120,3 +120,12 @@ for(const [x,z] of [[1.5,2],[13.2,1.5],[-10.1,2],[8.3,-5.4]]){
 assert.equal(pickIsland(set,{x:30,y:6,z:8},{x:0,y:-1,z:0},{}),null)
 assert.equal(pickIsland(set,{x:0,y:3,z:0},{x:0,y:1,z:0},{}),null)
 console.log('Shore, ground, pier, sea and sky tap tests passed')
+
+history.clear()
+history.record(0)
+for(let i=1;i<=7;i++)history.record(i*16,i)
+assert.equal(history.report(1).count,2)
+assert.equal(history.report(2).count,2)
+assert.equal(history.report(3).count,2)
+assert.equal(history.report(4).count,4)
+console.log('Zoom measurement includes simultaneous input, preserves walk and orbit histories')

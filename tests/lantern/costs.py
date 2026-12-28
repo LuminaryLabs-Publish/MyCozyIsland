@@ -22,7 +22,7 @@ with sync_playwright() as p:
     def stages(route):
         r=route.fetch()
         body=r.text()
-        target='const press=printingPress(renderer,camera)'
+        target='const press=printingPress(renderer,camera,illustration)'
         assert target in body
         route.fulfill(response=r,body=body.replace(target,target+"""
   const gl=renderer.getContext(),read=new Uint8Array(4)

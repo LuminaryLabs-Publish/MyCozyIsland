@@ -10,6 +10,15 @@ const around=(n,fn,phase=0)=>{for(let i=0;i<n;i++)fn(phase+turn*i/n,i)}
 
 export function wildSculpt({family,variant:v,seed}){
   const pieces=[],rand=random(seed+v*1063+family.length*7)
+  // Keep the distant shapes in the same factory receipt. Capture anchors
+  // while sculpting so no lower tier rolls a new branch, colour or flower.
+  const distant=[]
+  function silhouette(fn){
+    const i=pieces.length
+    fn()
+    for(let j=i;j<pieces.length;j++)distant.push(pieces[j])
+    pieces.length=i
+  }
   let micro=false
   function add(part){
     if(micro){
@@ -36,6 +45,13 @@ export function wildSculpt({family,variant:v,seed}){
       const edge=r*(petals>5?.35:.466)
       quad(i%3===1?inside:c,base,move(mid,p+PI/2,edge),move(base,p,r,r*.26),move(mid,p-PI/2,edge))
     },a)
+    // Preserve every flower centre and hue at the scale of a pencil mark.
+    if(family==='shrub'||family==='blossom'){
+      silhouette(()=>{
+        const tip=move(base,0,0,r*.57),rim=i=>move(base,a+turn*i/4,r,r*.16)
+        for(let i=0;i<4;i++)quad(i===1?inside:c,tip,rim(i+1),rim(i))
+      })
+    }
     const dot=[base[0],base[1]+r*.22,base[2]]
     quad(sun,...[0,3,2,1].map(k=>move(dot,k*PI/2+a,r*.37)))
     detail(()=>{
@@ -69,6 +85,11 @@ export function wildSculpt({family,variant:v,seed}){
     const fork=move(trunk,phase+.39,.214,1.21*scale)
     const elbow=move(fork,phase+3.56,.36,.737*scale)
     const head=move(elbow,phase+4.28,.333,1.96*scale)
+    silhouette(()=>{
+      taper([0,-.094,0],fork,.385,.225,bark,4,phase)
+      taper(fork,elbow,.225,.19,bark,4,phase)
+      taper(elbow,head,.19,.105,bark,4,phase)
+    })
     taper([0,-.094,0],trunk,.419,.285,bark,7,phase)
     taper(trunk,fork,.285,.215,bark,7,phase)
     taper(fork,elbow,.215,.186,bark,7,phase)
@@ -88,6 +109,7 @@ export function wildSculpt({family,variant:v,seed}){
       const bend=move(node,a,span*.66,.603*scale)
       const bough=move(bend,a+.28,span*.37,.74*scale)
       const size=.87+rand()*.25
+      silhouette(()=>taper(node,bough,.147,.09,bark,3))
       taper(node,bend,.163,.118,bark)
       taper(bend,bough,.118,.079,bark)
       facet(i%2?green:under,bough,1.19*size,.91*size,1.12*size,a)
@@ -137,6 +159,7 @@ export function wildSculpt({family,variant:v,seed}){
       const top=move(bud,a,.058,.372+rand()*.111)
       if(i%2===0){
         // The stem joins the bloom even when the twig detail is absent.
+        silhouette(()=>quad(jade,move(bud,a+.7,.024),move(bud,a+3.84,.024),top))
         taper(bud,top,.015,.011,jade,3)
         flower(top,a,.143,colours[v],v===1?peach:chalk)
       }
@@ -186,6 +209,10 @@ export function wildSculpt({family,variant:v,seed}){
     around(3,(a,i)=>{
       const base=move([0,-.025,0],a,.098)
       const bud=move(base,a,.114,.324+.123*i+rand()*.072)
+      silhouette(()=>{
+        quad(deep,move(base,a+.82,.035),move(base,a+3.96,.035),bud)
+        leaf(fern,base,a,.26,.179,.067,.061)
+      })
       taper(base,bud,.011,.008,deep,3)
       leaf(fern,base,a,.26,.179,.067,.061)
       leaf(jade,base,a+2.3,.203,.149,.086,.087)
@@ -215,5 +242,8 @@ export function wildSculpt({family,variant:v,seed}){
     }
   }
   if(!pieces.length)throw Error('Unknown landscape model '+family)
-  return {geometry:{family,variant:v,pieces}}
+  if(family==='banyan'||family==='shrub'){
+    for(const p of pieces)if(p[0]==='stone'&&!p[15])distant.push(p)
+  }
+  return {geometry:{family,variant:v,pieces,...(distant.length?{distant}:{})}}
 }

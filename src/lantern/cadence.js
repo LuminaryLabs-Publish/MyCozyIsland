@@ -96,7 +96,7 @@ export function frameHistory(){
     report(motion){
       if(!count)return null
       const all=values.subarray(0,count)
-      const sorted=(motion===undefined?all.slice():all.filter((_,i)=>kinds[i]===motion)).sort()
+      const sorted=(motion===undefined?all.slice():all.filter((_,i)=>motion===4?!!(kinds[i]&4):(kinds[i]&3)===motion)).sort()
       const n=sorted.length
       if(!n)return null
       const ms=sorted.reduce((a,b)=>a+b,0)

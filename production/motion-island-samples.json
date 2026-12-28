@@ -1,0 +1,2298 @@
+{
+  "beforeCommit": "34b2c4fe6098c43974bb7890c9474d3d5b121d27",
+  "releaseCommit": "ba2f0215c8eb1c52730fca2e80fdef13adbc1f63",
+  "hardwareAcceptance": false,
+  "scope": "Chromium, Automatic quality, headless WebGL 2, CPU rendering. Mobile is a touch viewport. One run per route and renderer.",
+  "metrics": "Intervals between game draws, milliseconds. FPS uses the full sampled interval. n counts intervals. Triangle and draw counts are per-frame means. firstSubmit ends at browser submission. No physical input or scanout timing.",
+  "beforeSwiftShader": [
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "walk",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 20,
+      "seconds": 5.74,
+      "fps": 3.48,
+      "median": 262.4,
+      "p95": 520.1,
+      "p99": 800.3,
+      "over1_5Periods": 20,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 11.4
+        }
+      ],
+      "submitMs": 5.27,
+      "metres": 19.87,
+      "yaw": 0,
+      "shadowPct": 0,
+      "triangles": 131602.81,
+      "calls": 98.71,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 76
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "orbit",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 50,
+      "seconds": 7.96,
+      "fps": 6.28,
+      "median": 179.45,
+      "p95": 294.9,
+      "p99": 430.5,
+      "over1_5Periods": 37,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 676.4
+        }
+      ],
+      "submitMs": 3.52,
+      "metres": 0.0,
+      "yaw": 14.06,
+      "shadowPct": 0,
+      "triangles": 108365.02,
+      "calls": 81.12,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 78
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "combined",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 33,
+      "seconds": 4.87,
+      "fps": 6.77,
+      "median": 139.1,
+      "p95": 453.7,
+      "p99": 541.7,
+      "over1_5Periods": 24,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 64.7
+        },
+        {
+          "key": "w",
+          "ms": 59.3
+        }
+      ],
+      "submitMs": 4.4,
+      "metres": 18.6,
+      "yaw": 7.85,
+      "shadowPct": 0,
+      "triangles": 103679.74,
+      "calls": 79.71,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 78
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "zoom",
+      "eyeRange": [
+        4.26,
+        139.96
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 47,
+      "seconds": 7.82,
+      "fps": 6.01,
+      "median": 140.0,
+      "p95": 384.8,
+      "p99": 1091.6,
+      "over1_5Periods": 37,
+      "firstSubmit": [],
+      "submitMs": 2.68,
+      "metres": 0.0,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 122725.33,
+      "calls": 81.71,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 78
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "tour",
+      "eyeRange": [
+        4.21,
+        138.57
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 43,
+      "seconds": 7.26,
+      "fps": 5.92,
+      "median": 121.2,
+      "p95": 536.5,
+      "p99": 837.4,
+      "over1_5Periods": 28,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 52
+        },
+        {
+          "key": "w",
+          "ms": 46.7
+        }
+      ],
+      "submitMs": 1.91,
+      "metres": 21.98,
+      "yaw": 9.28,
+      "shadowPct": 0,
+      "triangles": 146097.91,
+      "calls": 89.48,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 79
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "walk",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 85,
+      "seconds": 7.82,
+      "fps": 10.87,
+      "median": 87.3,
+      "p95": 155.1,
+      "p99": 520.9,
+      "over1_5Periods": 71,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 32.4
+        }
+      ],
+      "submitMs": 2.29,
+      "metres": 33.97,
+      "yaw": 0,
+      "shadowPct": 0,
+      "triangles": 72069.97,
+      "calls": 72.93,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 69
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "orbit",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 92,
+      "seconds": 7.95,
+      "fps": 11.58,
+      "median": 85.9,
+      "p95": 133.7,
+      "p99": 173.5,
+      "over1_5Periods": 85,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 145.6
+        }
+      ],
+      "submitMs": 2.13,
+      "metres": 0.0,
+      "yaw": 15.1,
+      "shadowPct": 0,
+      "triangles": 53004.78,
+      "calls": 55.03,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 73
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "combined",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 63,
+      "seconds": 6.33,
+      "fps": 9.95,
+      "median": 33.5,
+      "p95": 496.7,
+      "p99": 1236.1,
+      "over1_5Periods": 12,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 41.3
+        },
+        {
+          "key": "w",
+          "ms": 39.3
+        }
+      ],
+      "submitMs": 2.79,
+      "metres": 16.02,
+      "yaw": 6.78,
+      "shadowPct": 0,
+      "triangles": 66486.38,
+      "calls": 64.92,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 73
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "zoom",
+      "eyeRange": [
+        5.08,
+        303.47
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 77,
+      "seconds": 7.86,
+      "fps": 9.79,
+      "median": 71.2,
+      "p95": 468.3,
+      "p99": 591.3,
+      "over1_5Periods": 46,
+      "firstSubmit": [],
+      "submitMs": 1.9,
+      "metres": 0.0,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 86711.97,
+      "calls": 67.51,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 73
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "tour",
+      "eyeRange": [
+        5.69,
+        298.93
+      ],
+      "zoomRange": [
+        0.454,
+        7
+      ],
+      "n": 64,
+      "seconds": 7.07,
+      "fps": 9.05,
+      "median": 33.8,
+      "p95": 509.7,
+      "p99": 1119.7,
+      "over1_5Periods": 21,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 81.9
+        },
+        {
+          "key": "w",
+          "ms": 80
+        }
+      ],
+      "submitMs": 2.01,
+      "metres": 22.65,
+      "yaw": 9.56,
+      "shadowPct": 0,
+      "triangles": 83769.46,
+      "calls": 70.09,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 73
+    }
+  ],
+  "afterSwiftShader": [
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "walk",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 21,
+      "seconds": 4.66,
+      "fps": 4.5,
+      "median": 177.2,
+      "p95": 443.8,
+      "p99": 733.1,
+      "over1_5Periods": 21,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 289.9
+        }
+      ],
+      "submitMs": 7.74,
+      "metres": 16.05,
+      "yaw": 0,
+      "shadowPct": 0,
+      "triangles": 76516.05,
+      "calls": 99.05,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 85
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "orbit",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 26,
+      "seconds": 7.84,
+      "fps": 3.32,
+      "median": 287.95,
+      "p95": 550.3,
+      "p99": 655.1,
+      "over1_5Periods": 25,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 234.9
+        }
+      ],
+      "submitMs": 4.35,
+      "metres": 0.0,
+      "yaw": 11.3,
+      "shadowPct": 0,
+      "triangles": 62030.07,
+      "calls": 78.33,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 86
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "combined",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 26,
+      "seconds": 7.85,
+      "fps": 3.31,
+      "median": 112.25,
+      "p95": 659.3,
+      "p99": 2895.6,
+      "over1_5Periods": 18,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 52.5
+        },
+        {
+          "key": "w",
+          "ms": 50.7
+        }
+      ],
+      "submitMs": 3.91,
+      "metres": 14.93,
+      "yaw": 6.3,
+      "shadowPct": 0,
+      "triangles": 67991.89,
+      "calls": 90.44,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 90
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "zoom",
+      "eyeRange": [
+        6.82,
+        135.56
+      ],
+      "zoomRange": [
+        0.532,
+        7
+      ],
+      "n": 9,
+      "seconds": 6.83,
+      "fps": 1.32,
+      "median": 598.3,
+      "p95": 2432.2,
+      "p99": 2432.2,
+      "over1_5Periods": 9,
+      "firstSubmit": [],
+      "submitMs": 3.7,
+      "metres": 0.0,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 69061.7,
+      "calls": 85.3,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 90
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "tour",
+      "eyeRange": [
+        5.51,
+        139.22
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 28,
+      "seconds": 7.77,
+      "fps": 3.6,
+      "median": 149.95,
+      "p95": 1234.6,
+      "p99": 1316.1,
+      "over1_5Periods": 24,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 716.9
+        },
+        {
+          "key": "w",
+          "ms": 708.7
+        }
+      ],
+      "submitMs": 4.02,
+      "metres": 17.78,
+      "yaw": 7.5,
+      "shadowPct": 0,
+      "triangles": 71965.17,
+      "calls": 88.1,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 90
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "walk",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 66,
+      "seconds": 7.87,
+      "fps": 8.38,
+      "median": 83.0,
+      "p95": 488.2,
+      "p99": 906.1,
+      "over1_5Periods": 51,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 8.5
+        }
+      ],
+      "submitMs": 3.37,
+      "metres": 28.2,
+      "yaw": 0,
+      "shadowPct": 0,
+      "triangles": 43160.64,
+      "calls": 71.1,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 78
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "orbit",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 66,
+      "seconds": 7.79,
+      "fps": 8.47,
+      "median": 107.05,
+      "p95": 260.5,
+      "p99": 370.8,
+      "over1_5Periods": 64,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 40.1
+        }
+      ],
+      "submitMs": 5.0,
+      "metres": 0.0,
+      "yaw": 14.44,
+      "shadowPct": 0,
+      "triangles": 36218.34,
+      "calls": 55.66,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 80
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "combined",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 56,
+      "seconds": 5.03,
+      "fps": 11.12,
+      "median": 39.9,
+      "p95": 301.2,
+      "p99": 1044.9,
+      "over1_5Periods": 24,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 73.4
+        },
+        {
+          "key": "w",
+          "ms": 63
+        }
+      ],
+      "submitMs": 4.54,
+      "metres": 12.58,
+      "yaw": 7.57,
+      "shadowPct": 0,
+      "triangles": 37507.25,
+      "calls": 61.11,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 83
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "zoom",
+      "eyeRange": [
+        5.09,
+        290.86
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 66,
+      "seconds": 7.48,
+      "fps": 8.82,
+      "median": 55.4,
+      "p95": 435.8,
+      "p99": 752.0,
+      "over1_5Periods": 34,
+      "firstSubmit": [],
+      "submitMs": 4.28,
+      "metres": 0.0,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 45982.75,
+      "calls": 72.55,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 83
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "quality": "auto",
+      "scene": "tour",
+      "eyeRange": [
+        5.12,
+        304.15
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 75,
+      "seconds": 7.67,
+      "fps": 9.78,
+      "median": 42.5,
+      "p95": 398.9,
+      "p99": 823.7,
+      "over1_5Periods": 36,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 264.4
+        },
+        {
+          "key": "w",
+          "ms": 262.5
+        }
+      ],
+      "submitMs": 2.99,
+      "metres": 27.08,
+      "yaw": 11.43,
+      "shadowPct": 0,
+      "triangles": 50522.33,
+      "calls": 70.3,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 83
+    }
+  ],
+  "beforeLavapipe": [
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "walk",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 42,
+      "seconds": 7.86,
+      "fps": 5.35,
+      "median": 170.45,
+      "p95": 358.7,
+      "p99": 392.8,
+      "over1_5Periods": 41,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 178.2
+        }
+      ],
+      "submitMs": 4.23,
+      "metres": 32.7,
+      "yaw": 0,
+      "shadowPct": 0,
+      "triangles": 130023.95,
+      "calls": 97.3,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 82
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "orbit",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 59,
+      "seconds": 7.87,
+      "fps": 7.5,
+      "median": 120.9,
+      "p95": 280.4,
+      "p99": 451.2,
+      "over1_5Periods": 57,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 3.2
+        }
+      ],
+      "submitMs": 3.05,
+      "metres": 0.0,
+      "yaw": 14.09,
+      "shadowPct": 0,
+      "triangles": 100509.43,
+      "calls": 74.72,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 84
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "combined",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 53,
+      "seconds": 7.94,
+      "fps": 6.67,
+      "median": 111.5,
+      "p95": 360.0,
+      "p99": 480.0,
+      "over1_5Periods": 52,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 84.6
+        },
+        {
+          "key": "w",
+          "ms": 79.6
+        }
+      ],
+      "submitMs": 4.0,
+      "metres": 31.8,
+      "yaw": 13.43,
+      "shadowPct": 0,
+      "triangles": 103387.41,
+      "calls": 79.63,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 85
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "zoom",
+      "eyeRange": [
+        4.33,
+        139.86
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 20,
+      "seconds": 7.76,
+      "fps": 2.58,
+      "median": 331.4,
+      "p95": 797.7,
+      "p99": 1080.9,
+      "over1_5Periods": 20,
+      "firstSubmit": [],
+      "submitMs": 5.43,
+      "metres": 0.0,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 140469.9,
+      "calls": 81.14,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 85
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "tour",
+      "eyeRange": [
+        4.4,
+        138.34
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 18,
+      "seconds": 7.73,
+      "fps": 2.33,
+      "median": 414.6,
+      "p95": 823.6,
+      "p99": 823.6,
+      "over1_5Periods": 18,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 92
+        },
+        {
+          "key": "w",
+          "ms": 89
+        }
+      ],
+      "submitMs": 7.15,
+      "metres": 19.95,
+      "yaw": 8.42,
+      "shadowPct": 0,
+      "triangles": 145267.63,
+      "calls": 91.37,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        640,
+        360
+      ],
+      "textures": 10,
+      "geometries": 85
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "walk",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 67,
+      "seconds": 7.41,
+      "fps": 9.04,
+      "median": 108.4,
+      "p95": 182.9,
+      "p99": 191.2,
+      "over1_5Periods": 65,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 65.7
+        }
+      ],
+      "submitMs": 4.67,
+      "metres": 33.37,
+      "yaw": 0,
+      "shadowPct": 0,
+      "triangles": 69795.74,
+      "calls": 72.46,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 67
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "orbit",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 70,
+      "seconds": 7.82,
+      "fps": 8.95,
+      "median": 108.35,
+      "p95": 226.9,
+      "p99": 344.5,
+      "over1_5Periods": 63,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 60.4
+        }
+      ],
+      "submitMs": 4.55,
+      "metres": 0.0,
+      "yaw": 14.69,
+      "shadowPct": 0,
+      "triangles": 52842.66,
+      "calls": 54.51,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 73
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "combined",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 61,
+      "seconds": 7.92,
+      "fps": 7.7,
+      "median": 105.3,
+      "p95": 287.5,
+      "p99": 473.1,
+      "over1_5Periods": 56,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 49.8
+        },
+        {
+          "key": "w",
+          "ms": 27.3
+        }
+      ],
+      "submitMs": 2.62,
+      "metres": 32.03,
+      "yaw": 14.03,
+      "shadowPct": 0,
+      "triangles": 63994.02,
+      "calls": 64.6,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 73
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "zoom",
+      "eyeRange": [
+        5.09,
+        303.1
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 43,
+      "seconds": 7.84,
+      "fps": 5.48,
+      "median": 129.1,
+      "p95": 435.9,
+      "p99": 479.1,
+      "over1_5Periods": 43,
+      "firstSubmit": [],
+      "submitMs": 2.8,
+      "metres": 0.0,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 94572.02,
+      "calls": 70.36,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 75
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "tour",
+      "eyeRange": [
+        5.15,
+        302.49
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 29,
+      "seconds": 7.74,
+      "fps": 3.75,
+      "median": 252.4,
+      "p95": 529.3,
+      "p99": 743.8,
+      "over1_5Periods": 29,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 355.2
+        },
+        {
+          "key": "w",
+          "ms": 341.3
+        }
+      ],
+      "submitMs": 4.75,
+      "metres": 26.03,
+      "yaw": 10.99,
+      "shadowPct": 0,
+      "triangles": 106838.03,
+      "calls": 72.9,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        278,
+        602
+      ],
+      "textures": 10,
+      "geometries": 75
+    }
+  ],
+  "afterLavapipe": [
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "walk",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 104,
+      "seconds": 7.91,
+      "fps": 13.14,
+      "median": 70.5,
+      "p95": 134.6,
+      "p99": 167.6,
+      "over1_5Periods": 101,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 22.1
+        }
+      ],
+      "submitMs": 3.27,
+      "metres": 35.55,
+      "yaw": 0,
+      "shadowPct": 0,
+      "triangles": 77976.3,
+      "calls": 99.18,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 83
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "orbit",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 86,
+      "seconds": 7.95,
+      "fps": 10.82,
+      "median": 82.8,
+      "p95": 180.0,
+      "p99": 353.1,
+      "over1_5Periods": 83,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 52.4
+        }
+      ],
+      "submitMs": 4.99,
+      "metres": 0.0,
+      "yaw": 14.88,
+      "shadowPct": 0,
+      "triangles": 60684.98,
+      "calls": 75.47,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 85
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "combined",
+      "eyeRange": [
+        11.03,
+        11.03
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 45,
+      "seconds": 7.74,
+      "fps": 5.81,
+      "median": 139.2,
+      "p95": 353.7,
+      "p99": 751.9,
+      "over1_5Periods": 43,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 49.8
+        },
+        {
+          "key": "w",
+          "ms": 45.2
+        }
+      ],
+      "submitMs": 6.91,
+      "metres": 27.48,
+      "yaw": 12.57,
+      "shadowPct": 0,
+      "triangles": 63903.91,
+      "calls": 85.2,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 86
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "zoom",
+      "eyeRange": [
+        4.21,
+        139.57
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 31,
+      "seconds": 7.82,
+      "fps": 3.96,
+      "median": 212.3,
+      "p95": 584.0,
+      "p99": 675.7,
+      "over1_5Periods": 30,
+      "firstSubmit": [],
+      "submitMs": 3.61,
+      "metres": 0.0,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 64385.78,
+      "calls": 83.31,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 86
+    },
+    {
+      "device": "desktop",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        1280,
+        720,
+        1
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "tour",
+      "eyeRange": [
+        4.21,
+        140.56
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 44,
+      "seconds": 7.73,
+      "fps": 5.69,
+      "median": 142.05,
+      "p95": 371.8,
+      "p99": 666.6,
+      "over1_5Periods": 44,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 289.8
+        },
+        {
+          "key": "w",
+          "ms": 283.3
+        }
+      ],
+      "submitMs": 3.2,
+      "metres": 30.38,
+      "yaw": 12.82,
+      "shadowPct": 0,
+      "triangles": 67001.2,
+      "calls": 83.67,
+      "last": [
+        1126,
+        633,
+        "compact"
+      ],
+      "target": 60,
+      "retained": 0.0,
+      "world": [
+        537,
+        302
+      ],
+      "textures": 11,
+      "geometries": 86
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "walk",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 90,
+      "seconds": 7.93,
+      "fps": 11.35,
+      "median": 79.1,
+      "p95": 170.8,
+      "p99": 243.7,
+      "over1_5Periods": 74,
+      "firstSubmit": [
+        {
+          "key": "d",
+          "ms": 92.9
+        }
+      ],
+      "submitMs": 4.2,
+      "metres": 35.63,
+      "yaw": 0,
+      "shadowPct": 0,
+      "triangles": 43141.58,
+      "calls": 71.68,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 70
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "orbit",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 101,
+      "seconds": 7.85,
+      "fps": 12.87,
+      "median": 67,
+      "p95": 170.7,
+      "p99": 223.9,
+      "over1_5Periods": 77,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 30.4
+        }
+      ],
+      "submitMs": 3.69,
+      "metres": 0.0,
+      "yaw": 14.91,
+      "shadowPct": 0,
+      "triangles": 35535.93,
+      "calls": 54.29,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 75
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "combined",
+      "eyeRange": [
+        13.41,
+        13.41
+      ],
+      "zoomRange": [
+        1,
+        1
+      ],
+      "n": 74,
+      "seconds": 7.89,
+      "fps": 9.38,
+      "median": 94.7,
+      "p95": 200.8,
+      "p99": 245.3,
+      "over1_5Periods": 61,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 105.9
+        },
+        {
+          "key": "w",
+          "ms": 99.7
+        }
+      ],
+      "submitMs": 5.25,
+      "metres": 35.63,
+      "yaw": 15.04,
+      "shadowPct": 0,
+      "triangles": 42144.99,
+      "calls": 64.84,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 75
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "zoom",
+      "eyeRange": [
+        5.1,
+        303.32
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 69,
+      "seconds": 7.74,
+      "fps": 8.91,
+      "median": 74.1,
+      "p95": 368.4,
+      "p99": 736.8,
+      "over1_5Periods": 51,
+      "firstSubmit": [],
+      "submitMs": 4.31,
+      "metres": 0.0,
+      "yaw": 0.0,
+      "shadowPct": 0,
+      "triangles": 45518.31,
+      "calls": 62.39,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 77
+    },
+    {
+      "device": "mobile",
+      "browser": "chromium",
+      "version": "143.0.7499.0",
+      "run": 1,
+      "afterSustain": false,
+      "viewport": [
+        390,
+        844,
+        2
+      ],
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.305 (llvmpipe (LLVM 19.1.7 256 bits) (0x00000000)), llvmpipe)",
+      "quality": "auto",
+      "scene": "tour",
+      "eyeRange": [
+        5.08,
+        303.75
+      ],
+      "zoomRange": [
+        0.42,
+        7
+      ],
+      "n": 44,
+      "seconds": 7.31,
+      "fps": 6.02,
+      "median": 131.1,
+      "p95": 396.8,
+      "p99": 497.6,
+      "over1_5Periods": 43,
+      "firstSubmit": [
+        {
+          "key": "q",
+          "ms": 33.8
+        },
+        {
+          "key": "w",
+          "ms": 20.3
+        }
+      ],
+      "submitMs": 6.3,
+      "metres": 28.95,
+      "yaw": 12.22,
+      "shadowPct": 0,
+      "triangles": 51780.42,
+      "calls": 73.64,
+      "last": [
+        468,
+        1013,
+        "compact"
+      ],
+      "target": 30,
+      "retained": 0.0,
+      "world": [
+        237,
+        512
+      ],
+      "textures": 11,
+      "geometries": 79
+    }
+  ],
+  "separateReadback": {
+    "method": "Mesa, mobile viewport, fixed clock. One pixel read after each draw stage. Arithmetic means across 24 headings. These values include forced GPU synchronization and cannot be treated as gameplay frame intervals.",
+    "before": [
+      {
+        "case": "turn",
+        "timerQuery": false,
+        "rest": 1.1,
+        "world": 97.1,
+        "paper": 21.13,
+        "actor": 0,
+        "bytes": 5368,
+        "triangles": 52918.38,
+        "draws": 54.46,
+        "shadow": 0,
+        "width": 278
+      },
+      {
+        "case": "walk and turn",
+        "timerQuery": false,
+        "rest": 1.32,
+        "world": 104.15,
+        "paper": 36.82,
+        "actor": 19.86,
+        "bytes": 5701.33,
+        "triangles": 63051.88,
+        "draws": 63.71,
+        "shadow": 0,
+        "width": 278
+      }
+    ],
+    "after": [
+      {
+        "case": "turn",
+        "timerQuery": false,
+        "rest": 1.88,
+        "world": 100.96,
+        "paper": 28.82,
+        "actor": 0,
+        "bytes": 4805.33,
+        "triangles": 35098.79,
+        "draws": 54.67,
+        "shadow": 0,
+        "width": 237
+      },
+      {
+        "case": "walk and turn",
+        "timerQuery": false,
+        "rest": 4.41,
+        "world": 48.87,
+        "paper": 17.95,
+        "actor": 7.94,
+        "bytes": 5080,
+        "triangles": 39650.75,
+        "draws": 63.75,
+        "shadow": 0,
+        "width": 237
+      }
+    ]
+  }
+}

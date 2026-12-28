@@ -1,0 +1,28 @@
+{
+  "id": "AtlasOcclusion",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.occlusion",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "aperture": 1.12,
+            "lean": 1.55,
+            "seconds": 0.115,
+            "brush": 0.38
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

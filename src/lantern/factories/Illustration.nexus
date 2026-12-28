@@ -1,0 +1,27 @@
+{
+  "id": "AtlasIllustration",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.illustration",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "wax": 1.08,
+            "line": 0.72,
+            "paper": 0.088
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

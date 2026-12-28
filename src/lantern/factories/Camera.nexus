@@ -1,0 +1,33 @@
+{
+  "id": "AtlasCamera",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.camera",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "stops": [
+              0.42,
+              1,
+              2.6,
+              7
+            ],
+            "fov": 50,
+            "near": 0.14,
+            "far": 820
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

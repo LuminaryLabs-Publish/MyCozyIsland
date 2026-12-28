@@ -1,0 +1,34 @@
+{
+  "id": "AtlasPerformance",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.performance",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "targets": [
+              30,
+              60
+            ],
+            "rings": [
+              14,
+              33,
+              56
+            ],
+            "touchDensity": 0.62
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

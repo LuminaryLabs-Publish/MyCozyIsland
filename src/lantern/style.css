@@ -369,3 +369,38 @@ details p{font-size:15px}
 @keyframes press{from{opacity:.2;scale:.96}to{opacity:1;scale:1}}
 .still *{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* A torn strip of map paper stays at the edge of the illustration. */
+#lens{
+  position:absolute;isolation:isolate;right:max(var(--gap),env(safe-area-inset-right));top:48%;transform:translateY(-50%);
+  display:flex;align-items:center;flex-direction:column;color:var(--sea);filter:var(--edge)
+}
+#lens::before,#framing::before{
+  content:"";position:absolute;inset:0;background:var(--stock);border:2px solid #fff8e0;border-radius:6px 10px 7px 4px;
+  clip-path:var(--deckle);z-index:-1;rotate:1.7deg
+}
+#lens button{width:clamp(48px,4.1vw,62px);aspect-ratio:1}
+#lens button[aria-disabled=true]{opacity:.42;cursor:default}
+#lens button:not(#atlas) svg{width:50%;height:50%;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round}
+#atlas{border-block:1.5px dashed #aa682565}
+#atlas svg{width:76%;height:76%;rotate:-5deg}
+#atlas[aria-pressed=true]::before{
+  content:"";position:absolute;z-index:-1;inset:1px -3px;rotate:-3deg;background:var(--grain),#ffcd54;
+  border:2px solid #ffe899;clip-path:var(--deckle)
+}
+@media(hover:hover){
+  #lens button:not([aria-disabled=true]):hover{color:var(--rust);background:#ffbe4138}
+}
+#framing{
+  position:absolute;right:calc(100% + 10px);isolation:isolate;width:max-content;padding:.48em .78em;
+  font:800 clamp(14px,1.25vw,20px) Fraunces,Georgia,serif;rotate:-2deg
+}
+#here{position:absolute;left:0;top:0;pointer-events:none}
+#here svg{position:absolute;left:-16px;top:-37px;width:32px;height:41px;filter:drop-shadow(0 1px 2px #3f251696)}
+#hud.chart #seeds{display:none}
+#hud.chart #pad:not(:active){opacity:.55}
+@media(max-height:540px) and (min-aspect-ratio:9/10){
+  #lens{left:var(--side);right:auto;top:46%;flex-direction:row}
+  #atlas{border-block:none;border-inline:1.5px dashed #aa682565}
+  #framing{right:auto;left:calc(100% + 10px)}
+}

@@ -1,6 +1,8 @@
 import {displayClock,frameHistory,travelPose} from './cadence.js'
+import {cameraGesture,closest,overview,framing,nextZoom,wheelZoom} from './zoom-input.js'
 import {sceneInputBindings} from './vendor/services.js'
 import {createGame,nearest,prompt,hint,crops,items,orders,recipe,castProgress} from './game.js'
+import {names,direction,studio} from './studio.js'
 import {atelier} from './models.js'
 import {createView} from './view.js'
 import {createNavigator} from './navigation.js'
@@ -31,8 +33,9 @@ function fail(e){
   summary.textContent='The island could not load. Check WebGL 2 and refresh.'
 }
 async function boot(){
-  const [layout,models]=await Promise.all(['Atoll','Model'].map(fetchDoc))
-  const game=await createGame(layout,{storage:store,models:atelier})
+  const [layout,models,...docs]=await Promise.all(['Atoll','Model',...names].map(fetchDoc))
+  const game=await createGame(layout,{storage:store,models:[...atelier,...direction]})
+  game.book=await studio(game.engine,Object.fromEntries(names.map((name,i)=>[name,docs[i]])))
   const {api,map,engine}=game
   function install(name,services,api){
     engine.installKit(defineDomainServiceKit({id:'lantern-'+name,domain:name,domainPath:'n:'+name,apiName:name,
@@ -60,12 +63,45 @@ async function boot(){
   let mode='menu',returnTo='menu',saved=['saved','backup'].includes(game.status),saving=true
   let lastSave=0,last=0,acc=0,toastTime=0,endingTime=0,path=[],stuck=0,lastGoal='',lastAction=null,lastSeed=-1
   const bindings=sceneInputBindings({keyboard:{activate:['KeyE','Space'],restart:[],jump:[]}})
-  let drag,down=false
+  let down=false
   const held=new Set(),axis={x:0,z:0}
   const pad=el('pad'),knob=pad.firstElementChild
   const notice=el('toast'),gauge=el('catch'),needle=gauge.querySelector('i')
   const pose={}
   let padBounds,padId,previous,yawStep=0,turn=0,moveX=0,moveZ=0
+  const here=el('here'),lens=el('lens'),readout=el('framing'),atlas=el('atlas')
+  const closer=el('closer'),farther=el('farther')
+  let frameTimer,previousView=1
+  function setZoom(scale,silent=false){
+    if(mode!=='play'||api.read().cast)return
+    if(!silent)cs.intro=false
+    cs.zoom=scale
+    const map=scale===overview
+    atlas.setAttribute('aria-pressed',String(map))
+    atlas.title=map?'Return to the path (M)':'Island map (M)'
+    closer.setAttribute('aria-disabled',String(scale===closest))
+    farther.setAttribute('aria-disabled',String(map))
+    if(scale<3.6)previousView=scale
+    if(silent)return
+    const label=framing(scale)
+    if(readout.textContent!==label)readout.textContent=label
+    readout.hidden=false
+    clearTimeout(frameTimer)
+    frameTimer=setTimeout(()=>{readout.hidden=true},950)
+  }
+  const mapView=()=>setZoom(cs.zoom===overview?previousView:overview)
+  closer.onclick=()=>setZoom(nextZoom(cs.zoom,false))
+  farther.onclick=()=>setZoom(nextZoom(cs.zoom,true))
+  atlas.onclick=mapView
+  const gesture=cameraGesture(cs,setZoom)
+  function showPosition(){
+    const pin=cs.pin
+    if(here.hidden===!!pin){
+      here.hidden=!pin
+      el('hud').classList.toggle('chart',!!pin)
+    }
+    if(pin)here.style.transform='translate3d('+pin.x+'px,'+pin.y+'px,0)'
+  }
   function toast(text,time=2.5,announceOnly=false){
     // A bite already lights the ticket and changes the journal. Keep the
     // live announcement without drawing the same message over the water.
@@ -79,7 +115,7 @@ async function boot(){
   }
   const wipe=()=>{
     previous=padId=undefined;yawStep=acc=0
-    drag=null;held.clear();axis.x=axis.z=0;knob.style.transform='';cancelTrip();api.move(0,0)
+    gesture.clear();readout.hidden=true;held.clear();axis.x=axis.z=0;knob.style.transform='';cancelTrip();api.move(0,0)
   }
   function save(){
     if(mode==='menu'||mode==='panel'&&returnTo==='menu')return
@@ -89,6 +125,7 @@ async function boot(){
     saving=ok;saved=true;lastSave=api.read().time
   }
   function title(){
+    cs.intro=false
     start.innerHTML=icon('play')+(saved?'Continue':'Play')
     start.disabled=false
     summary.textContent=!saving?'Session only':saved?(api.read().lit?'Lantern lit · '+api.read().meals+' served':'Lantern supper in progress'):''
@@ -102,6 +139,7 @@ async function boot(){
   el('sound').onclick=()=>{prefs.sound=!prefs.sound;setAudio();remember();audio.toggle(prefs.sound)}
   function play(){
     panel.close();mode='play';el('cover').hidden=el('shade').hidden=true;el('hud').hidden=false
+    cs.intro=!cs.reduced;setZoom(1,true)
     audio.toggle(prefs.sound);wipe();canvas.focus({preventScroll:true})
     if(!saved)toast('Grow food for the sailors. Open the journal for directions.',5)
     else if(game.status==='backup')toast('Restored your last good save')
@@ -114,6 +152,7 @@ async function boot(){
     else{mode='play';canvas.focus({preventScroll:true})}
   }
   function dialog(heading,body,label='My Cozy Island',kind='note',focus=''){
+    cs.intro=false
     audio.fx(mode==='panel'?'paper':'cover')
     if(mode!=='panel')returnTo=mode==='menu'?'menu':'play'
     mode='panel';meter?.pause();wipe()
@@ -133,10 +172,13 @@ async function boot(){
   // presented frame while the book is paused. Never advance the simulation.
   let waitingForCanvas=false,pendingDetail=false
   function paintPaused(){
-    if(mode==='panel'&&!document.hidden&&!el('reload'))view.draw(api.read(),returnTo,0,[])
+    if(mode==='panel'&&!document.hidden&&!el('reload')){
+      view.draw(api.read(),returnTo,0,[])
+      showPosition()
+    }
   }
   function repaintBackdrop(){
-    display.reset();meter?.clear();padBounds=undefined
+    display.reset();meter?.clear();padBounds=undefined;gesture.clear()
     if(mode!=='panel'||waitingForCanvas)return
     paintPaused()
     waitingForCanvas=true
@@ -153,7 +195,8 @@ async function boot(){
       '<label class="row">Detail<select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Eco</option></select></label>'+
       '<div class="row">Reduce motion'+button('motion',prefs.reduced?'On':'Off')+'</div>'+
       '<div class="row">Sound'+button('audio',prefs.sound?'On':'Off')+'</div>'+
-      timingNote()+'<details><summary>How to play</summary><p>Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Turn by dragging, using Q / R or moving the right stick. Scroll to zoom.</p>'+
+      timingNote()+'<details><summary>How to play</summary><p>Tap the island to skip the opening flight. Walk with WASD, arrow keys or the thumbstick. Tap a destination to walk there. Turn by dragging, using Q / R or moving the right stick.</p>'+
+      '<p>Pinch, scroll or use + and − to zoom. Tap the folded map or press M for the whole island. The red pin marks your spot. Tap the map again to return, or press 0 for walking distance.</p>'+
       '<p>Use E or Space to act, 1–4 to choose a crop, J for the journal and Esc to pause. Seeds and water are unlimited. Opening the journal puts your fishing line away.</p></details>'+
       button('back',live?'Resume':'Back','primary wide')+
       (live?button('home',saving?'Save & return to title':'Return to title','secondary wide'):'')+
@@ -267,11 +310,11 @@ async function boot(){
     dialog('Welcome home',stamp('tower')+'<p>The light guides the sailboat into the cove. The first supper is on the table, and someone has left a note under your bowl.</p><p>“Keep a place for us tomorrow. We’ll bring the stories.”</p><p>'+api.read().harvest.reduce((a,b)=>a+b,0)+' crops gathered · 1 lantern restored</p>'+button('stay','Keep gardening','primary wide')+button('exit','Return to title','link'),'Lantern supper complete','letter')
     el('stay').onclick=close;el('exit').onclick=()=>{panel.close();title()}
   }
-  function use(){if(mode==='play'){cancelTrip();api.command('act');canvas.focus({preventScroll:true})}}
+  function use(){if(mode==='play'){cs.intro=false;cancelTrip();api.command('act');canvas.focus({preventScroll:true})}}
   action.onclick=use
   el('seeds').innerHTML=crops.map((name,i)=>'<button class="seed" aria-keyshortcuts="'+(i+1)+'" aria-pressed="false"><span class="fold"></span><b aria-hidden="true">'+(i+1)+'</b>'+produce(i)+'<span class="cropname">'+name+'</span>'+icon('check')+'</button>').join('')
   const seeds=[...document.querySelectorAll('.seed')]
-  seeds.forEach((b,i)=>b.onclick=()=>{if(mode==='play'){api.command(i);canvas.focus()}})
+  seeds.forEach((b,i)=>b.onclick=()=>{if(mode==='play'){cs.intro=false;api.command(i);canvas.focus()}})
   let hintBeds=null,hintRevision=-1,priorSite,priorSecond=-1,priorSeed=-1,priorBite=false,priorCast=false
   function hud(s){
     const n=nearest(s,map)
@@ -283,6 +326,7 @@ async function boot(){
     if(gauge.hidden===!!s.cast)gauge.hidden=!s.cast
     if(s.cast)needle.style.transform='translateX('+castProgress(s)*100+'%)'
     const casting=!!s.cast
+    if(lens.hidden!==casting)lens.hidden=casting
     let key=0
     for(let i=0;i<s.beds.length;i++)key=key*5+s.beds[i].stage
     if(n===priorSite&&second===priorSecond&&s.seed===priorSeed&&bite===priorBite&&
@@ -310,8 +354,16 @@ async function boot(){
     if(mode==='panel'&&k==='j'&&el('way0')){close();return}
     if(mode!=='play'||e.ctrlKey||e.altKey||e.metaKey)return
     if((e.key===' '||e.key==='Enter')&&document.activeElement.tagName==='BUTTON')return
+    if(['+','=','-','0','m'].includes(k)){
+      e.preventDefault()
+      if(k==='m'){if(!e.repeat)mapView()}
+      else setZoom(k==='0'?1:nextZoom(cs.zoom,k==='-'))
+      return
+    }
+    if(cs.intro&&e.key==='Enter'){cs.intro=false;e.preventDefault();return}
     if(!['w','s','a','d','q','r','e',' ','1','2','3','4','j','escape','arrowleft','arrowright','arrowup','arrowdown'].includes(k))return
     e.preventDefault();if(e.repeat)return
+    cs.intro=false
     held.add(e.code);held.add(k)
     if(bindings.keyboard.activate.includes(e.code))use()
     if('1234'.includes(k))api.command(+k-1)
@@ -328,29 +380,25 @@ async function boot(){
   })
   canvas.onpointerdown=e=>{
     if(mode==='ending'){endingTime=0;return}
-    if(mode!=='play'||drag)return
+    if(mode!=='play'||!gesture.down(e,cs.intro))return
+    cs.intro=false
     canvas.setPointerCapture(e.pointerId)
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:cs.angle,moved:false}
   }
   canvas.onpointermove=e=>{
-    if(drag?.id!==e.pointerId)return
-    const x=e.clientX-drag.x,y=e.clientY-drag.y
-    if(!drag.moved&&x*x+y*y<64)return
-    drag.moved=true;yawStep=0
-    cs.angle=drag.a-x*.008
+    if(gesture.move(e))yawStep=0
   }
   canvas.onpointerup=e=>{
-    if(drag?.id!==e.pointerId)return
-    const tap=!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8
-    if(!tap)canvas.onpointermove(e)
-    drag=null
-    if(tap&&mode==='play'&&!api.read().cast){
+    if(gesture.end(e)&&mode==='play'&&!api.read().cast){
       const o=view.hit(e.clientX,e.clientY)
       if(o)go(o)
     }
   }
-  canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null}
-  canvas.onwheel=e=>{if(mode==='play')cs.zoom=Math.max(.71,Math.min(1.65,cs.zoom+.001*e.deltaY))}
+  canvas.onpointercancel=canvas.onlostpointercapture=e=>gesture.end(e,true)
+  canvas.onwheel=lens.onwheel=e=>{
+    if(mode!=='play'||!e.deltaY)return
+    e.preventDefault()
+    setZoom(wheelZoom(cs.zoom,e,innerHeight))
+  }
   function padMove(e){
     if(padId!==e.pointerId||!pad.hasPointerCapture(e.pointerId))return
     const r=padBounds??=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2,d=Math.max(25,Math.hypot(x,z))
@@ -358,6 +406,7 @@ async function boot(){
   }
   pad.onpointerdown=e=>{
     if(padId!==undefined||mode!=='play')return
+    cs.intro=false
     padId=e.pointerId;padBounds=undefined;pad.setPointerCapture(padId);padMove(e)
   }
   pad.onpointermove=padMove
@@ -376,9 +425,10 @@ async function boot(){
     if(pressed&&!down)use()
     down=pressed
     const pan=controller?.mapping==='standard'?stick(controller,2):0
-    turn=drag?.moved?0:Math.max(-1,Math.min(1,Number(held.has('q'))-Number(held.has('r'))-pan))*1.9
+    turn=gesture.turning?0:Math.max(-1,Math.min(1,Number(held.has('q'))-Number(held.has('r'))-pan))*1.9
     moveX=axis.x+key('right')-key('left')+stick(controller,g.x)
     moveZ=axis.z+key('back')-key('forward')+stick(controller,g.y)
+    if(turn||moveX||moveZ)cs.intro=false
     if(moveX*moveX+moveZ*moveZ>.0016){
       cancelTrip()
       return
@@ -392,7 +442,7 @@ async function boot(){
   function motion(dt){
     yawStep=turn*dt
     cs.angle+=yawStep
-    if(drag&&!drag.moved)drag.a=cs.angle
+    gesture.follow()
     const s=api.read()
     while(path.length&&distance(s,path[0])<.00075)path.shift()
     if(!path.length){
@@ -442,6 +492,7 @@ async function boot(){
     const state=api.read(),smooth=mode==='play'&&!cs.reduced&&!feedback.length
     const frame=smooth?travelPose(pose,previous,state,acc*60):state
     view.draw(frame,mode,elapsed,feedback,near,cs.angle+(smooth?yawStep*acc*60:0))
+    if(mode==='play')showPosition()
     // One short search slice after a title draw, only with 3 ms to spare.
     // play() calls wipe(), discarding unfinished work even on an early start.
     if(mode==='menu'&&warming&&performance.now()-ms<1000/view.renderStats.target-3)

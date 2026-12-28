@@ -1,0 +1,30 @@
+{
+  "id": "AtlasArchitecture",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.architecture",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "hinge": [
+              2.58,
+              -2.1
+            ],
+            "reach": 6.9,
+            "angle": 71
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

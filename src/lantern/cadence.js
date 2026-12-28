@@ -13,8 +13,8 @@ export function displayClock(hz){
     }
   }
 }
-export function frameBudget(touch){
-  const target=touch?30:60
+export function frameBudget(touch,targets=[30,60]){
+  const target=touch?targets[0]:targets[1]
   // The last-resort tier is only used under severe sustained pressure.
   // The paper and text are always composed at their original resolution.
   const scales=[touch?.47:.5,touch?.56:.60,.69,.79,.9,1]

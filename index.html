@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="./src/lantern/style.css">
 </head>
 <body>
-<canvas id="island" aria-label="My Cozy Island. Walk with WASD or the arrow keys. Press E to interact, J to open the journal." tabindex="0"></canvas>
+<canvas id="island" aria-label="My Cozy Island. Walk with WASD or the arrow keys. E to interact, J for journal, M for map, plus or minus to zoom, zero to reset." tabindex="0"></canvas>
 <div id="shade"></div>
 <main id="cover">
   <div class="brand">
@@ -26,6 +26,25 @@
   </div>
 </main>
 <section id="hud" hidden>
+  <div id="here" hidden aria-hidden="true">
+    <svg viewBox="0 0 36 46"><ellipse cx="18" cy="42" rx="12" ry="3.2" fill="#633428" opacity=".5"/>
+      <path d="M18 42C16 38 2 24 3 16 4-4 34-2 33 17 32 26 21 39 18 42Z" fill="#c94522" stroke="#fff5cd" stroke-width="3"/>
+      <circle cx="18" cy="17" r="6" fill="#fff0bd"/><path d="M8 16Q9 9 15 8" stroke="#ff985d" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    </svg>
+  </div>
+  <div id="lens" role="group" aria-label="Camera">
+    <button id="closer" aria-label="Zoom in" aria-keyshortcuts="+" title="Zoom in (+)"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M5 16L25 14M14 5L16 25"/></svg></button>
+    <button id="atlas" aria-label="Island map" aria-pressed="false" aria-keyshortcuts="M" title="Island map (M)">
+      <svg viewBox="0 0 40 38" aria-hidden="true">
+        <path d="M3 8L13 4 26 8 36 4 37 30 26 34 14 30 3 34Z" fill="#fff4cb" stroke="#214d43" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M13 5L14 29 26 33 26 9Z" fill="#e8c985"/>
+        <path d="M6 26Q12 16 17 22T29 12" fill="none" stroke="#b1401e" stroke-width="2.5" stroke-dasharray="3.7 2.4"/>
+        <path d="M24 16L33 7M25 8L33 16" stroke="#a43618" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <button id="farther" aria-label="Zoom out" aria-keyshortcuts="-" title="Zoom out (−)"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M5 16L25 14"/></svg></button>
+    <output id="framing" aria-live="polite" hidden></output>
+  </div>
   <button id="journal" aria-haspopup="dialog" aria-keyshortcuts="J"><span data-icon="book"></span><span><small id="chapter">Lantern supper</small><b id="goal"></b></span><span class="tape" aria-hidden="true"></span></button>
   <small id="session" hidden>Session only</small>
   <div id="toast" role="status"></div>

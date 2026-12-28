@@ -1,0 +1,51 @@
+// Nexus compiles the authored controls once. The renderer samples the result
+// synchronously so a moving camera never schedules a Sequence transaction.
+import {op} from './world.js'
+import {describeSceneCamera} from './vendor/services.js'
+
+const ordered=(v,n)=>Array.isArray(v)&&v.length===n&&v.every((x,i)=>Number.isFinite(x)&&x>0&&(!i||x>v[i-1]))
+function check(ok,label){if(!ok)throw Error('Invalid island '+label)}
+const operations={
+  Camera:settings=>{
+    const {stops,fov,near,far}=settings
+    check(ordered(stops,4)&&fov>20&&fov<80&&near>0&&far>400,'camera')
+    return {...settings,lens:describeSceneCamera({fov,near,far})}
+  },
+  Cinematic:settings=>{
+    check(settings.duration>0&&settings.mapPitch>50&&settings.mapPitch<90&&settings.turn>=0,'cinematic')
+    return {...settings,pitch:settings.mapPitch*Math.PI/180}
+  },
+  Architecture:settings=>{
+    const {hinge,reach,angle}=settings
+    check(hinge.length===2&&hinge.every(Number.isFinite)&&reach>2&&angle>0&&angle<100,'roof')
+    return {...settings,radians:angle*Math.PI/180}
+  },
+  Occlusion:settings=>{
+    const {aperture,lean,seconds}=settings
+    check(aperture>.5&&lean>0&&seconds>0,'visibility')
+    return {...settings,response:1/seconds}
+  },
+  Illustration:settings=>{
+    check(settings.wax>0&&settings.line>0&&settings.paper>0,'pigment')
+    return settings
+  },
+  Reveal:settings=>{
+    check(ordered(settings.bands,5)&&settings.stroke>0,'reveal bands')
+    return settings
+  },
+  Performance:settings=>{
+    check(ordered(settings.targets,2)&&ordered(settings.rings,3),'detail rings')
+    return settings
+  }
+}
+export const names=Object.keys(operations)
+export const direction=Object.entries(operations).map(([name,compile])=>
+  op('atlas.'+name.toLowerCase(),{settings:'object'},{profile:'object'},({settings})=>({profile:compile(settings)})))
+export async function studio(engine,documents){
+  const out={}
+  for(const name of names){
+    const {profile}=await engine.n.sequence.run(documents[name],{})
+    out[name.toLowerCase()]=profile
+  }
+  return out
+}

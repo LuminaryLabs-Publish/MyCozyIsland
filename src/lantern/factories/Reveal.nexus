@@ -1,0 +1,32 @@
+{
+  "id": "AtlasReveal",
+  "version": "1",
+  "inputs": {},
+  "steps": [
+    {
+      "id": "compose",
+      "use": "atlas.reveal",
+      "version": "1",
+      "bind": {
+        "settings": {
+          "value": {
+            "bands": [
+              5,
+              15,
+              30,
+              60,
+              100
+            ],
+            "stroke": 0.68
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "profile": "object"
+  },
+  "publish": {
+    "profile": "compose.profile"
+  }
+}

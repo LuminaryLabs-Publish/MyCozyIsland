@@ -109,7 +109,7 @@ def desktop(browser):
     looped = advance(2)
     stationary(released, looped)
     assert math.isclose(looped["angle"], released["angle"])
-    for delta, limit in ((-5000, .71), (5000, 1.65)):
+    for delta, limit in ((-5000, .42), (5000, 7)):
         page.locator("#island").dispatch_event("wheel", {"deltaY": delta})
         zoomed = advance()
         stationary(released, zoomed)

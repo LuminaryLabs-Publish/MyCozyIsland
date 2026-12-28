@@ -90,7 +90,8 @@ function frond([kind,c,x,y,z,a,l,w,rise,cuts],small,eco){
 }
 export function assemble(asset,eco=false){
   const groups=[]
-  for(const p of asset.pieces){
+  for(const [partIndex,p] of asset.pieces.entries()){
+    if(eco&&p[15])continue
     const [kind,c,x,y,z,w,h,d,rx,ry,rz]=p
     let g
     if(kind==='quad'){
@@ -123,7 +124,7 @@ export function assemble(asset,eco=false){
       g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z)
     }
     if(!g.index||kind==='round')indexPart(g)
-    markPart(g,kind==='vein'?['frond',...p.slice(1)]:p,asset,groups.length)
+    markPart(g,kind==='vein'?['frond',...p.slice(1)]:p,asset,partIndex)
     g.deleteAttribute('uv')
     const colors=new Float32Array(g.attributes.position.count*3),col=new T.Color(c),pos=g.attributes.position
     for(let i=0;i<pos.count;i++){
@@ -150,7 +151,9 @@ export async function library(engine,source){
     can:1,hoe:1,pouch:1,rod:1,float:1,oil:1,pot:1,table:1,forearm:1,drop:1,ripple:1,ripe:1,thread:2}
   const breeze={value:0}
   const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
-  const ink={localShade:{value:false},actorDepth:{value:null},actorLight:{value:new T.Matrix4()},
+  const ink={fold:{value:0},hinge:{value:vec(0,0,0)},player:{value:vec(0,0,0)},
+    reaction:{value:vec(0,0,0)},walls:{value:vec(0,0,0)},finish:{value:vec(0,0,0)},
+    ranges:{value:vec(0,0,0)},wash:{value:vec(0,0,0)},localShade:{value:false},actorDepth:{value:null},actorLight:{value:new T.Matrix4()},
     fastShadow:{value:false},soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
   const solid=drawingMaterial(ink),occluder=drawingMaterial(ink,'occluder'),closed=drawingMaterial(ink,'closed')
   solid.name=finish.id

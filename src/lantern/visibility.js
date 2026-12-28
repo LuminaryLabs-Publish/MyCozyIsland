@@ -20,7 +20,7 @@ export function terrainWindow(geometry){
   const groups=new Map()
   for(let i=0;i<index.count;i+=3){
     const a=index.array[i]
-    const tile=Math.floor(position.getX(a)/2.5)+32*Math.floor(position.getZ(a)/2.5)
+    const tile=Math.floor(position.getX(a)/5)+32*Math.floor(position.getZ(a)/5)
     if(!groups.has(tile))groups.set(tile,[])
     groups.get(tile).push(a,index.array[i+1],index.array[i+2])
   }

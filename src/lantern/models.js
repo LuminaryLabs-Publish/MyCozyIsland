@@ -11,6 +11,17 @@ export function sculpt({family,variant:v,seed}){
   const rod=(color,a,b,w)=>pieces.push(['beam',color,...a,...b,w])
   const leaf=(x,y,z,a,l,w,rise,c,cuts=0)=>pieces.push(['frond',c,x,y,z,a,l,w,rise,cuts])
   const circle=(n,fn)=>{for(let i=0;i<n;i++)fn(i*tau/n,i)}
+  // Field 14 carries a rigid sheet ID, followed by the close-detail bit.
+  // Numeric tuples stay portable through Nexus Sequence and its receipts.
+  function sheet(id,draw,detail=false){
+    const first=pieces.length
+    draw()
+    for(let i=first;i<pieces.length;i++){
+      const piece=pieces[i]
+      while(piece.length<14)piece.push(0)
+      piece.push(id,Number(detail))
+    }
+  }
   function bloom(x,y,z,size,c){
     circle(5,a=>ball(c,x+cos(a)*size*.55,y+.014,z+sin(a)*size*.55,size*.52,size*.31,size*.54))
     ball(gold,x,y+.045,z,size*.47,size*.36,size*.47)
@@ -34,9 +45,22 @@ export function sculpt({family,variant:v,seed}){
     circle(14,(a,i)=>{const low=i%2===0
       const yaw=a+rand()*.18,span=low?2.09+rand()*.61:1.57+rand()*.75
       const drape=low?-.77-rand()*.477:.37+rand()*.711
-      leaf(bend,h,0,yaw,span,low?.517:.414,drape,low?pick([0x32843a,0x177446,0x5aa42d]):pick(greens.slice(2)),1)
+      const width=low?.517:.414
+      leaf(bend,h,0,yaw,span,width,drape,low?pick([0x32843a,0x177446,0x5aa42d]):pick(greens.slice(2)),1)
       // The rib is one curved stroke with one paper seed from root to tip.
       pieces.push(['vein',low?0x92be3e:0xcddd51,bend,h,0,yaw,span,.033,drape,0])
+      // Stroke along the existing fold triangles, tapering short of each
+      // notch. The central crease and painted marks sway as a single blade.
+      sheet(1,()=>{
+        const stripe=(i,t)=>{
+          const u=i/24,arc=sin(PI*u),w=t*width*Math.pow(arc,.66)
+          return [bend+span*u*cos(yaw)-w*sin(yaw),h+drape*u+span*.29*arc-.52*Math.abs(w)+.009,span*u*sin(yaw)+w*cos(yaw)]
+        }
+        for(const side of [-1,1])for(const k of [8,11,16]){
+          const tip=stripe(k+1,.82*side)
+          pieces.push(['quad',low?0x82b235:0xc8d644,...stripe(k,side*.068),...tip,...tip,...stripe(k+.24,side*.069)])
+        }
+      },true)
     })
     circle(4,a=>leaf(bend,h,0,a+.33,.74,.18,1.42,pick(greens.slice(2))))
   }
@@ -82,57 +106,224 @@ export function sculpt({family,variant:v,seed}){
     for(let i=0;i<3;i++)box(0xc99567,0,.08+i*.112,1.98-i*.22,1.54,.18,.47)
   }
   if(family==='cottage'){
-    box(bark,0,1.4,0,4.1,2.58,3.3)
-    for(let j=0;j<10;j++)box(j%2?0xffcc7c:0xffd68f,0,.39+.23*j,0,4.15,.217,3.34)
-    for(let i=0;i<8;i++)box(cream,0,2.65+i*.198,0,4.19-i*.53,.22,3.36)
-    for(let s of [-1,1]){
-      for(let t of [-1,1])box(wood,s*2,1.42,t*1.64,.17,2.69,.2)
-      box(bark,1.2*s,3.29,0,3.14,.19,4.31,0,0,-s*.648)
-      for(let j=0;j<7;j++)for(let k=-6;k<=6;k++){
-        const x=.075+.361*j
-        box(pick(roof),s*x,4.32-x*.74,k*.328,.56,.14,.315,0,0,-s*.54)
+    // Fold independent sheets on a solid plinth. The wall IDs describe
+    // outward normals in cottage space, so a camera can approach any side.
+    const room=5,lid=8,front=9,back=10,left=11,right=12
+    const butter=0xffda91,apricot=0xf3a358,pool=0x3d9b92,cedar=0x743e2f
+    const ink=0x173f4e,lagoon=0x13797b,carmine=0xbf3931
+    const triangle=(c,a,b,d)=>pieces.push(['quad',c,...a,...b,...d,...d])
+    // Keep the threshold, steps and stove at their contact heights even
+    // when a sheet is turned. Guests eat on the left half of the porch.
+    sheet(room,()=>{
+      box(cedar,0,.102,0,4.19,.244,3.41)
+      box(boards[1],0,.256,0,4.16,.07,3.4)
+      for(let i=0;i<4;i++)box(boards[i],0,.07+i*.056,2.85-.3*i,3.65,.13,.32)
+      box(boards[1],1.23,.753,2.324,1.06,.094,.598)
+      for(const x of [.842,1.53]){
+        box(wood,x,.455,2.403,.076,.534,.092)
+        rod(bark,[x,.303,2.409],[x,.717,2.091],.042)
       }
-      rod(cream,[0,4.36,2.2],[s*2.53,2.45,2.2],.112)
-      for(const t of [-1,1])box(bark,s*2.28,2.54,t*1.94,.22,.18,.21)
-      const x=s*1.24
-      box(pine,x,1.53,1.73,1.02,1.12,.13)
-      for(let i of [-1,1])for(let j of [-1,1])box(i===j?0xffac42:0xffdc68,x+i*.21,1.53+j*.235,1.805,.36,.411,.05)
-      box(wood,x,.9,1.88,1.12,.26,.41)
-      for(let k=-2;k<=2;k++){
-        ball(0x41904e,x+k*.19,1.11,1.92,.15,.15,.145)
-        ball(k%2?red:cream,x+k*.195,1.23+rand()*.1,1.97,.093,.099,.104)}
-      box(pine,s*2.11,1.42,0,.1,1.34,1.23)
-      for(let i of [-1,1])box(gold,s*2.18,1.42,i*.26,.05,1.13,.43)
-    }
-    tub(0xa43d27,0,4.34,0,.125,4.48,.125,PI/2)
-    box(0xc45a39,1.4,3.77,-.86,.62,1.76,.59)
-    box(wood,1.4,4.65,-.86,.78,.2,.73)
-    box(cream,0,1.29,1.74,1.15,2.22,.17)
-    for(let k=-3;k<=3;k++)box(jade,k*.14,1.21,1.88,.134,2,.09)
-    tub(cream,0,1.73,1.93,.287,.1,.287,PI/2);tub(0x2d6270,0,1.73,1.99,.22,.06,.22,PI/2)
-    ball(gold,.29,1.15,1.99,.078,.078,.07)
-    for(let i=0;i<4;i++)box(boards[i],0,.07+i*.056,2.85-.3*i,3.65,.13,.32)
-    for(let i=-4;i<=4;i++){
-      const shade=i%2?red:cream
-      box(shade,i*.385,2.43,2.23,.385,.105,1.16,.22)
-      box(shade,i*.385,2.227,2.789,.385,.177,.07)
-      tub(shade,i*.385,2.175,2.79,.189,.072,.189,PI/2)
-    }
+      // Cedar bed, patchwork coverlet, bolsters and a low storage drawer.
+      box(bark,-1.24,.491,-.36,1.15,.41,2.11)
+      box(wood,-1.24,.764,-1.39,1.19,.962,.096)
+      box(cream,-1.24,.736,-.36,1.124,.147,2.056)
+      ball(0xffedcf,-1.24,.85,-1.121,.48,.138,.267)
+      box(pool,-1.24,.796,-.043,1.18,.14,1.482)
+      box(butter,-1.24,.893,-.68,1.194,.088,.209)
+      // A little stove sits below the stack, beside a painted sideboard.
+      box(ink,1.4,.685,-.86,.742,.79,.816)
+      box(cedar,1.4,1.088,-.86,.818,.102,.89)
+      tub(ink,1.4,1.27,-.78,.212,.276,.228)
+      tub(gold,1.4,1.414,-.78,.213,.052,.087)
+      box(cedar,.042,.65,-1.24,1.46,.722,.466)
+      box(boards[2],.042,1.034,-1.24,1.511,.093,.53)
+      for(const x of [-.293,.375]){
+        box(lagoon,x,.67,-.99,.62,.506,.057)
+        ball(gold,x,.81,-.95,.035,.035,.028)
+      }
+      // Braided round mat and breakfast table with one folded letter.
+      tub(carmine,.39,.304,.58,.86,.018)
+      tub(butter,.39,.318,.58,.752,.013)
+      tub(apricot,.39,.331,.58,.66,.014)
+      tub(cedar,.39,.60,.58,.084,.561)
+      tub(bark,.39,.359,.58,.295,.065,.123)
+      tub(wood,.39,.891,.58,.499,.105)
+      tub(boards[2],.39,.95,.58,.488,.033)
+      box(cream,.36,.98,.68,.441,.024,.235,0,.18)
+      tub(carmine,.36,.999,.68,.044,.02)
+      tub(lagoon,.624,1.05,.377,.073,.174,.104)
+    })
+    sheet(room,()=>{
+      for(let i=-4;i<=4;i++)box(0xae6645,0,.293,i*.339,3.983,.003,.012)
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        const x=-1.24+i*.354,z=.038+j*.396
+        box(i===j||i===-j?cream:pine,x,.875,z,.343,.025,.379)
+        box(i===j||i===-j?red:apricot,x,.892,z,.162,.009,.162,0,PI/4)
+      }
+      for(let i=0;i<5;i++){
+        const x=-.46+i*.138,h=.253+rand()*.17
+        box([pine,red,cream,apricot,pool][i],x,1.081+h/2,-1.272,.127,h,.194)
+        box(butter,x,1.145,-1.167,.119,.026,.025)
+      }
+      tub(lagoon,.462,1.213,-1.305,.141,.266,.106)
+      for(let i=-1;i<=1;i++){
+        const x=.464+.107*i,y=1.665-i*i*.093
+        rod(pine,[.462,1.3,-1.305],[x,y,-1.305],.014)
+        ball(i?red:gold,x,y,-1.305,.081,.11,.078)
+      }
+      box(black,1.4,.693,-.441,.548,.421,.043)
+      box(0xff9031,1.4,.641,-.413,.451,.245,.025)
+      for(let i=-1;i<=1;i++)box(ink,1.4+i*.121,.67,-.385,.027,.329,.038)
+      circle(18,a=>box(carmine,.39+.709*cos(a),.326,.58+.709*sin(a),.043,.009,.089,0,-a))
+    },true)
     for(const s of [-1,1]){
-      tub(wood,s*1.62,1.246,2.68,.063,2.187)
-      rod(bark,[s*1.62,1.866,2.68],[s*1.616,2.459,1.881],.041)
-      rod(bark,[s*1.62,2.053,2.68],[s*1.22,2.307,2.68],.04)
-      rod(pine,[s*1.4,2.03,2.56],[s*1.4,2.353,2.56],.012)
-      bulb(s*1.4,2.03,2.56)
+      const end=s===1?front:back,side=s===1?right:left
+      sheet(end,()=>{
+        box(butter,0,1.454,1.622*s,4.105,2.384,.108)
+        triangle(cream,[-2.06,2.621,1.67*s],[2.06,2.621,1.67*s],[0,4.192,1.67*s])
+        box(cedar,0,2.598,1.699*s,4.249,.14,.139)
+        for(const k of [-1,1]){
+          box(wood,k*2.002,1.48,1.636*s,.173,2.51,.179)
+          rod(wood,[0,4.193,1.7*s],[k*2.075,2.615,1.7*s],.061)
+        }
+        tub(pine,0,3.232,1.74*s,.407,.112,.407,PI/2)
+        tub(gold,0,3.232,1.813*s,.30,.061,.30,PI/2)
+        box(pine,0,3.232,1.857*s,.055,.609,.041)
+        box(pine,0,3.232,1.857*s,.608,.055,.041)
+      })
+      sheet(end,()=>{
+        for(let i=0;i<9;i++)box(0xe6a663,0,.483+.244*i,1.679*s,3.867,.024,.012)
+        for(const k of [-1,1])rod(wood,[.63*k,2.64,1.723*s],[.99*k,3.36,1.723*s],.041)
+      },true)
+      sheet(side,()=>{
+        box(butter,s*2.009,1.454,0,.126,2.385,3.207)
+        box(cedar,s*2.045,2.648,0,.215,.187,4.204)
+        for(const k of [-1,1]){
+          box(wood,s*2.201,2.565,k*2.057,.494,.162,.178)
+          tub(gold,s*2.42,2.562,k*2.057,.083,.154,.083,0,0,PI/2)
+        }
+        box(pine,s*2.104,1.499,0,.099,1.244,1.191)
+        for(const i of [-1,1])for(const j of [-1,1])
+          box(i===j?gold:butter,s*2.164,1.51+i*.27,j*.253,.034,.482,.449)
+        box(cedar,s*2.153,.871,0,.311,.105,1.325)
+        for(const k of [-1,1]){
+          box(lagoon,s*2.122,1.511,k*.822,.088,1.185,.377)
+          for(const h of [1.082,1.913])box(pool,s*2.176,h,k*.822,.038,.082,.351)
+        }
+      })
+      sheet(side,()=>{
+        for(let i=0;i<9;i++)box(0xe6a663,s*2.074,.483+.244*i,0,.019,.022,3.101)
+        for(const k of [-1,1])for(let i=0;i<6;i++)
+          box(pine,s*2.176,1.196+i*.118,k*.822,.031,.03,.312)
+        // Reverse side of each window becomes visible in the cutaway.
+        box(wood,s*1.924,1.499,0,.074,1.242,1.193)
+        for(const i of [-1,1])for(const j of [-1,1])
+          box(i===j?0xffce68:cream,s*1.883,1.51+i*.27,j*.253,.036,.482,.449)
+        box(boards[2],s*1.882,.872,0,.166,.08,1.292)
+        for(const k of [-1,1])box(pool,s*1.867,1.491,k*.561,.061,1.168,.178,0,0,.024)
+      },true)
+      const x=s*1.253
+      sheet(front,()=>{
+        box(pine,x,1.587,1.739,.889,1.034,.111)
+        for(const i of [-1,1])for(const j of [-1,1])
+          box(i===j?0xffac42:0xffdc68,x+i*.183,1.585+j*.217,1.806,.301,.38,.049)
+        for(const k of [-1,1])box(lagoon,x+k*.565,1.58,1.721,.202,1.003,.073)
+        box(wood,x,.946,1.867,1.14,.225,.386)
+        box(boards[2],x,1.051,2.043,1.18,.067,.077)
+        for(let k=-2;k<=2;k++){
+          ball(k%2?pine:0x56a44c,x+k*.198,1.113,1.885,.152,.136,.143)
+          ball(k%2?red:cream,x+k*.193,1.202+rand()*.104,1.962,.097,.099,.092)
+        }
+      })
+      sheet(front,()=>{
+        for(const k of [-1,1])for(let i=0;i<7;i++)
+          box(pool,x+k*.565,1.187+i*.127,1.764,.179,.069,.044,.251)
+        for(let k=-2;k<=2;k++){
+          const xx=x+k*.202
+          rod(pine,[xx,1.11,1.969],[xx+.052*s,1.216,2.122],.023)
+          ball(k%2?0xff9484:gold,xx+.05*s,1.227,2.114,.046,.049,.046)
+        }
+      },true)
     }
-    box(boards[1],1.23,.753,2.324,1.06,.094,.598)
-    for(const px of [.842,1.53]){
-      box(wood,px,.48,2.403,.076,.521,.092)
-      rod(bark,[px,.303,2.409],[px,.717,2.091],.042)
-    }
-    tub(pine,0,3.26,1.74,.39,.1,.39,PI/2);tub(gold,0,3.26,1.81,.28,.1,.28,PI/2)
-    box(pine,0,3.26,1.875,.052,.582,.038)
-    box(pine,0,3.26,1.875,.582,.052,.038)
+    sheet(back,()=>{
+      box(wood,0,1.682,-1.734,1.764,1.228,.154)
+      box(cream,0,1.682,-1.831,1.677,1.152,.061)
+      for(let k=-1;k<=1;k++)box(k===0?gold:0xffc969,k*.491,1.671,-1.864,.444,.938,.041)
+      box(cedar,0,1.692,-1.906,1.621,.067,.068)
+      box(bark,0,1.077,-1.782,1.913,.127,.46)
+      box(cream,0,1.789,-1.533,1.727,1.063,.07)
+      box(pool,0,1.789,-1.489,1.581,.95,.038)
+      tub(butter,-.418,1.983,-1.454,.166,.034,.166,PI/2)
+      triangle(pine,[-.793,1.334,-1.428],[.516,1.334,-1.428],[.054,1.941,-1.428])
+      triangle(jade,[-.335,1.334,-1.41],[.79,1.334,-1.41],[.627,1.782,-1.41])
+    })
+    sheet(front,()=>{
+      box(cream,0,1.329,1.744,1.184,2.146,.162)
+      box(pine,0,1.316,1.845,1.04,2.062,.088)
+      for(let k=-3;k<=3;k++)box(jade,k*.14,1.312,1.906,.131,2,.062)
+      tub(cream,0,1.612,1.942,.256,.093,.256,PI/2)
+      tub(0x2d6270,0,1.612,2.003,.196,.061,.196,PI/2)
+      box(0xa1d6ba,-.056,1.637,2.039,.022,.224,.013,0,0,-.62)
+      ball(gold,.314,1.129,1.985,.076,.077,.074)
+      for(let i=-4;i<=4;i++){
+        const shade=i%2?red:cream
+        box(shade,i*.385,2.432,2.235,.385,.105,1.157,.22)
+        box(shade,i*.385,2.223,2.788,.385,.17,.074)
+        tub(shade,i*.385,2.181,2.788,.191,.07,.191,PI/2)
+      }
+      for(const s of [-1,1]){
+        tub(wood,s*1.62,1.246,2.68,.063,2.187)
+        rod(bark,[s*1.62,1.866,2.68],[s*1.616,2.459,1.881],.041)
+        rod(bark,[s*1.62,2.053,2.68],[s*1.22,2.307,2.68],.04)
+        rod(pine,[s*1.4,2.03,2.56],[s*1.4,2.353,2.56],.012)
+        bulb(s*1.4,2.03,2.56)
+      }
+    })
+    // The pitched roof folds as one paper sheet round its back eave.
+    // Painted rows carry the broad colour bands even on a reduced mesh.
+    sheet(lid,()=>{
+      for(const s of [-1,1]){
+        box(cedar,s*1.249,3.369,0,3.127,.172,4.268,0,0,-s*Math.atan(.75))
+        for(let j=0;j<7;j++){
+          const x=.179+.356*j
+          box(roof[(j*3+1)%5],s*x,4.453-x*.75,0,.478,.103,4.188,0,0,-s*.644)
+        }
+        for(const k of [-1,1]){
+          rod(bark,[0,4.383,k*2.13],[s*2.51,2.496,k*2.13],.137)
+          rod(cream,[0,4.387,k*2.2],[s*2.51,2.504,k*2.2],.102)
+        }
+        for(const z of [-1.614,0,1.614])
+          box(boards[2],s*1.201,3.211,z,2.978,.102,.135,0,0,-s*Math.atan(.75))
+        box(cream,s*2.473,2.492,0,.112,.182,4.27)
+      }
+      box(wood,0,4.155,0,.142,.176,4.183)
+      tub(carmine,0,4.462,0,.137,4.472,.137,PI/2)
+      // Scribe the stack's foot to the roof pitch. A square-ended block
+      // would punch through the painted underside when the lid lifts.
+      const brick=0xc45a39
+      box(brick,1.4,4.167,-.86,.605,.856,.581)
+      const foot=x=>4.303-x*.75
+      for(const s of [-1,1]){
+        const z=-.86+s*.2905,x=1.4+s*.3025,l=1.0975,r=1.7025
+        pieces.push(['quad',brick,l,foot(l),z,r,foot(r),z,r,3.74,z,l,3.74,z])
+        pieces.push(['quad',brick,x,foot(x),-1.151,x,foot(x),-.569,x,3.74,-.569,x,3.74,-1.151])
+      }
+      box(cedar,1.4,3.18,-.86,.826,.079,.693,0,0,-Math.atan(.75))
+      box(wood,1.4,4.648,-.86,.739,.181,.713)
+      box(cedar,1.4,4.744,-.86,.508,.024,.467)
+    })
+    sheet(lid,()=>{
+      for(const s of [-1,1])for(let j=0;j<7;j++){
+        const x=.191+.356*j
+        for(let k=-6;k<=6;k++)
+          box(pick(roof),s*x,4.515-x*.75,k*.322,.475,.091,.313,0,0,-s*.566)
+      }
+      for(let j=0;j<3;j++){
+        const y=3.94+.214*j
+        box(0xf08f55,1.4,y,-.86,.618,.039,.594)
+        box(0xf08f55,1.256+.244*(j%2),y+.106,-.564,.029,.189,.027)
+      }
+    },true)
   }
   if(family==='pier'){
     for(let i=0;i<20;i++){

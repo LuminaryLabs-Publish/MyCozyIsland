@@ -1,9 +1,10 @@
+import {composeLens,binder,smooth} from './lens.js'
 import {frameBudget,orbitPoint} from './cadence.js'
 import {instanceWindow,visibleSphere} from './visibility.js'
 import {feedback} from './feedback.js'
 import {makeActing} from './acting.js'
 import {printingPress} from './paper.js'
-import {createObjectFidelityProfile,describeSceneLights,describeSceneCamera,latticeHash} from './vendor/services.js'
+import {createObjectFidelityProfile,describeSceneLights,latticeHash} from './vendor/services.js'
 import * as T from './vendor/view.js'
 import {library} from './geometry.js'
 import {shore} from './coast.js'
@@ -36,6 +37,9 @@ function walkingLight(renderer,scene,farmer,sun,ink){
   depth.minFilter=depth.magFilter=T.LinearFilter
   depth.compareFunction=renderer.getContext().LEQUAL
   const tile=new T.WebGLRenderTarget(128,128,{depthTexture:depth})
+  // Bind a depth texture even if the first frame uses the full shadow map.
+  renderer.initRenderTarget(tile)
+  ink.actorDepth.value=depth
   const surface=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
   const cast=[]
   farmer.traverse(m=>{
@@ -66,13 +70,21 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const {engine,map}=game
   const touch=matchMedia('(pointer:coarse)').matches||
     navigator.maxTouchPoints>0&&matchMedia('(hover:none)').matches
-  const budget=frameBudget(touch)
+  const {book}=game
+  const budget=frameBudget(touch,book.performance.targets)
   const {assets,mesh,batch,breeze,ink,detail}=await library(engine,source)
   const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
-  const rig=describeSceneCamera({fov:50,near:.12,far:240})
+  const rig=book.camera.lens
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(rig.fov,1,rig.near,rig.far)
-  const press=printingPress(renderer,camera)
+  const {occlusion,architecture,reveal,illustration}=book
+  const press=printingPress(renderer,camera,illustration)
+  ink.hinge.value.set(...architecture.hinge,architecture.radians)
+  ink.reaction.value.set(occlusion.lean,occlusion.aperture,occlusion.brush)
+  ink.finish.value.set(illustration.wax,reveal.stroke,0)
+  ink.ranges.value.set(...reveal.bands.slice(0,3))
+  ink.wash.value.set(reveal.bands[3],reveal.bands[4],0)
+  const frame=composeLens(book,map.terrain.width??26),binding=binder(book,map.anchors.cottage)
   // Depth casters share a fixed world-space sun. The camera, UI, sky,
   // grain, glints and shader wind do not move this shadow camera.
   renderer.shadowMap.autoUpdate=false
@@ -323,13 +335,10 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       ring.scale.setScalar((near.kind==='plot'?.91:.68)+sin(t*4)*.029)
     }
     effects({s,dt,t,near,events,eco:budget.compact,reduced})
-    castHold=s.cast?.92:walking||menu?0:Math.max(0,castHold-dt)
+    castHold=s.cast?book.cinematic.castingHold:walking||menu?0:Math.max(0,castHold-dt)
     const {zoom}=cameraState,portrait=camera.aspect<.94
-    if(menu){
-      const offset=reduced?0:.6*sin(t*.14)
-      camPos.set(portrait?6:5.6+offset,portrait?14:9,portrait?29:22)
-      cameraTarget.set(portrait?0:-4.2,portrait?4.7:2.6,0)
-    }else if(ending&&festival){
+    const lens=frame({cs:cameraState,aspect:camera.aspect,menu,delta,s,y,a,eye:camPos,target:cameraTarget,t})
+    if(ending&&festival){
       camPos.set(-7.7,portrait?3.24:2.68,portrait?3.38:1.75)
       cameraTarget.set(-6.88,1.73,-1.51)
     }else if(ending){
@@ -339,14 +348,8 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       const center=(s.x+float.position.x)*.5
       camPos.set(center-.53,portrait?5.1:3.94,portrait?11.3:8.27)
       cameraTarget.set(center,.49,1.47)
-    }else{
-      const l=(portrait?10.5:8.4)*zoom
-      const shoulder=portrait?.52:2.6
-      camPos.set(s.x+sin(a)*l+cos(a)*shoulder,y+l*(portrait?.65:.54),s.z+cos(a)*l-sin(a)*shoulder)
-      const lead=portrait?1.5:2.25,side=portrait?.56:1.62
-      cameraTarget.set(s.x-sin(a)*lead+cos(a)*side,y+(portrait?.85:1.84),s.z-cos(a)*lead-sin(a)*side)
     }
-    const orbit=mode==='play'&&!castHold
+    const orbit=mode==='play'&&!castHold&&!lens.flight&&zoom<book.camera.stops[2]
     if(orbit&&orbiting&&a!==priorAngle){
       const c=cos(a-priorAngle),d=sin(a-priorAngle)
       orbitPoint(camera.position,priorX,priorZ,c,d)
@@ -355,7 +358,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     orbiting=orbit
     // Follow travel promptly without bouncing up every step of the
     // porch or pitching the lens on a change in ground height.
-    const snap=!active||reduced
+    const snap=!active||reduced||lens.skip||lens.flight
     const span=Math.min(delta,.25)
     const alpha=snap?1:1-Math.exp(-span*(menu||ending?2.65:orbit?9.4:5.7))
     const lift=orbit&&!snap?1-Math.exp(-span*5.7):alpha
@@ -365,7 +368,32 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     focus.y=focusY+(cameraTarget.y-focusY)*lift
     const settled=camera.position.distanceToSquared(camPos)<1e-9&&focus.distanceToSquared(cameraTarget)<1e-9
     if(settled){camera.position.copy(camPos);focus.copy(cameraTarget)}
+    // Clear hilltops on a descending approach, without lifting the subject.
+    if(!menu&&!ending&&!castHold){
+      let correction=0
+      for(let j=1;j<=6;j++){
+        const u=j/6
+        const h=ground(s.x+(camera.position.x-s.x)*u,s.z+(camera.position.z-s.z)*u)
+        correction=Math.max(correction,(h+.47-(y+1+(camera.position.y-y-1)*u))/u)
+      }
+      camera.position.y+=correction
+    }
     camera.lookAt(focus);active=true
+    const distanceToEye=camera.position.distanceTo(focus)
+    const overview=smooth(30,100,distanceToEye)
+    scene.fog.near=19+distanceToEye*.87
+    scene.fog.far=scene.fog.near+68+overview*210
+    ink.finish.value.z=overview
+    ink.player.value.copy(farmer.position)
+    ink.wash.value.z=menu||ending?0:1-overview
+    const oldFold=ink.fold.value
+    ink.fold.value=binding(camera.position,farmer.position,Math.max(0,delta),!menu&&!ending,reduced)
+    const sideX=camera.position.x-cabin.x,sideZ=camera.position.z-cabin.z
+    const sideLength=Math.max(.1,Math.hypot(sideX,sideZ))
+    const across=((cabin.x-s.x)*sideX+(cabin.z-s.z)*sideZ)/sideLength
+    ink.walls.value.set(sideX/sideLength,sideZ/sideLength,smooth(0,1.8,across))
+    renderStats.fold=ink.fold.value
+    renderStats.distance=distanceToEye
     crown.visible=beam.visible=beacon.visible=s.lit&&light.visible
     crown.position.copy(beacon.position).addScaledVector(eyeDirection.subVectors(camera.position,beacon.position).normalize(),.86)
     beam.rotation.y=1.29+.97*sin(t*.72)
@@ -399,6 +427,10 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     shadowMode=mode;wasWalking=walking;shadowVersion=s.revision
     renderStats.shadow=renderer.shadowMap.needsUpdate
     camera.updateMatrixWorld()
+    if(!menu&&!ending&&!castHold&&zoom>3.6&&distanceToEye>29){
+      const [x,y]=project(s,1.5)
+      cameraState.pin={x,y}
+    }else cameraState.pin=null
     ink.dusk.value=env.night.value
     if(menu||ending)ink.subject.value.set(0,0,0)
     else ink.subject.value.copy(farmer.position).add(headOffset).applyMatrix4(camera.matrixWorldInverse).multiplyScalar(-1)
@@ -413,7 +445,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     }
     renderStats.motion=(walking?1:0)|(orbit&&priorAngle!==undefined&&a!==priorAngle?2:0)
     priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
-    const still=budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
+    const still=oldFold===ink.fold.value&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003
     renderStats.retained=press.draw(scene,still?(reduced?30:.20):0,delta)
     const {calls,triangles}=renderer.info.render

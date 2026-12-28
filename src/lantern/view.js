@@ -72,7 +72,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const touch=matchMedia('(pointer:coarse)').matches||
     navigator.maxTouchPoints>0&&matchMedia('(hover:none)').matches
   const {book}=game
-  const budget=frameBudget(touch,book.performance.targets)
+  const budget=frameBudget(touch,book.performance.targets,book.performance.pressure)
   const {assets,mesh,batch,breeze,ink,detail,geometryFor}=await library(engine,source)
   const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
@@ -127,7 +127,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const leanMill=paperHinge(windmill,8,occlusion),leanTower=paperHinge(tower,8.2,occlusion)
   const light=place('lighthouse',tower.x,tower.y,tower.z)
   shade(cabin.x,cabin.y,cabin.z,3.65,3);shade(tower.x,tower.y,tower.z,2.8,2.51)
-  place('pier',9.25,.63,1.5)
+  const pier=place('pier',9.25,.63,1.5)
   const trees=map.palms.map((o,i)=>{
     shade(o.x,o.y,o.z,1.2,1.1)
     return ['palm','coconuts'].map(f=>place(f,o.x,o.y,o.z,i,o.scale,o.angle))
@@ -185,6 +185,8 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const plants=foliage.map(instanceWindow),stones=batch(scene,'step',road,false).map(instanceWindow)
   const wild=plantIsland({map,book,scene,batch,place,geometryFor,touch})
   const roots=[...trees.flat(),light,house,...stacks]
+  const props=[pier,...scene.children.filter(o=>o.geometry===assets.stall[0])]
+    .map(o=>[o,o.geometry,geometryFor(o.geometry,true),geometryFor(o.geometry,'far')])
   const silhouette=roots.map(o=>[o,o.geometry,geometryFor(o.geometry,true),geometryFor(o.geometry,'far')])
   const lastView=new T.Matrix4()
   let density=1,frustumDirty=true
@@ -201,6 +203,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     scene.add(m)
     return m
   })
+  const soil=patches.map(m=>[m,m.geometry,geometryFor(m.geometry,true),geometryFor(m.geometry,'far')])
   const stages=new Int8Array(fields.length).fill(-1)
   function updatePatches(){
     let dirty=false
@@ -225,6 +228,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const animate=makeActing({place,scene,farmer,body,limbs,vec,assets,cabin})
   farmer.name=game.actor.id;scene.add(farmer)
   const walkingSun=walkingLight(renderer,scene,farmer,sun,ink)
+  const distantBody=geometryFor(assets.farmer[0],'far')
   shadow.scale.set(.59,.49,1)
   const ring=disk(scene,0xffef89,true)
   const drawSize={height:1}
@@ -238,7 +242,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec(),headOffset=vec(0,.95,0)
   const cameraState={angle:0,zoom:1,scale:1,quality:'auto',reduced:false}
   const renderStats={frames:0,ratio:0,target:budget.target}
-  let priorAngle,priorZoom,priorX,priorZ,orbiting=false,zooming=false
+  let priorAngle,priorZoom,priorX,priorZ,orbiting=false,zooming=false,pivotX=0,pivotZ=0
   let festival=false,prevSteps=0,t=0,active=false,soak=2,castHold=0
   function resize(){
     const w=innerWidth,h=innerHeight
@@ -248,9 +252,9 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
       renderer.setDrawingBufferSize(w,h,ratio)
     const compact=budget.compact
+    const refresh=renderStats.detail!==profile.forms[compact?1:0].id||ink.localShade.value!==(cameraState.quality!=='high')
     walkingSun.enable(cameraState.quality!=='high')
-    detail(scene,compact)
-    env.detail(compact)
+    if(refresh){detail(scene,compact);env.detail(compact)}
     env.lean.value=compact?1:0
     drawSize.height=worldHeight
     ink.fastShadow.value=budget.scale<.9
@@ -260,7 +264,8 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     density=form.metadata.density;frustumDirty=true
     const coverage=budget.scale<=.5?.39:form.metadata.sky
     clouds.forEach((m,i)=>m.visible=i<clouds.length*coverage)
-    renderer.shadowMap.needsUpdate=true
+    // Neither the output size nor an offscreen scale change moves the sun.
+    if(refresh)renderer.shadowMap.needsUpdate=true
     Object.assign(renderStats,{ratio:renderer.getPixelRatio(),width:canvas.width,height:canvas.height,detail:form.id})
   }
   function quality(mode){
@@ -349,19 +354,25 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       camPos.set(center-.53,portrait?5.1:3.94,portrait?11.3:8.27)
       cameraTarget.set(center,.49,1.47)
     }
-    const orbit=mode==='play'&&!castHold&&!lens.flight&&zoom<book.camera.stops[2]
+    // The rotation centre migrates from the farmer to the chart origin.
+    // Integrate it with the same damping as the view, so switching framing
+    // during a turn never cuts the boom across a chord of the orbit.
+    const orbit=mode==='play'&&!castHold&&!lens.flight
     if(orbit&&orbiting&&a!==priorAngle){
       const c=cos(a-priorAngle),d=sin(a-priorAngle)
-      orbitPoint(camera.position,priorX,priorZ,c,d)
-      orbitPoint(focus,priorX,priorZ,c,d)
+      orbitPoint(camera.position,pivotX,pivotZ,c,d)
+      orbitPoint(focus,pivotX,pivotZ,c,d)
     }
     orbiting=orbit
     // Follow travel promptly without bouncing up every step of the
     // porch or pitching the lens on a change in ground height.
     const snap=!active||reduced||lens.skip||lens.flight
     const span=Math.min(delta,.25)
-    const alpha=snap?1:1-Math.exp(-span*(menu||ending?2.65:orbit?9.4:5.7))
-    const lift=orbit&&!snap?1-Math.exp(-span*5.7):alpha
+    const closeOrbit=orbit&&zoom<book.camera.stops[2]
+    const alpha=snap?1:1-Math.exp(-span*(menu||ending?2.65:closeOrbit?9.4:5.7))
+    pivotX+=(s.x*(1-lens.map)-pivotX)*alpha
+    pivotZ+=(s.z*(1-lens.map)-pivotZ)*alpha
+    const lift=closeOrbit&&!snap?1-Math.exp(-span*5.7):alpha
     // Apply the hill correction before interpolating towards the desired pose.
     // Otherwise a lifted lens continually eases back into the hill.
     const follow=mode==='play'&&!castHold
@@ -396,6 +407,18 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       const limit=budget.compact?nearRing:middleRing
       m.geometry=d>limit*limit?far:budget.compact?coarse:fine
     }
+    // A map stamp still represents each bed's actual growing stage.
+    // Use a distance band, so hovering at an edge cannot toggle details.
+    for(const [m,full,lean,stamp] of props){
+      const radius=(budget.compact?22:38)+(m.geometry===stamp?0:3)
+      m.geometry=m.position.distanceToSquared(camera.position)>radius*radius?stamp:budget.compact?lean:full
+    }
+    const soilRange=camera.position.lengthSq()
+    for(const [m,full,lean,stamp] of soil){
+      const radius=(budget.compact?23:40)+(m.geometry===stamp?0:4)
+      m.geometry=soilRange>radius*radius?stamp:budget.compact?lean:full
+    }
+    body.geometry=distanceToEye>(body.geometry===distantBody?48:54)?distantBody:assets.farmer[0]
     ink.finish.value.z=overview
     ink.player.value.copy(farmer.position)
     ink.wash.value.z=menu||ending?0:1-overview
@@ -418,10 +441,10 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     beam.rotation.x=.11
     shadowTime+=Math.max(0,delta)
     const local=ink.localShade.value
-    const changed=events.length>0||mode!==shadowMode||s.revision!==shadowVersion
+    const changed=events.some(e=>e.type!=='discover')||mode!==shadowMode||s.revision!==shadowVersion
     const dirty=changed||wasWalking!==walking
     const moving=walking||s.cast||shadowTail>0||Math.abs(target-boat.position.x)>.045
-    if(events.length)shadowTail=1.25
+    if(events.length&&changed)shadowTail=1.25
     const settle=shadowTail>0&&shadowTail<=dt
     shadowTail=Math.max(0,shadowTail-dt)
     // Boat bob and crop sway are independent of camera and walker speed.
@@ -439,7 +462,12 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     renderStats.actorShadow=local&&(renderer.shadowMap.needsUpdate||dirty||walking||
       s.cast>0||shadowTail>0||settle||farmer.rotation.y!==shadowYaw)
     if(renderStats.actorShadow){
-      walkingSun.draw()
+      // The 128px actor light sees the body at under 35 pixels across.
+      // Omit individual stitches only in this pass, keeping the moving
+      // limbs, brim and tools. The colour pass still gets the full pose.
+      const present=body.geometry
+      if(budget.compact)body.geometry=distantBody
+      try{walkingSun.draw()}finally{body.geometry=present}
       shadowYaw=farmer.rotation.y
     }
     shadowMode=mode;wasWalking=walking;shadowVersion=s.revision
@@ -469,7 +497,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     if(!follow||lens.flight)zooming=false
     const turning=priorAngle!==undefined&&a!==priorAngle
     renderStats.motion=(walking?1:0)|(turning?2:0)|(zooming?4:0)
-    if(settled||Math.abs(distanceToEye-camPos.distanceTo(cameraTarget))<.015)zooming=false
+    if(zooming&&(settled||Math.abs(distanceToEye-camPos.distanceTo(cameraTarget))<.015))zooming=false
     priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
     const still=!millMoving&&!towerMoving&&oldFold===ink.fold.value&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003

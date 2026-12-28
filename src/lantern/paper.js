@@ -71,14 +71,20 @@ export function markPart(g,part,asset,index){
 const deform=`
 #include <begin_vertex>
 vStroke=stroke;
+#if defined(STATIC_SHEET)
+vWet=vec3(0.);
+#else
 vWet=vec3(modelMatrix[3].xz,length(position.xz));
+#endif
 #ifdef USE_INSTANCING
  vWet.xy=instanceMatrix[3].xz;
  vStroke.xy+=fract(instanceMatrix[3].xz*.715);
 #endif
+#ifndef STATIC_SHEET
 float phase=clock*1.6+modelMatrix[3].x*1.92;
 // Displacements are presentation-only. The shadow, tap and collision worlds
 // keep their real footprints. Express the lens direction in each part's axes.
+#ifdef APERTURE
 if(stroke.z==8.){
   // Reverse the hinge through a flat pose when circling around the room.
   float side=smoothstep(-.45,.45,walls.y)*2.-1.;
@@ -108,6 +114,8 @@ if(stroke.z==13.||stroke.z==16.||stroke.z==17.){
   }
   transformed+=delta*mat3(modelMatrix);
 }
+#endif
+#ifndef CANOPY
 if(stroke.z==1.||stroke.z==3.||stroke.z==18.||stroke.z==14.){
   mat4 frame=modelMatrix;
   #ifdef USE_INSTANCING
@@ -140,6 +148,7 @@ if(stroke.z==1.||stroke.z==3.||stroke.z==18.||stroke.z==14.){
   }
   transformed.xz+=(vec3(bend.x,0.,bend.y)*mat3(frame)).xz/max(.05,dot(frame[0].xyz,frame[0].xyz));
 }
+#endif
 if(stroke.z==1.){
   float sway=smoothstep(2.,4.9,position.y);
   transformed.x+=.096*sin(phase+position.z*.84)*sway;
@@ -152,7 +161,8 @@ if(stroke.z==1.){
   transformed.x+=.125*position.y*sin(phase+7.*vStroke.x);
 }else if(stroke.z==4.){
   transformed.z+=.10*sin(position.y*2.+phase)*smoothstep(.0,.25,abs(position.z));
-}`
+}
+#endif`
 const aperture=`
 #include <clipping_planes_fragment>
 #ifdef APERTURE
@@ -205,11 +215,15 @@ paint*=1.-.13*graphite*(1.-skip);
 paint=mix(paint,vec3(1.,.905,.68),farFade*(.35*skip+.18*cross));
 float rim=1.-abs(dot(normalize(vViewPosition),normal));
 paint=mix(paint,vec3(.23,.113,.073),smoothstep(.69,.97,rim)*.40*farFade);
+#if !defined(STATIC_SHEET) && !defined(APERTURE) && !defined(CANOPY)
 if(abs(vStroke.z-7.)<.5&&soil.z<1.18&&distance(soil.xy,vWet.xy)<.05){
   float wetRadius=(soil.z-.51)*2.36+.17*(g.r-.5);
   paint+=vec3(.203,.133,.042)*smoothstep(wetRadius-.09,wetRadius+.065,vWet.z);
 }
+#endif
+#ifdef STATIC_SHEET
 if(abs(vStroke.z-6.)<.5)paint=mix(vec3(.925,.47,.52),vec3(1.,.89,.62),.42+.36*normal.y+1.1*ink);
+#endif
 paint*=mix(vec3(1.),vec3(.76,.77,.97),dusk);
 gl_FragColor=vec4(clamp(paint,0.,1.),1.);
 `
@@ -244,8 +258,12 @@ const shadowFilter=`
 `
 export function drawingMaterial(controls,kind='solid'){
   const m=new T.MeshLambertMaterial({vertexColors:true})
-  if(kind==='solid'||kind==='occluder')m.side=T.DoubleSide
+  if(kind==='solid'||kind==='occluder'||kind==='canopy')m.side=T.DoubleSide
   if(kind==='closed')m.shadowSide=T.DoubleSide
+  // Fixed forms and terrain never run the folding or wind code. Program
+  // defines are part of the renderer cache key and survive quality changes.
+  if(kind==='terrain'||kind==='closed')m.defines={...m.defines,STATIC_SHEET:1}
+  if(kind==='canopy')m.defines={...m.defines,CANOPY:1}
   if(kind==='occluder')m.defines={...m.defines,APERTURE:1}
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,controls)
@@ -267,20 +285,42 @@ export function drawingMaterial(controls,kind='solid'){
 export function printingPress(renderer,camera,illustration){
   const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
   const print=new T.Scene(),orthographic=new T.OrthographicCamera(-1,1,1,-1,0,1)
-  const uniform={lineWeight:{value:illustration.line},paperWeight:{value:illustration.paper},art:{value:target.texture},depthInk:{value:target.depthTexture},wax:{value:paperStock()},
-    pixel:{value:new T.Vector2()},screen:{value:new T.Vector2()},range:{value:new T.Vector2(camera.near,camera.far)}}
-  const mat=new T.ShaderMaterial({uniforms:uniform,depthTest:false,depthWrite:false,
-    vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  // The two overlapping sheets are fixed to the CSS page. Resolve them
+  // once at output resolution. Camera motion still recomputes the painted
+  // scene, depth ink, edge colour and every moving silhouette each frame.
+  const stockScene=new T.Scene()
+  const grain=new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+  const stockSize=new T.Vector2()
+  const vertex='varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}'
+  const stockMat=new T.ShaderMaterial({
+    depthTest:false,depthWrite:false,vertexShader:vertex,
+    uniforms:{screen:{value:stockSize},wax:{value:paperStock()},paperWeight:{value:illustration.paper}},
     fragmentShader:`
-    uniform sampler2D art,depthInk,wax;
-    uniform vec2 pixel,screen,range; uniform float lineWeight,paperWeight;
+      varying vec2 v;
+      uniform sampler2D wax;
+      uniform vec2 screen;
+      uniform float paperWeight;
+      void main(){
+        vec3 stock=texture2D(wax,v*screen/349.).rgb;
+        float rub=texture2D(wax,mat2(.93,-.72,.60,1.)*v*screen/390.).g;
+        float glint=smoothstep(.72,.91,stock.b)*.14+smoothstep(.64,.84,rub)*.21;
+        float offset=(rub-.5)*.19*(1.-glint)+(stock.b-.5)*paperWeight+(stock.g-.5)*.046;
+        gl_FragColor=vec4(stock.r,glint*2.,.5+offset*2.,1.);
+      }`})
+  const uniform={lineWeight:{value:illustration.line},art:{value:target.texture},depthInk:{value:target.depthTexture},fibre:{value:grain.texture},
+    pixel:{value:new T.Vector2()},range:{value:new T.Vector2(camera.near,camera.far)}}
+  const mat=new T.ShaderMaterial({uniforms:uniform,depthTest:false,depthWrite:false,
+    vertexShader:vertex,
+    fragmentShader:`
+    uniform sampler2D art,depthInk,fibre;
+    uniform vec2 pixel,range; uniform float lineWeight;
     varying vec2 v;
     float distanceAt(vec2 q){
       float z=texture2D(depthInk,q).x;
       return range.x*range.y/(range.y-z*(range.y-range.x));
     }
     void main(){
-      vec3 stock=texture2D(wax,v*screen/349.).rgb;
+      vec3 stock=texelFetch(fibre,ivec2(gl_FragCoord.xy),0).rgb;
       vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
       float d=distanceAt(v),x1=distanceAt(v-dx),x2=distanceAt(v+dx);
       float y1=distanceAt(v-dy),y2=distanceAt(v+dy);
@@ -290,15 +330,13 @@ export function printingPress(renderer,camera,illustration){
       vec3 base=texture2D(art,v).rgb;
       vec3 ink=mix(vec3(.225,.098,.048),vec3(.052,.182,.163),smoothstep(.0,.28,base.g-base.r));
       vec3 c=mix(base,ink,lineWeight*line*(1.13-.34*stock.r));
-      vec3 rub=texture2D(wax,mat2(.93,-.72,.60,1.)*v*screen/390.).rgb;
-      float glint=smoothstep(.72,.91,stock.b)*.14+smoothstep(.64,.84,rub.g)*.21;
-      c+=(rub.g-.5)*.19;
-      c=mix(c,vec3(1.,.923,.764),glint);
-      c+=(stock.b-.5)*paperWeight+(stock.g-.5)*.046;
+      c=mix(c,vec3(1.,.923,.764),stock.g*.5)+(stock.b-.5)*.5;
       gl_FragColor=vec4(clamp(c,0.,1.),1.);
     }`})
   const plane=new T.Mesh(new T.PlaneGeometry(2,2),mat)
   plane.frustumCulled=false;print.add(plane)
+  const stockPlane=new T.Mesh(plane.geometry,stockMat)
+  stockPlane.frustumCulled=false;stockScene.add(stockPlane)
   renderer.info.autoReset=false
   function resize(w,h,width,height,requested){
     age=Infinity
@@ -306,7 +344,15 @@ export function printingPress(renderer,camera,illustration){
     if(target.samples!==samples){target.dispose();target.samples=samples}
     target.setSize(width,height)
     uniform.pixel.value.set(Math.max(.76/width,1/w),Math.max(.76/height,1/h))
-    uniform.screen.value.set(w,h)
+    const {width:outW,height:outH}=renderer.domElement
+    if(outW!==grain.width||outH!==grain.height||w!==stockSize.x||h!==stockSize.y){
+      const previous=renderer.getRenderTarget()
+      stockSize.set(w,h)
+      grain.setSize(outW,outH)
+      renderer.setRenderTarget(grain)
+      renderer.render(stockScene,orthographic)
+      renderer.setRenderTarget(previous)
+    }
   }
   // The slowest automatic tier can retain opaque scenery between wind
   // updates when the lens is still. Replay both colour AND depth, so a tool,

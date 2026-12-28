@@ -19,7 +19,11 @@
               33,
               56
             ],
-            "touchDensity": 0.62
+            "touchDensity": 0.62,
+            "pressure": {
+              "desktop": {"floor": 0.42, "pixels": 175000},
+              "touch": {"floor": 0.4, "pixels": 130000}
+            }
           }
         }
       }

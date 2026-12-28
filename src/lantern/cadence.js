@@ -13,11 +13,12 @@ export function displayClock(hz){
     }
   }
 }
-export function frameBudget(touch,targets=[30,60]){
+export function frameBudget(touch,targets=[30,60],pressure){
   const target=touch?targets[0]:targets[1]
   // The last-resort tier is only used under severe sustained pressure.
   // The paper and text are always composed at their original resolution.
-  const scales=[touch?.47:.5,touch?.56:.60,.69,.79,.9,1]
+  const rescue=pressure?.[touch?'touch':'desktop']
+  const scales=[rescue?.floor??(touch?.47:.5),touch?.56:.60,.69,.79,.9,1]
   let mode,level,sum,elapsed,count,misses,recover,delay,retained
   function clear(){sum=elapsed=count=misses=retained=0}
   function reset(quality){
@@ -38,8 +39,18 @@ export function frameBudget(touch,targets=[30,60]){
       // Never reset the visible canvas in the middle of an automatic
       // quality change. Only the offscreen target changes dimensions.
       const ratio=base*(high?1:mode==='low'?.80:touch?.79:.88)
-      return {ratio,worldWidth:Math.max(1,Math.floor(w*base*scales[level])),
-        worldHeight:Math.max(1,Math.floor(h*base*scales[level])),samples:high?4:0}
+      // Keep native paper grain and ink coverage when a sustained miss
+      // exhausts the ordinary tiers. Avoid scaling a small screen twice.
+      const scene=base*scales[level]
+      let factor=scene
+      if(level===0&&rescue){
+        const shortest=Math.max(1,Math.min(w,h))
+        const legible=Math.min(1,base)*Math.min(.47,240/shortest)
+        const cap=Math.min(scene,Math.sqrt(rescue.pixels/pixels))
+        factor=Math.min(base*scales[1],Math.max(legible,cap))
+      }
+      return {ratio,worldWidth:Math.max(1,Math.floor(w*factor)),
+        worldHeight:Math.max(1,Math.floor(h*factor)),samples:high?4:0}
     },
     sample(seconds,stats){
       if(mode!=='auto'||!(seconds>0))return false
@@ -50,8 +61,8 @@ export function frameBudget(touch,targets=[30,60]){
       if(stats.retained)retained++
       // Respond within eight draws to sustained travel overload. Isolated
       // hitches and uneven refresh ratios still get a full sample window.
-      const pressure=stats.motion&&count>=8&&misses>=count*.75&&count<sum*target*.7
-      if(sum<.94&&!pressure)return false
+      const overloaded=stats.motion&&count>=8&&misses>=count*.75&&count<sum*target*.7
+      if(sum<.94&&!overloaded)return false
       // 60 on a 75 Hz display necessarily includes 26.7 ms intervals.
       // Use throughput for detail decisions, keep long intervals visible.
       const rate=count/sum,slow=rate<target*.925
@@ -65,7 +76,9 @@ export function frameBudget(touch,targets=[30,60]){
       if(slow&&level>0){
         // A single small miss should never take the last detail step.
         const severe=rate<target*.68
-        level=Math.max(severe?0:1,level-(rate<target*.60?2:1))
+        // Collapse repeated allocation and re-upload on large misses.
+        // Climb back one rung at a time only on sustained full draws.
+        level=rate<target*.38?0:Math.max(severe?0:1,level-(rate<target*.60?2:1))
         // Do not alternate tiers on a device at its limit.
         delay=12
       }else if(!delay&&recover>=6&&level<5){

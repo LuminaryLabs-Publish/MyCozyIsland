@@ -176,6 +176,7 @@ export async function library(engine,source){
     ranges:{value:vec(0,0,0)},wash:{value:vec(0,0,0)},localShade:{value:false},actorDepth:{value:null},actorLight:{value:new T.Matrix4()},
     fastShadow:{value:false},soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
   const solid=drawingMaterial(ink),occluder=drawingMaterial(ink,'occluder'),closed=drawingMaterial(ink,'closed')
+  const canopy=drawingMaterial(ink,'canopy')
   solid.name=finish.id
   for(const [type,n] of Object.entries(types)){
     assets[type]=[]
@@ -217,7 +218,7 @@ export async function library(engine,source){
         template.updateMatrix();m.setMatrixAt(idx,template.matrix)
       })
       m.layers.set(1)
-      m.castShadow=shadow;m.receiveShadow=true;scene.add(m);instancesByVariant.push({m,total:m.count})
+      m.castShadow=shadow;m.receiveShadow=true;scene.add(m);instancesByVariant.push({m,total:m.count,canopy})
     }
     return instancesByVariant
   }

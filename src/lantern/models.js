@@ -840,6 +840,28 @@ export function sculpt({family,variant:v,seed}){
       }
     }
   }
+  // At chart scale the soil clumps, rivets and individual fruit are
+  // subpixel. Retain the planks, stage colour, borders and silhouettes.
+  if(family==='bed'){
+    const soil=pieces.find(p=>p[0]==='quad')
+    for(const p of pieces)if(p[0]==='box')distant.push(p)
+    distant.push(['quad',soil[1],-.824,.126,-.824,-.824,.126,.824,.824,.126,.824,.824,.126,-.824])
+    if(v>=2)for(const p of pieces)if(p[0]==='stone'&&p[5]>.25)distant.push(p)
+  }
+  if(family==='pier'){
+    for(const p of pieces){
+      if(p[0]==='box'&&p[5]>.12||p[0]==='round'&&p[5]>.11&&(p[6]>.4||p[3]>.43))distant.push(p)
+    }
+  }
+  if(family==='stall'){
+    for(const p of pieces)if(p[0]==='box'||p[0]==='oval')distant.push(p)
+  }
+  if(family==='farmer'){
+    for(const p of pieces){
+      const [kind,,,,,w,h,d]=p
+      if(kind==='round'&&w>.2&&h>.025||kind==='oval'&&w>.25||kind==='box'&&d>.08)distant.push(p)
+    }
+  }
   // Keep the two main rock masses, shoulder and sunlit cap.
   if(family==='boulder')distant.push(...pieces.slice(0,4))
   return {geometry:{family,variant:v,pieces,...(distant.length?{distant}:{})}}

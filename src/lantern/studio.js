@@ -35,6 +35,10 @@ const operations={
   },
   Performance:settings=>{
     check(ordered(settings.targets,2)&&ordered(settings.rings,3),'detail rings')
+    for(const key of ['desktop','touch']){
+      const tier=settings.pressure?.[key]
+      check(tier&&tier.floor>=.36&&tier.floor<.56&&Number.isInteger(tier.pixels)&&tier.pixels>=110000,'motion budget')
+    }
     return settings
   }
 }

@@ -78,3 +78,17 @@ for(const compact of [true,false])for(const zoom of [.42,1,2.6,7]){
   console.log('Mean landscape instances over 24 headings',JSON.stringify(stats))
   assert(stats.triangles>0&&stats.triangles<40000&&stats.vertices<76000)
 }
+
+for(const name of ['bed','stall','farmer','pier']){
+  for(const g of assets[name]){
+    const stamp=geometryFor(g,'far'),coarse=geometryFor(g,true)
+    assert(stamp!==g&&stamp.index.count<coarse.index.count,name)
+    assert.equal(stamp.userData.asset.id,g.userData.asset.id)
+    assert(stamp.attributes.stroke.array.every(Number.isFinite))
+    for(const dim of ['x','y','z']){
+      const delta=box=>box.max[dim]-box.min[dim]
+      assert(delta(stamp.boundingBox)>delta(g.boundingBox)*.45,[name,dim])
+    }
+  }
+}
+console.log('Chart beds, pier, market and actor retain dimensions and model identity')

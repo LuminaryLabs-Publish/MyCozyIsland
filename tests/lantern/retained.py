@@ -67,6 +67,14 @@ with sync_playwright() as p:
     page.keyboard.up('q')
     assert moving['actorShadow'] and not moving['shadow'] and not moving['retained'],moving
     assert moving['hash']!=turn['hash']
+    page.keyboard.press('m')
+    # Reduced motion snaps on the first draw. The next draw is at rest.
+    chart=frames()
+    assert chart['motion']&4 and not chart['retained'] and not chart['shadow'],chart
+    assert chart['distance']>moving['distance'] and chart['hash']!=moving['hash']
+    page.keyboard.press('m')
+    home=frames()
+    assert home['motion']&4 and home['distance']<chart['distance'] and not home['retained'],home
     for i in range(2):
         page.evaluate("inspected.quality('high')")
         high=frames()
@@ -78,5 +86,5 @@ with sync_playwright() as p:
         assert low['actorShadow'] and low['shadow']
         assert low['detail']=='compact' and not low['retained']
     assert not errors, errors
-    print('Live canvas colours, retained depth, action, orbit and repeated High/Eco swaps passed')
+    print('Live canvas colours, retained depth, action, orbit, chart zoom and repeated High/Eco swaps passed')
     browser.close()

@@ -20,7 +20,7 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
         remote.layers.mask=m.layers.mask
         remote.castShadow=shade;remote.receiveShadow=m.receiveShadow
         scene.add(remote)
-        stands.push({type,m,fine,coarse,shade,cull:splitWindow(row,remote,shade?2.4:.22)})
+        stands.push({type,m,fine,coarse,shade,remote,canopy:row.canopy,cull:splitWindow(row,remote,shade?2.4:.22)})
       }
       else foliage.push({type,m,fine,coarse,cull:instanceWindow(row)})
     }
@@ -59,7 +59,12 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
     // Restore every shadow caster on sun captures. On intervening
     // frames draw only visible instances. Distant rocks, flowers and
     // crowns still have the original plant anchors and paint colours.
-    for(const {type,m,fine,coarse,shade,cull} of stands){
+    // Distant crowns are behind the subject on the close lens. At chart
+    // height the aperture and bend are fully closed. Preserve both effects
+    // for every intermediate view, where trees can cross the line of sight.
+    const clear=distance<near*.85||distance>=100
+    for(const {type,m,fine,coarse,shade,remote,canopy,cull} of stands){
+      if(shade)remote.material=clear?canopy:m.material
       const small=type==='blossom'
       const ring=shade?(compact?near:canopyRing):(compact?near*.72:near)
       m.geometry=compact?coarse:fine

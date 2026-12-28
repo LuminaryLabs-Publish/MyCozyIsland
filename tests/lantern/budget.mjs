@@ -129,3 +129,22 @@ assert.equal(history.report(2).count,2)
 assert.equal(history.report(3).count,2)
 assert.equal(history.report(4).count,4)
 console.log('Zoom measurement includes simultaneous input, preserves walk and orbit histories')
+
+const {readFileSync}=await import('node:fs')
+const spec=JSON.parse(readFileSync(new URL('../../src/lantern/factories/Performance.nexus',import.meta.url),'utf8')).steps[0].bind.settings.value
+for(const touch of [false,true]){
+  const b=frameBudget(touch,spec.targets,spec.pressure)
+  const args=touch?[390,844,2]:[1280,720,1]
+  const begin=b.size(...args)
+  let changes=0
+  for(let i=0;i<48;i++)if(b.sample(5/b.target,{motion:4}))changes++
+  assert.equal(changes,1)
+  const min=b.size(...args),profile=spec.pressure[touch?'touch':'desktop']
+  assert.equal(begin.ratio,min.ratio)
+  assert(min.worldWidth*min.worldHeight<=profile.pixels)
+  assert(min.worldWidth>=230&&min.worldHeight>=295)
+  assert.equal(b.scale,profile.floor)
+  for(let i=0;i<40*b.target;i++)b.sample(1/b.target,{motion:7})
+  assert.equal(b.scale,1)
+}
+console.log('Severe zoom overload uses one resize, stable canvas and full recovery')

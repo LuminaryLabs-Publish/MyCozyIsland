@@ -121,32 +121,28 @@ if(stroke.z==1.||stroke.z==3.||stroke.z==18.||stroke.z==14.){
   #ifdef USE_INSTANCING
     frame=modelMatrix*instanceMatrix;
   #endif
-  vec3 foot=frame[3].xyz;
-  vec2 ray=cameraPosition.xz-player.xz;
-  float t=dot(foot.xz-player.xz,ray)/max(.001,dot(ray,ray));
-  float h=player.y+1.+t*(cameraPosition.y-player.y-1.)-foot.y;
-  vec2 right=vec2(ray.y,-ray.x)/max(.01,length(ray));
-  float side=dot(foot.xz-player.xz,right);
-  float k=wash.z*smoothstep(-.08,.08,t)*(1.-smoothstep(.96,1.15,t));
-  float nearBrush=1.-smoothstep(.36,1.28,length(foot.xz-player.xz));
-  vec2 bend=right*mix(-1.,1.,smoothstep(-.33,.26,side+.09));
-  if(stroke.z==3.||stroke.z==14.){
-    float bush=step(13.,stroke.z);
-    float f=max(k*(1.-smoothstep(.5,1.7,abs(side)))*(1.-smoothstep(.7,2.8,h)),nearBrush*wash.z);
-    transformed.y*=1.-f*(.47+.16*bush);
-    bend=(foot.xz-player.xz+vec2(.04))/max(.2,length(foot.xz-player.xz));
-    bend*=f*position.y*(.59+reaction.z);
-  }else{
-    float shop=step(12.,stroke.z);
-    float f=k*(1.-smoothstep(.8,3.9,abs(side)))*(1.-smoothstep(4.2,6.5,h));
-    // Lean the crown away. Shorten the near panel where the lens would
-    // otherwise clip the leaf tip or enter the canopy from inside.
-    bend*=reaction.x*f*smoothstep(.04,3.25,position.y)*mix(1.72,.4,shop);
-    float tuck=1.-smoothstep(1.1,2.7,abs(side));
-    transformed.y*=1.-f*tuck*mix(.63,.76,shop);
-    if(stroke.z==1.)transformed.y+=f*.26*abs(position.x)*smoothstep(2.,3.45,position.y);
-  }
-  transformed.xz+=(vec3(bend.x,0.,bend.y)*mat3(frame)).xz/max(.05,dot(frame[0].xyz,frame[0].xyz));
+  vec3 foot=frame[3].xyz-player;
+  vec2 right=vec2(sight.y,-sight.x);
+  float along=dot(foot.xz,sight.xy),side=dot(foot.xz,right);
+  float h=1.+slope.z*along-foot.y;
+  float scale2=max(.001,dot(frame[0].xyz,frame[0].xyz));
+  bool brush=stroke.z==3.||stroke.z==14.;
+  float high=sqrt(scale2)*(brush?(stroke.z==3.?.75:1.35):(stroke.z==18.?3.:4.6));
+  float limit=brush?reaction.z:reaction.x*(stroke.z==18.?.5:1.);
+  float k=wash.z*smoothstep(.05,brush?.55:1.2,along)*(1.-smoothstep(sight.z-.2,sight.z+1.,along));
+  k*=1.-smoothstep(.45,brush?1.45:3.2,abs(side));
+  k*=smoothstep(-.8,.35,h)*(1.-smoothstep(.8*high,high+1.,h));
+  // Same sight plane as paperHinge. Project the radial direction back
+  // onto XZ, then rotate about the root without shortening the trunk.
+  float up=(high*.7-h)*slope.x;
+  vec2 bend=(right*side-sight.xy*(slope.y*up))*(limit*k*inversesqrt(side*side+up*up+.36));
+  vec3 p=mat3(frame)*position;
+  float cosine=sqrt(max(0.,1.-dot(bend,bend)));
+  float run=dot(p.xz,bend);
+  vec3 delta;
+  delta.xz=bend*(p.y-run/(1.+cosine));
+  delta.y=(cosine-1.)*p.y-run;
+  transformed+=(delta*mat3(frame))/scale2;
 }
 #endif
 if(stroke.z==1.){
@@ -173,12 +169,20 @@ if(vStroke.z>8.5&&vStroke.z<12.5&&fold>.01){
   if(openWall>clamp(.87-.17*vWet.z+.25*(paper-.5),.01,.98))discard;
 }
 if(subject.z>0.&&vViewPosition.z<subject.z-.54){
-  if(vStroke.z==1.&&vViewPosition.z<1.25+.2*texture2D(wax,vStroke.xy).r)discard;
+  // Perspective interpolation can shift an integer part ID by a few ulps.
+  // Keep the entire near leaf clear when the eye passes inside its crown.
+  bool tree=abs(vStroke.z-1.)<.5;
+  if(tree&&vViewPosition.z<1.85+.25*texture2D(wax,vStroke.xy).r)discard;
   // A localized aperture keeps the target readable through leaves and windows.
   vec2 delta=vViewPosition.xy*subject.z/vViewPosition.z-subject.xy;
+  // Widen the opening toward the upper fronds as the crown approaches.
+  // Lower branches still frame the farmer at the bottom of the view.
+  float sweep=tree?1.-smoothstep(.52,.94,vViewPosition.z/subject.z):0.;
+  float lift=max(0.,-delta.y)*sweep;
+  delta.y+=lift;
   float gap=length(delta*vec2(.9,.84));
-  float width=reaction.y*wash.z;
-  if(gap<width+.19&&gap<width+.15*(texture2D(wax,vStroke.xy).g-.5))discard;
+  float width=(reaction.y+.42*min(lift,2.))*wash.z;
+  if(gap<width+.19&&gap<width+(.15+.21*sweep)*(texture2D(wax,vStroke.xy).g-.5))discard;
 }
 #endif
 `
@@ -280,7 +284,7 @@ export function drawingMaterial(controls,kind='solid'){
   if(kind==='occluder')m.defines={...m.defines,APERTURE:1}
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,controls)
-    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet,vActor; uniform mat4 actorLight; uniform float clock,fold; uniform vec3 walls,hinge,player,reaction,wash,mill,tower;\n'+
+    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet,vActor; uniform mat4 actorLight; uniform float clock,fold; uniform vec3 walls,hinge,player,sight,slope,reaction,wash,mill,tower;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',deform)
         .replace('#include <shadowmap_vertex>',`#include <shadowmap_vertex>
           #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -294,62 +298,68 @@ export function drawingMaterial(controls,kind='solid'){
   return m
 }
 // Resolve silhouettes from depth discontinuities, not triangle edges. The width
-// tracks CSS pixels and weakens toward the horizon. The paper fibres stay still.
+// tracks CSS pixels and weakens toward the horizon. The final wash follows the scene.
 export function printingPress(renderer,camera,illustration){
   const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
   const print=new T.Scene(),orthographic=new T.OrthographicCamera(-1,1,1,-1,0,1)
-  // The two overlapping sheets are fixed to the CSS page. Resolve them
-  // once at output resolution. Camera motion still recomputes the painted
-  // scene, depth ink, edge colour and every moving silhouette each frame.
-  const stockScene=new T.Scene()
-  const grain=new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
-  const stockSize=new T.Vector2()
-  const vertex='varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}'
-  const stockMat=new T.ShaderMaterial({
-    depthTest:false,depthWrite:false,vertexShader:vertex,
-    uniforms:{screen:{value:stockSize},wax:{value:paperStock()},paperWeight:{value:illustration.paper}},
-    fragmentShader:`
-      varying vec2 v;
-      uniform sampler2D wax;
-      uniform vec2 screen;
-      uniform float paperWeight;
-      void main(){
-        vec3 stock=texture2D(wax,v*screen/349.).rgb;
-        float rub=texture2D(wax,mat2(.93,-.72,.60,1.)*v*screen/390.).g;
-        float glint=smoothstep(.72,.91,stock.b)*.14+smoothstep(.64,.84,rub)*.21;
-        float offset=(rub-.5)*.19*(1.-glint)+(stock.b-.5)*paperWeight+(stock.g-.5)*.046;
-        gl_FragColor=vec4(stock.r,glint*2.,.5+offset*2.,1.);
-      }`})
-  const uniform={lineWeight:{value:illustration.line},art:{value:target.texture},depthInk:{value:target.depthTexture},fibre:{value:grain.texture},
+  const uniform={
+    lineWeight:{value:illustration.line},paperWeight:{value:illustration.paper},
+    art:{value:target.texture},depthInk:{value:target.depthTexture},fibre:{value:paperStock()},
+    period:{value:new T.Vector2(...illustration.paperMetres)},
+    unproject:{value:camera.projectionMatrixInverse},viewToWorld:{value:camera.matrixWorld},
     pixel:{value:new T.Vector2()},range:{value:new T.Vector2(camera.near,camera.far)}}
   const mat=new T.ShaderMaterial({uniforms:uniform,depthTest:false,depthWrite:false,
-    vertexShader:vertex,
+    vertexShader:`
+    uniform mat4 unproject,viewToWorld;
+    varying vec2 v;
+    varying vec3 ray;
+    void main(){
+      v=uv;
+      // Depth is measured down the view axis. Interpolate a ray with
+      // unit forward component, using the scene lens, not the quad camera.
+      vec3 p=(unproject*vec4(position.xy,1.,1.)).xyz;
+      ray=mat3(viewToWorld)*(p/-p.z);
+      gl_Position=vec4(position.xy,0.,1.);
+    }`,
     fragmentShader:`
     uniform sampler2D art,depthInk,fibre;
-    uniform vec2 pixel,range; uniform float lineWeight;
+    uniform mat4 viewToWorld;
+    uniform vec2 pixel,range,period;
+    uniform float lineWeight,paperWeight;
     varying vec2 v;
+    varying vec3 ray;
     float distanceAt(vec2 q){
       float z=texture2D(depthInk,q).x;
       return range.x*range.y/(range.y-z*(range.y-range.x));
     }
     void main(){
-      vec3 stock=texelFetch(fibre,ivec2(gl_FragCoord.xy),0).rgb;
       vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
       float d=distanceAt(v),x1=distanceAt(v-dx),x2=distanceAt(v+dx);
       float y1=distanceAt(v-dy),y2=distanceAt(v+dy);
+      vec3 p=viewToWorld[3].xyz+ray*d;
+      // Clear depth has no surface. Keep the sky grain on a distant dome.
+      if(d>range.y*.99)p=normalize(ray)*period.y*2.;
+      // Two oblique projections give walls and trunks their own marks.
+      // Both scales stay fixed in metres as the lens pulls back.
+      vec2 sheet=p.xz+p.y*vec2(.47,-.82);
+      vec2 crossGrain=p.xz+p.y*vec2(-.7,.32);
+      float atlas=smoothstep(14.,65.,d);
+      vec3 broad=texture2D(fibre,sheet/period.y).rgb;
+      vec3 stock=mix(texture2D(fibre,sheet/period.x).rgb,broad,atlas);
+      float rub=mix(texture2D(fibre,mat2(.93,-.72,.60,1.)*crossGrain/(1.12*period.x)).g,broad.g,atlas);
+      float glint=smoothstep(.72,.91,stock.b)*.14+smoothstep(.64,.84,rub)*.21;
+      float offset=(rub-.5)*.19*(1.-glint)+(stock.b-.5)*paperWeight+(stock.g-.5)*.046;
       float close=min(d,min(min(x1,x2),min(y1,y2)));
       float edge=max(abs(x1+x2-2.*d),abs(y1+y2-2.*d))/max(close,.1);
       float line=smoothstep(.009,.045,edge)*mix(1.,.36,smoothstep(14.,62.,close));
       vec3 base=texture2D(art,v).rgb;
       vec3 ink=mix(vec3(.225,.098,.048),vec3(.052,.182,.163),smoothstep(.0,.28,base.g-base.r));
       vec3 c=mix(base,ink,lineWeight*line*(1.13-.34*stock.r));
-      c=mix(c,vec3(1.,.923,.764),stock.g*.5)+(stock.b-.5)*.5;
+      c=mix(c,vec3(1.,.923,.764),glint)+offset;
       gl_FragColor=vec4(clamp(c,0.,1.),1.);
     }`})
   const plane=new T.Mesh(new T.PlaneGeometry(2,2),mat)
   plane.frustumCulled=false;print.add(plane)
-  const stockPlane=new T.Mesh(plane.geometry,stockMat)
-  stockPlane.frustumCulled=false;stockScene.add(stockPlane)
   renderer.info.autoReset=false
   function resize(w,h,width,height,requested){
     age=Infinity
@@ -357,15 +367,6 @@ export function printingPress(renderer,camera,illustration){
     if(target.samples!==samples){target.dispose();target.samples=samples}
     target.setSize(width,height)
     uniform.pixel.value.set(Math.max(.76/width,1/w),Math.max(.76/height,1/h))
-    const {width:outW,height:outH}=renderer.domElement
-    if(outW!==grain.width||outH!==grain.height||w!==stockSize.x||h!==stockSize.y){
-      const previous=renderer.getRenderTarget()
-      stockSize.set(w,h)
-      grain.setSize(outW,outH)
-      renderer.setRenderTarget(grain)
-      renderer.render(stockScene,orthographic)
-      renderer.setRenderTarget(previous)
-    }
   }
   // The slowest automatic tier can retain opaque scenery between wind
   // updates when the lens is still. Replay both colour AND depth, so a tool,
@@ -376,7 +377,7 @@ export function printingPress(renderer,camera,illustration){
     layer=new T.WebGLRenderTarget(target.width,target.height,{depthTexture:new T.DepthTexture(target.width,target.height)})
     replay=new T.Mesh(plane.geometry,new T.ShaderMaterial({
       uniforms:{paint:{value:layer.texture},inkDepth:{value:layer.depthTexture}},
-      vertexShader:mat.vertexShader,
+      vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:`uniform sampler2D paint,inkDepth;
         varying vec2 v;
         void main(){

@@ -191,7 +191,7 @@ export async function library(engine,source){
   const breeze={value:0}
   const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
   const ink={mill:{value:vec(0,1,0)},tower:{value:vec(0,1,0)},fold:{value:0},hinge:{value:vec(0,0,0)},player:{value:vec(0,0,0)},
-    reaction:{value:vec(0,0,0)},walls:{value:vec(0,0,0)},finish:{value:vec(0,0,0)},
+    sight:{value:vec(0,1,1)},slope:{value:vec(1,0,0)},reaction:{value:vec(0,0,0)},walls:{value:vec(0,0,0)},finish:{value:vec(0,0,0)},
     ranges:{value:vec(0,0,0)},wash:{value:vec(0,0,0)},localShade:{value:false},actorDepth:{value:null},actorLight:{value:new T.Matrix4()},
     fastShadow:{value:false},soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
   const solid=drawingMaterial(ink),occluder=drawingMaterial(ink,'occluder'),closed=drawingMaterial(ink,'closed')

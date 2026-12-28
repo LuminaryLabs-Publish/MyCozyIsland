@@ -12,7 +12,11 @@
           "value": {
             "wax": 1.08,
             "line": 0.72,
-            "paper": 0.088
+            "paper": 0.088,
+            "paperMetres": [
+              5.6,
+              52
+            ]
           }
         }
       }

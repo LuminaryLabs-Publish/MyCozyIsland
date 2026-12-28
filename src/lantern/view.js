@@ -1,5 +1,5 @@
 import {plantIsland} from './landscape.js'
-import {composeLens,binder,smooth,paperHinge,clearGround} from './lens.js'
+import {composeLens,binder,smooth,sightPlane,paperHinge,clearGround} from './lens.js'
 import {frameBudget,orbitPoint} from './cadence.js'
 import {instanceWindow,visibleSphere} from './visibility.js'
 import {feedback} from './feedback.js'
@@ -378,7 +378,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     const alpha=snap?1:1-Math.exp(-span*(menu||ending?2.65:closeOrbit?9.4:5.7))
     pivotX+=(s.x*(1-lens.map)-pivotX)*alpha
     pivotZ+=(s.z*(1-lens.map)-pivotZ)*alpha
-    const lift=closeOrbit&&!snap?1-Math.exp(-span*5.7):alpha
+    const lift=closeOrbit&&!snap&&!zooming&&zoom===priorZoom?1-Math.exp(-span*5.7):alpha
     // Apply the hill correction before interpolating towards the desired pose.
     // Otherwise a lifted lens continually eases back into the hill.
     const follow=mode==='play'&&!castHold
@@ -451,9 +451,11 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     ink.walls.value.set(sideX/sideLength,sideZ/sideLength,smooth(0,1.8,across))
     renderStats.fold=ink.fold.value
     renderStats.distance=distanceToEye
+    const sight=ink.sight.value,slope=ink.slope.value
+    sightPlane(camera.position,farmer.position,sight,slope)
     const defend=!menu&&!ending&&overview<.2
-    const millMoving=leanMill(camera.position,farmer.position,delta,defend,reduced,ink.mill.value)
-    const towerMoving=leanTower(camera.position,farmer.position,delta,defend,reduced,ink.tower.value)
+    const millMoving=leanMill(sight,slope,farmer.position,delta,defend,reduced,ink.mill.value)
+    const towerMoving=leanTower(sight,slope,farmer.position,delta,defend,reduced,ink.tower.value)
     beacon.position.copy(ink.tower.value).multiplyScalar(6.65).add(light.position)
     beam.position.copy(beacon.position)
     crown.visible=beam.visible=beacon.visible=s.lit&&light.visible

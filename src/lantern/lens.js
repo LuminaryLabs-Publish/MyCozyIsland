@@ -28,14 +28,21 @@ export function composeLens(profile,span){
     const orbit=menu?.068*Math.sin(t*.14):flight?cinematic.turn*Math.sin(phase*Math.PI):a
     const yaw=flight?orbit+phase*a:orbit
     const sn=Math.sin(yaw),co=Math.cos(yaw)
-    const dist=mix((portrait?10.5:8.4)*Math.min(z,explore),wide*Math.cos(cinematic.pitch),map)
-    const height=mix(dist*((portrait?.65:.54)+travel*.37-detail*.23),wide*Math.sin(cinematic.pitch),map)
-    const shoulder=(portrait?.52:2.6)*(1-.61*detail)*(1-map)
-    const lead=(portrait?1.5:2.25)*(1-.76*detail)*(1-map)
-    const side=(portrait?.56:1.62)*(1-.62*detail)*(1-map)
+    // Track eye distance separately from pitch. Lifting the lens keeps the
+    // farmer at the same scale and the camera aligned to the travel heading.
+    const arms=portrait?profile.camera.portrait:profile.camera.desktop
+    const [nearPitch,walkPitch,farPitch]=profile.camera.pitchDegrees
+    const arm=z<=walk?mix(arms[0],arms[1],clamp((z-close)/(walk-close))):
+      mix(arms[1],arms[2],clamp((z-walk)/(explore-walk)))
+    const radius=mix(arm,wide,map)
+    const degrees=mix(mix(walkPitch,nearPitch,detail),farPitch,travel)
+    const pitch=mix(degrees*Math.PI/180,cinematic.pitch,map)
+    const dist=radius*Math.cos(pitch)
+    const lead=mix(mix(portrait?1.15:1.28,.08,detail),2.1,travel)*(1-map)
+    const side=(portrait?.12:mix(1.1,.32,detail))*(1-map)
     const x=s.x*(1-map),q=s.z*(1-map),base=mix(y,0,map)
-    eye.set(x+sn*dist+co*shoulder,base+height+detail*.94,q+co*dist-sn*shoulder)
-    target.set(x-sn*lead+co*side,base+mix(portrait?.85:1.84,1.04,detail)*(1-map),q-co*lead-sn*side)
+    target.set(x-sn*lead+co*side,base+(.98-.19*detail)*(1-map),q-co*lead-sn*side)
+    eye.set(target.x+sn*dist,target.y+radius*Math.sin(pitch),target.z+co*dist)
     if(opening){
       // Keep the artwork beside the paper title. Unfold the same island on Play.
       const pitch=cinematic.menuPitch*Math.PI/180
@@ -68,24 +75,33 @@ export function binder({architecture,occlusion},cabin){
   }
 }
 
-// The windmill and light tower share a hinge with their attachments. Choose
-// the side once per obstruction so crossing the centre cannot flip a building.
+// Use the actual eye and the farmer, including shoulder offset and terrain
+// clearance. The first two components of sight point toward the lens in XZ.
+// slope stores the cosine, sine and tangent of that sightline's elevation.
+export function sightPlane(eye,pos,sight,slope){
+  const dx=eye.x-pos.x,dz=eye.z-pos.z,rise=eye.y-pos.y-1
+  const span=Math.max(.001,Math.hypot(dx,dz)),length=Math.hypot(span,rise)
+  sight.set(dx/span,dz/span,span)
+  slope.set(span/length,rise/length,rise/span)
+}
+
+// Project the crown onto the plane normal to the sightline. Its radial
+// direction determines the lean, fading to zero at the centre. The sails
+// and beacon follow exactly the same rigid rotation as their supports.
 export function paperHinge(anchor,high,profile){
-  let hand=0
-  return (eye,pos,dt,enabled,still,out)=>{
-    const dx=eye.x-pos.x,dz=eye.z-pos.z,len=Math.max(.01,Math.hypot(dx,dz))
-    const u=dx/len,v=dz/len,x=anchor.x-pos.x,z=anchor.z-pos.z
+  return (sight,slope,pos,dt,enabled,still,out)=>{
+    const {x:u,y:v,z:len}=sight
+    const x=anchor.x-pos.x,z=anchor.z-pos.z
     const along=x*u+z*v,side=x*v-z*u
-    const height=pos.y+1+(eye.y-pos.y-1)*along/len-anchor.y
-    const blocked=enabled?smooth(.05,1.4,along)*(1-smooth(len-.2,len+1.9,along))*
-      (1-smooth(1.1,3.9,Math.abs(side)))*(1-smooth(high-1,high+1.7,height)):0
-    if(!blocked)hand=0
-    else if(!hand||still)hand=side<-.02?-1:1
+    const height=pos.y+1+slope.z*along-anchor.y
+    const up=(high*.7-height)*slope.x
+    const blocked=enabled?smooth(.05,1.2,along)*(1-smooth(len-.2,len+1.,along))*
+      (1-smooth(.8,3.6,Math.abs(side)))*smooth(-.8,.35,height)*(1-smooth(high*.8,high+1,height)):0
+    const bend=profile.landmark*blocked/Math.sqrt(side*side+up*up+.36)
     const k=still?1:1-Math.exp(-dt*profile.response)
     const oldX=out.x,oldY=out.y,oldZ=out.z
-    const bend=hand*Math.sin(blocked*1.21)
-    out.x+=(bend*v-out.x)*k
-    out.z+=(-bend*u-out.z)*k
+    out.x+=(bend*(v*side-u*slope.y*up)-out.x)*k
+    out.z+=(bend*(-u*side-v*slope.y*up)-out.z)*k
     out.y=Math.sqrt(Math.max(0,1-out.x*out.x-out.z*out.z))
     if(!blocked&&out.x*out.x+out.z*out.z<1e-6)out.set(0,1,0)
     return Math.abs(out.x-oldX)+Math.abs(out.y-oldY)+Math.abs(out.z-oldZ)>.0002

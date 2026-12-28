@@ -3,7 +3,7 @@ import {docs} from './survey.mjs'
 import {createGame,load,key,persist,fresh} from '../../src/lantern/game.js'
 import {atelier} from '../../src/lantern/models.js'
 import {direction,names,studio} from '../../src/lantern/studio.js'
-import {composeLens,paperHinge,binder} from '../../src/lantern/lens.js'
+import {composeLens,paperHinge,sightPlane,binder} from '../../src/lantern/lens.js'
 import {Vector3,PerspectiveCamera} from '../../src/lantern/vendor/view.js'
 import {walkable,ground} from '../../src/lantern/world.js'
 const {engine,map}=await createGame(docs.Atoll,{models:[...atelier,...direction],docs})
@@ -42,6 +42,28 @@ for(const aspect of [320/844,390/844,1,16/9,844/390]){
    views++
  }
 }
+let tested=0
+for(const aspect of [390/844,16/9]){
+ const camera=new PerspectiveCamera(config.camera.fov,aspect,.14,820)
+ for(let j=0;j<24;j++){
+   const a=j*Math.PI/12
+   let lastPitch=0, lastDistance=0
+   for(let i=0;i<=60;i++){
+     const stop=Math.min(2,Math.floor(i/20)),lo=config.camera.stops[stop]
+     cs.zoom=lo+(config.camera.stops[stop+1]-lo)*(i/20-stop)
+     lens({...pose,aspect,a})
+     const d=eye.distanceTo(target),pitch=Math.asin((eye.y-target.y)/d)*180/Math.PI
+     assert(pitch>=lastPitch-1e-6&&pitch<75&&d>lastDistance)
+     if(i%20===0)assert(Math.abs(pitch-[25,39,52,69][i/20])<.001)
+     camera.position.copy(eye);camera.lookAt(target);camera.updateMatrixWorld()
+     const chest=new Vector3(s.x,pose.y+1,s.z).project(camera)
+     const feet=new Vector3(s.x,pose.y,s.z).project(camera)
+     assert(Math.abs(chest.x)<.68&&Math.abs(chest.y)<.55&&feet.y>-.69)
+     lastPitch=pitch;lastDistance=d;tested++
+   }
+ }
+}
+console.log(tested,'oblique poses, monotone zoom and farmer framing passed')
 cs.intro=true;cs.zoom=1
 let before=Infinity
 for(let i=0;i<270;i++){
@@ -54,14 +76,25 @@ const cabin=map.anchors.cottage,bind=binder(config,cabin)
 const front=new Vector3(-6,1,-.85)
 assert.equal(bind({x:-6,z:5,y:5},front,.1,true,true),1)
 assert.equal(bind({x:0,z:2,y:6},{x:0,z:0,y:1},.1,true,true),0)
-const tilt=paperHinge({x:0,z:4,y:0},8,config.occlusion),skew=new Vector3(0,1,0)
-for(let i=0;i<90;i++){
- tilt({x:Math.sin(i/9),y:4,z:10},{x:0,y:0,z:0},.016,true,false,skew)
- assert(Math.abs(skew.length()-1)<.00001)
+const sight=new Vector3(),slope=new Vector3(),origin=new Vector3(),skew=new Vector3(0,1,0)
+const tilt=paperHinge({x:0,z:4,y:0},8,config.occlusion)
+function lean(x,z,snap=true){
+ sightPlane({x,y:9,z},origin,sight,slope)
+ tilt(sight,slope,origin,.016,true,snap,skew)
+ assert(Math.abs(skew.length()-1)<1e-6&&skew.y>=Math.cos(5*Math.PI/180)-1e-6)
+ return skew.clone()
 }
-assert(skew.y<.5)
-tilt({x:2,y:4,z:-6},{x:0,y:0,z:0},.1,true,true,skew)
-assert.equal(skew.y,1)
+for(let i=0;i<90;i++)lean(Math.sin(i/9),10,false)
+assert(skew.y<.99999)
+const left=lean(-1,10),right=lean(1,10)
+assert(left.x>0&&right.x<0&&Math.abs(left.x+right.x)<1e-6)
+assert(lean(-.001,10).distanceTo(lean(.001,10))<.001)
+assert.deepEqual(lean(2,-6),new Vector3(0,1,0))
+assert.deepEqual(lean(0,1),new Vector3(0,1,0))
+for(let i=0;i<720;i++){
+ const a=i*Math.PI/360
+ lean(10*Math.sin(a),10*Math.cos(a))
+}
 console.log(views,'map orbits, opening descent, cottage and rigid tower recovery passed')
 
 const legacy=fresh(map)

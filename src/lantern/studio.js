@@ -9,6 +9,8 @@ const operations={
   Camera:settings=>{
     const {stops,fov,near,far}=settings
     check(ordered(stops,4)&&fov>20&&fov<80&&near>0&&far>400,'camera')
+    check(ordered(settings.pitchDegrees,3)&&settings.pitchDegrees[2]<90&&
+      ordered(settings.desktop,3)&&ordered(settings.portrait,3),'camera framing')
     return {...settings,lens:describeSceneCamera({fov,near,far})}
   },
   Cinematic:settings=>{
@@ -21,12 +23,14 @@ const operations={
     return {...settings,radians:angle*Math.PI/180}
   },
   Occlusion:settings=>{
-    const {aperture,lean,seconds}=settings
-    check(aperture>.5&&lean>0&&seconds>0,'visibility')
-    return {...settings,response:1/seconds}
+    const {aperture,treeDegrees,landmarkDegrees,brushDegrees,seconds}=settings
+    check(aperture>.5&&seconds>0&&[treeDegrees,landmarkDegrees,brushDegrees].every(
+      angle=>Number.isFinite(angle)&&angle>0&&angle<=15),'visibility')
+    const sine=degrees=>Math.sin(degrees*Math.PI/180)
+    return {...settings,lean:sine(treeDegrees),landmark:sine(landmarkDegrees),brush:sine(brushDegrees),response:1/seconds}
   },
   Illustration:settings=>{
-    check(settings.wax>0&&settings.line>0&&settings.paper>0,'pigment')
+    check(settings.wax>0&&settings.line>0&&settings.paper>0&&ordered(settings.paperMetres,2),'pigment')
     return settings
   },
   Reveal:settings=>{
@@ -53,5 +57,6 @@ export async function studio(engine,documents){
     const {profile}=await engine.n.sequence.run(documents[name],{})
     out[name.toLowerCase()]=profile
   }
+  check(out.camera.pitchDegrees[2]<out.cinematic.mapPitch,'overview pitch')
   return out
 }

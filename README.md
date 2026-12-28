@@ -1,10 +1,10 @@
 # My Cozy Island
 
-A tiny farming adventure about bringing the last boat home. Raise three crops, gather a wild coconut and catch a reef fish. Make supper, collect three shells and light the tower. Keep gardening for more recipes and island decorations.
+Explore a 100 × 100 metre paper island and guide the last boat home. Raise three crops, gather a wild coconut and catch a reef fish. Make supper, collect three shells and light the tower. Keep gardening for more recipes and island decorations. Follow the illustrated walks to collect nine sketches in your journal.
 
-[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [Art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md) · [Paper edition upgrade and device results](production/upgrade.md)
+[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [Island camera, factory and audit notes](production/atlas.md) · [Earlier art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md) · [Paper edition upgrade and device results](production/upgrade.md)
 
-![Watering a taro bed](production/art/My-Cozy-Island-Garden.jpg)
+![Approaching the cottage and harbour](production/art/atlas-desk-flight-10.jpg)
 
 ## Play
 
@@ -15,9 +15,14 @@ Serve the repository with `npm run serve` and open [the island](http://localhost
 | WASD, arrows, touch stick or tap ground | Walk |
 | E, Space or gold action button | Till, plant, water, pick up, cook, cast or reel |
 | 1–4 or illustrated packet | Select crop |
-| J or journal button | Check ingredients and walk to a landmark |
-| Q / R, right stick, pointer drag, mouse wheel | Turn or zoom |
+| J or journal button | Check ingredients or open Island walks to collect sketches |
+| Q / R, right stick or pointer drag | Turn around the character |
+| Pinch, scroll, + / − or zoom buttons | Move between close, walking, exploration and island views |
+| M or folded map | See the whole island or return to your last close view |
+| 0 | Reset to walking distance |
 | Escape or settings | Pause, sound, detail, reduced motion or restart |
+
+Tap the scene, choose **Skip flight** or press Enter to land immediately. Reduced motion starts directly at the garden. The red map pin follows your position. Tap a path to walk there or choose a destination in the sketchbook.
 
 Watch the float and reel in during the hatched interval. Missed casts cost nothing. Water and seeds are unlimited. Planted coconut palms regrow independently of wild palms. Saves use this browser's local storage under myCozyIsland.lantern.1. The paper update preserves lantern supper saves, planted crops, timers and earned decorations.
 

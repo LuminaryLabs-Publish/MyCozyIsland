@@ -35,16 +35,16 @@ const operations={
     return {...settings,pitch:settings.mapPitch*Math.PI/180}
   },
   Architecture:settings=>{
-    const {hinge,reach,angle}=settings
-    check(hinge.length===2&&hinge.every(Number.isFinite)&&reach>2&&angle>0&&angle<100,'roof')
-    return {...settings,radians:angle*Math.PI/180}
+    const {height,radius,angle}=settings
+    check(height>0&&radius>0&&angle>0&&angle<=20,'architecture')
+    return {...settings,landmark:Math.sin(angle*Math.PI/180)}
   },
   Occlusion:settings=>{
-    const {aperture,treeDegrees,landmarkDegrees,brushDegrees,seconds}=settings
-    check(aperture>.5&&seconds>0&&[treeDegrees,landmarkDegrees,brushDegrees].every(
-      angle=>Number.isFinite(angle)&&angle>0&&angle<=15),'visibility')
+    const {clearance,treeDegrees,landmarkDegrees,brushDegrees,grassDegrees,seconds}=settings
+    check(clearance>.5&&seconds>0&&[treeDegrees,landmarkDegrees,brushDegrees,grassDegrees].every(
+      angle=>Number.isFinite(angle)&&angle>0&&angle<=45),'visibility')
     const sine=degrees=>Math.sin(degrees*Math.PI/180)
-    return {...settings,lean:sine(treeDegrees),landmark:sine(landmarkDegrees),brush:sine(brushDegrees),response:1/seconds}
+    return {...settings,grass:sine(grassDegrees),lean:sine(treeDegrees),landmark:sine(landmarkDegrees),brush:sine(brushDegrees),response:1/seconds}
   },
   Illustration:settings=>{
     check(settings.ecoInkSoftening>=0&&settings.ecoInkSoftening<=.5&&settings.wax>0&&settings.line>0&&settings.paper>0&&ordered(settings.paperMetres,2),'pigment')

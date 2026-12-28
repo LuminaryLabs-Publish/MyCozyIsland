@@ -34,7 +34,7 @@ with sync_playwright() as p:
             k="const cs=view.cameraState"
             assert k in response.text()
             route.fulfill(response=response,body=response.text().replace(k,k+"""
-              window.sample=()=>({d:view.renderStats.distance,fold:view.renderStats.fold,
+              window.sample=()=>({d:view.renderStats.distance,lean:view.renderStats.houseLean,
                 zoom:cs.zoom,steps:api.read().steps,mask:api.read().sketches,
                 intro:cs.intro,pin:cs.pin,x:api.read().x,z:api.read().z})
             """))
@@ -91,7 +91,7 @@ with sync_playwright() as p:
         capture('journal')
         click('#visit0')
         v=advance(15)
-        assert v['mask']&1 and v['fold']>.88,v
+        assert v['mask']&1 and 0<=v['lean']<=.035,v
         capture('cottage')
         click('#journal');click('#walks')
         assert page.locator('#visit0').get_attribute('class').endswith('collected')

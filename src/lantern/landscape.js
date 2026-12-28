@@ -61,7 +61,7 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
     // frames draw only visible instances. Distant rocks, flowers and
     // crowns still have the original plant anchors and paint colours.
     // Distant crowns are behind the subject on the close lens. At chart
-    // height the aperture and bend are fully closed. Preserve both effects
+    // height the trees stand upright. Preserve the directional bend
     // for every intermediate view, where trees can cross the line of sight.
     const clear=distance<near*.85||distance>=100
     for(const {type,m,fine,coarse,shade,remote,canopy,cull,farGeometry,chart} of stands){

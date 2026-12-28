@@ -66,12 +66,12 @@ with sync_playwright() as p:
     if(sea.fragmentShader!==variant){sea.fragmentShader=variant;sea.needsUpdate=true}
     if(!leaves){
       leaves=new Set()
-      scene.traverse(o=>{if(o.material?.defines?.APERTURE)leaves.add(o.material)})
-      if(!leaves.size)throw Error('Missing foreground mask')
+      scene.traverse(o=>{if(o.material?.defines?.LANDMARK)leaves.add(o.material)})
+      if(!leaves.size)throw Error('Missing landmark material')
     }
     for(const m of leaves){
-      if(mode==='no aperture')delete m.defines.APERTURE
-      else m.defines.APERTURE=1
+      if(mode==='no landmark lean')delete m.defines.LANDMARK
+      else m.defines.LANDMARK=1
       m.needsUpdate=true
     }
     // Compile and finish before counting any frames.
@@ -87,7 +87,7 @@ with sync_playwright() as p:
     isolate=os.getenv('ISLAND_ISOLATE')=='1'
     cases=['turn','sea hidden','force shadow','walk and turn']
     if isolate:
-        cases=['turn','no reflections','no foam','no aperture','restored']
+        cases=['turn','no reflections','no foam','no landmark lean','restored']
     for mode in cases:
         if isolate:
             page.evaluate('mode=>isolate(mode)',mode)

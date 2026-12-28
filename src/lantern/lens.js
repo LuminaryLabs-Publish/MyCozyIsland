@@ -57,24 +57,6 @@ export function composeLens(profile,span){
     return {map,skip,flight,z}
   }
 }
-// Only the sight segment from character to lens can open a building.
-// Approach the worktop for a preview even when the door faces the camera.
-export function binder({architecture,occlusion},cabin){
-  let fold=0
-  return (eye,pos,dt,active,reduced)=>{
-    const x=eye.x-pos.x,z=eye.z-pos.z
-    const dx=cabin.x-pos.x,dz=cabin.z-pos.z
-    const k=clamp((x*dx+z*dz)/Math.max(.001,x*x+z*z))
-    const gap=Math.hypot(dx-x*k,dz-z*k)
-    const slice=(1-smooth(1.55,3.15,gap))*(1-smooth(2.4,5.2,pos.y+1+k*(eye.y-pos.y-1)-cabin.y))
-    const peek=1-smooth(architecture.reach*.45,architecture.reach*.62,Math.hypot(dx,dz))
-    const desired=active?Math.max(slice,peek)*(1-smooth(11,22,Math.hypot(x,z))):0
-    fold+= (desired-fold)*(reduced?1:1-Math.exp(-dt*occlusion.response))
-    if(Math.abs(fold-desired)<.001)fold=desired
-    return fold
-  }
-}
-
 // Use the actual eye and the farmer, including shoulder offset and terrain
 // clearance. The first two components of sight point toward the lens in XZ.
 // slope stores the cosine, sine and tangent of that sightline's elevation.
@@ -85,23 +67,24 @@ export function sightPlane(eye,pos,sight,slope){
   slope.set(span/length,rise/length,rise/span)
 }
 
-// Project the crown onto the plane normal to the sightline. Its radial
-// direction determines the lean, fading to zero at the centre. The sails
-// and beacon follow exactly the same rigid rotation as their supports.
+// Resolve sideways in the camera plane. On axis, bend toward the eye
+// (away from the player) rather than choosing a side from floating point noise.
 export function paperHinge(anchor,high,profile){
+  const radius=profile.radius??1.8
   return (sight,slope,pos,dt,enabled,still,out)=>{
     const {x:u,y:v,z:len}=sight
     const x=anchor.x-pos.x,z=anchor.z-pos.z
     const along=x*u+z*v,side=x*v-z*u
-    const height=pos.y+1+slope.z*along-anchor.y
-    const up=(high*.7-height)*slope.x
-    const blocked=enabled?smooth(.05,1.2,along)*(1-smooth(len-.2,len+1.,along))*
-      (1-smooth(.8,3.6,Math.abs(side)))*smooth(-.8,.35,height)*(1-smooth(high*.8,high+1,height)):0
-    const bend=profile.landmark*blocked/Math.sqrt(side*side+up*up+.36)
+    const height=pos.y+1+slope.z*Math.max(0,along-radius*.65)-anchor.y
+    const blocked=enabled?smooth(0,.9,along)*(1-smooth(len,len+radius,along))*
+      (1-smooth(profile.clearance*.65,radius+profile.clearance,Math.abs(side)))*
+      smooth(-1,.3,height)*(1-smooth(high*.72,high+1,height)):0
+    const forward=.58*(1-smooth(.1,1.4,Math.abs(side)))
+    const bend=profile.landmark*blocked/Math.hypot(side,forward)
     const k=still?1:1-Math.exp(-dt*profile.response)
     const oldX=out.x,oldY=out.y,oldZ=out.z
-    out.x+=(bend*(v*side-u*slope.y*up)-out.x)*k
-    out.z+=(bend*(-u*side-v*slope.y*up)-out.z)*k
+    out.x+=(bend*(v*side+u*forward)-out.x)*k
+    out.z+=(bend*(-u*side+v*forward)-out.z)*k
     out.y=Math.sqrt(Math.max(0,1-out.x*out.x-out.z*out.z))
     if(!blocked&&out.x*out.x+out.z*out.z<1e-6)out.set(0,1,0)
     return Math.abs(out.x-oldX)+Math.abs(out.y-oldY)+Math.abs(out.z-oldZ)>.0002

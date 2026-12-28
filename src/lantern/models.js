@@ -225,7 +225,7 @@ export function sculpt({family,variant:v,seed}){
     })
   }
   if(family==='cottage'){
-    // Fold independent sheets on a solid plinth. The wall IDs describe
+    // Retain the separate sheets on a solid plinth. The wall IDs describe
     // outward normals in cottage space, so a camera can approach any side.
     const room=5,lid=8,front=9,back=10,left=11,right=12
     const butter=0xffda91,apricot=0xf3a358,pool=0x3d9b92,cedar=0x743e2f
@@ -334,7 +334,7 @@ export function sculpt({family,variant:v,seed}){
         for(let i=0;i<9;i++)box(0xe6a663,s*2.074,.483+.244*i,0,.019,.022,3.101)
         for(const k of [-1,1])for(let i=0;i<6;i++)
           box(pine,s*2.176,1.196+i*.118,k*.822,.031,.03,.312)
-        // Reverse side of each window becomes visible in the cutaway.
+        // Keep the inside faces for oblique views through the window.
         box(wood,s*1.924,1.499,0,.074,1.242,1.193)
         for(const i of [-1,1])for(const j of [-1,1])
           box(i===j?0xffce68:cream,s*1.883,1.51+i*.27,j*.253,.036,.482,.449)
@@ -398,7 +398,7 @@ export function sculpt({family,variant:v,seed}){
         bulb(s*1.4,2.03,2.56)
       }
     })
-    // The pitched roof folds as one paper sheet round its back eave.
+    // The pitched roof shares the building’s ground pivot.
     // Painted rows carry the broad colour bands even on a reduced mesh.
     sheet(lid,()=>{
       for(const s of [-1,1]){

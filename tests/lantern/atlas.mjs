@@ -3,7 +3,7 @@ import {docs} from './survey.mjs'
 import {createGame,load,key,persist,fresh} from '../../src/lantern/game.js'
 import {atelier} from '../../src/lantern/models.js'
 import {direction,names,studio} from '../../src/lantern/studio.js'
-import {composeLens,paperHinge,sightPlane,binder} from '../../src/lantern/lens.js'
+import {composeLens,paperHinge,sightPlane} from '../../src/lantern/lens.js'
 import {Vector3,PerspectiveCamera} from '../../src/lantern/vendor/view.js'
 import {walkable,ground} from '../../src/lantern/world.js'
 const {engine,map}=await createGame(docs.Atoll,{models:[...atelier,...direction],docs})
@@ -72,20 +72,28 @@ for(let i=0;i<270;i++){
  before=z
 }
 assert.equal(cs.intro,false);assert.equal(before,1)
-const cabin=map.anchors.cottage,bind=binder(config,cabin)
-const front=new Vector3(-6,1,-.85)
-assert.equal(bind({x:-6,z:5,y:5},front,.1,true,true),1)
-assert.equal(bind({x:0,z:2,y:6},{x:0,z:0,y:1},.1,true,true),0)
+// The cottage stays upright behind the player and leans as a single
+// piece even when the line of sight passes exactly through its centre.
 const sight=new Vector3(),slope=new Vector3(),origin=new Vector3(),skew=new Vector3(0,1,0)
+const cottage=paperHinge({x:0,y:0,z:3.5},config.architecture.height,{...config.occlusion,...config.architecture})
+sightPlane({x:0,y:7,z:9},origin,sight,slope)
+cottage(sight,slope,origin,.016,true,false,skew)
+assert(skew.z>0&&skew.z<config.architecture.landmark)
+cottage(sight,slope,origin,.016,true,true,skew)
+assert(Math.abs(skew.z-config.architecture.landmark)<1e-6)
+sightPlane({x:0,y:7,z:-9},origin,sight,slope)
+cottage(sight,slope,origin,.016,true,true,skew)
+assert.deepEqual(skew,new Vector3(0,1,0))
 const tilt=paperHinge({x:0,z:4,y:0},8,config.occlusion)
 function lean(x,z,snap=true){
  sightPlane({x,y:9,z},origin,sight,slope)
  tilt(sight,slope,origin,.016,true,snap,skew)
- assert(Math.abs(skew.length()-1)<1e-6&&skew.y>=Math.cos(5*Math.PI/180)-1e-6)
+ assert(Math.abs(skew.length()-1)<1e-6&&skew.y>=Math.cos(config.occlusion.landmarkDegrees*Math.PI/180)-1e-6)
  return skew.clone()
 }
 for(let i=0;i<90;i++)lean(Math.sin(i/9),10,false)
 assert(skew.y<.99999)
+assert(lean(0,10).z>0)
 const left=lean(-1,10),right=lean(1,10)
 assert(left.x>0&&right.x<0&&Math.abs(left.x+right.x)<1e-6)
 assert(lean(-.001,10).distanceTo(lean(.001,10))<.001)

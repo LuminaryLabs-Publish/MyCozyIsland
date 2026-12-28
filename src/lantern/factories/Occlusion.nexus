@@ -10,11 +10,12 @@
       "bind": {
         "settings": {
           "value": {
-            "aperture": 1.12,
-            "treeDegrees": 8,
-            "landmarkDegrees": 5,
-            "brushDegrees": 9,
-            "seconds": 0.19
+            "clearance": 1.12,
+            "treeDegrees": 35,
+            "landmarkDegrees": 12,
+            "brushDegrees": 25,
+            "grassDegrees": 40,
+            "seconds": 0.14
           }
         }
       }

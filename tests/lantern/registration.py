@@ -75,7 +75,7 @@ with sync_playwright() as p:
       // differ from 1 by a few ulps, leaving speckles across the foreground.
       const vec=(...v)=>({value:new T.Vector3(...v)})
       const material=drawingMaterial({
-        wax:{value:paperStock()},subject:vec(0,0,depth),sight:vec(0,1,depth),
+        wax:{value:paperStock()},sight:vec(0,1,depth),
         slope:vec(1,0,0),player:vec(0,-1,0),reaction:vec(0,1.12,0),
         wash:vec(60,120,1),ranges:vec(2,10,40),finish:vec(1,1,0),
         clock:{value:0},dusk:{value:0}
@@ -90,7 +90,7 @@ with sync_playwright() as p:
       const near=frame(false)
       leaf.position.z=depth-3
       const far=frame(false)
-      if(near.some((v,i)=>v!==wall[i]))throw Error('Near leaf fragments survived the cutaway')
+      if(!near.some((v,i)=>v!==wall[i]))throw Error('Near leaf disappeared')
       if(!far.some((v,i)=>v!==wall[i]))throw Error('Distant leaf disappeared')
       return cases
     }""")

@@ -190,10 +190,10 @@ export async function library(engine,source){
     can:1,hoe:1,pouch:1,rod:1,float:1,oil:1,pot:1,table:1,forearm:1,drop:1,ripple:1,ripe:1,thread:2}
   const breeze={value:0}
   const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
-  const ink={mill:{value:vec(0,1,0)},tower:{value:vec(0,1,0)},fold:{value:0},hinge:{value:vec(0,0,0)},player:{value:vec(0,0,0)},
-    sight:{value:vec(0,1,1)},slope:{value:vec(1,0,0)},reaction:{value:vec(0,0,0)},walls:{value:vec(0,0,0)},finish:{value:vec(0,0,0)},
+  const ink={mill:{value:vec(0,1,0)},tower:{value:vec(0,1,0)},house:{value:vec(0,1,0)},player:{value:vec(0,0,0)},
+    sight:{value:vec(0,1,1)},slope:{value:vec(1,0,0)},reaction:{value:vec(0,0,0)},grassLean:{value:0},finish:{value:vec(0,0,0)},
     ranges:{value:vec(0,0,0)},wash:{value:vec(0,0,0)},localShade:{value:false},actorDepth:{value:null},actorLight:{value:new T.Matrix4()},
-    fastShadow:{value:false},soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},subject:{value:vec(0,0,0)},dusk:{value:0}}
+    fastShadow:{value:false},soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},dusk:{value:0}}
   const solid=drawingMaterial(ink),occluder=drawingMaterial(ink,'occluder'),closed=drawingMaterial(ink,'closed')
   const canopy=drawingMaterial(ink,'canopy')
   solid.name=finish.id
@@ -225,7 +225,7 @@ export async function library(engine,source){
     }
   }
   const blocking=new Set(['fan','banyan','shrub','mill','stall','umbrella','sails','cottage','lighthouse','palm','coconuts'])
-  // Keep the two faces of leaves, fabric, open surfaces and apertures.
+  // Keep the two faces of leaves, fabric, open surfaces and leaning scenery.
   const open=new Set(['lily','sign','reeds','blossom','butterfly','boat','gull','flowers','crop','bed','grass','pennant'])
   const material=type=>blocking.has(type)?occluder:open.has(type)?solid:closed
   const mesh=(type,i=0)=>new T.Mesh(assets[type][i%assets[type].length],material(type))

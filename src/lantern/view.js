@@ -1,10 +1,10 @@
 import {plantIsland} from './landscape.js'
-import {composeLens,binder,smooth,sightPlane,paperHinge,clearGround} from './lens.js'
+import {composeLens,smooth,sightPlane,paperHinge,clearGround} from './lens.js'
 import {frameBudget,orbitPoint} from './cadence.js'
 import {instanceWindow,visibleSphere} from './visibility.js'
 import {feedback} from './feedback.js'
 import {makeActing} from './acting.js'
-import {printingPress} from './paper.js'
+import {printingPress,drawingMaterial} from './paper.js'
 import {createObjectFidelityProfile,describeSceneLights,latticeHash} from './vendor/services.js'
 import * as T from './vendor/view.js'
 import {library} from './geometry.js'
@@ -80,12 +80,12 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(rig.fov,1,rig.near,rig.far)
   const {occlusion,architecture,reveal,illustration}=book
   const press=printingPress(renderer,camera,illustration)
-  ink.hinge.value.set(...architecture.hinge,architecture.radians)
-  ink.reaction.value.set(occlusion.lean,occlusion.aperture,occlusion.brush)
+  ink.grassLean.value=occlusion.grass
+  ink.reaction.value.set(occlusion.lean,occlusion.clearance,occlusion.brush)
   ink.finish.value.set(illustration.wax,reveal.stroke,0)
   ink.ranges.value.set(...reveal.bands.slice(0,3))
   ink.wash.value.set(reveal.bands[3],reveal.bands[4],0)
-  const frame=composeLens(book,map.terrain.width??26),binding=binder(book,map.anchors.cottage)
+  const frame=composeLens(book,map.terrain.width??26)
   // Depth casters share a fixed world-space sun. The camera, UI, sky,
   // grain, glints and shader wind do not move this shadow camera.
   renderer.shadowMap.autoUpdate=false
@@ -124,6 +124,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const cabin=map.anchors.cottage,tower=map.anchors.tower
   const house=place('cottage',cabin.x,cabin.y,cabin.z)
   const windmill=map.landscape.sites.find(p=>p.kind==='mill')
+  const leanHouse=paperHinge(cabin,architecture.height,{...occlusion,...architecture})
   const leanMill=paperHinge(windmill,8,occlusion),leanTower=paperHinge(tower,8.2,occlusion)
   const light=place('lighthouse',tower.x,tower.y,tower.z)
   shade(cabin.x,cabin.y,cabin.z,3.65,3);shade(tower.x,tower.y,tower.z,2.8,2.51)
@@ -232,6 +233,12 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const farmer=new T.Group(),body=place(game.actor.creatureId,0,0,0,0,1,0,farmer)
   const limbs=[-1,1].map(s=>[place('leg',s*.146,.421,0,0,1,0,farmer),place('arm',s*.329,.891,0,0,1,0,farmer)])
   const animate=makeActing({place,scene,farmer,body,limbs,vec,assets,cabin})
+  // Draw the figure first in the ordinary opaque pass. No overlay pass,
+  // depth bias, alpha test or screen-space hole is needed at the lean limit.
+  const figure=drawingMaterial(ink,'closed')
+  Object.assign(figure,{stencilFunc:519,stencilZPass:7681}) // WebGL ALWAYS, REPLACE
+  farmer.renderOrder=-20
+  farmer.traverse(m=>{if(m.isMesh)m.material=figure})
   farmer.name=game.actor.id;scene.add(farmer)
   const walkingSun=walkingLight(renderer,scene,farmer,sun,ink)
   const distantBody=geometryFor(assets.farmer[0],'far')
@@ -246,7 +253,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     light.scale.set(1.26,.71,1);light.material.blending=T.AdditiveBlending
     return light
   })
-  const cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec(),headOffset=vec(0,.95,0)
+  const cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec()
   const cameraState={angle:0,zoom:1,scale:1,quality:'auto',reduced:false}
   const renderStats={frames:0,ratio:0,target:budget.target}
   let priorAngle,priorZoom,priorX,priorZ,orbiting=false,zooming=false,pivotX=0,pivotZ=0
@@ -420,7 +427,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     for(const [m,full,lean,small] of landmarks){
       const radius=miniature.landmark*(m.geometry===small?.94:1.06)
       const d=m.position.distanceToSquared(camera.position)
-      const model=budget.compact&&d>radius*radius&&!(m===house&&ink.fold.value>.01)&&!(m===boat&&castHold)
+      const model=budget.compact&&d>radius*radius&&!(m===house&&ink.house.value.y<.9999)&&!(m===boat&&castHold)
       m.geometry=model?small:budget.compact||d>middleRing*middleRing?lean:full
     }
     // A map stamp still represents each bed's actual growing stage.
@@ -443,17 +450,12 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     ink.finish.value.z=overview
     ink.player.value.copy(farmer.position)
     ink.wash.value.z=menu||ending?0:1-overview
-    const oldFold=ink.fold.value
-    ink.fold.value=binding(camera.position,farmer.position,Math.max(0,delta),!menu&&!ending,reduced)
-    const sideX=camera.position.x-cabin.x,sideZ=camera.position.z-cabin.z
-    const sideLength=Math.max(.1,Math.hypot(sideX,sideZ))
-    const across=((cabin.x-s.x)*sideX+(cabin.z-s.z)*sideZ)/sideLength
-    ink.walls.value.set(sideX/sideLength,sideZ/sideLength,smooth(0,1.8,across))
-    renderStats.fold=ink.fold.value
     renderStats.distance=distanceToEye
     const sight=ink.sight.value,slope=ink.slope.value
     sightPlane(camera.position,farmer.position,sight,slope)
     const defend=!menu&&!ending&&overview<.2
+    const houseMoving=leanHouse(sight,slope,farmer.position,delta,defend,reduced,ink.house.value)
+    renderStats.houseLean=1-ink.house.value.y
     const millMoving=leanMill(sight,slope,farmer.position,delta,defend,reduced,ink.mill.value)
     const towerMoving=leanTower(sight,slope,farmer.position,delta,defend,reduced,ink.tower.value)
     beacon.position.copy(ink.tower.value).multiplyScalar(6.65).add(light.position)
@@ -501,8 +503,6 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       cameraState.pin={x,y}
     }else cameraState.pin=null
     ink.dusk.value=env.night.value
-    if(menu||ending)ink.subject.value.set(0,0,0)
-    else ink.subject.value.copy(farmer.position).add(headOffset).applyMatrix4(camera.matrixWorldInverse).multiplyScalar(-1)
     const dragged=a!==priorAngle||zoom!==priorZoom||s.x!==priorX||s.z!==priorZ
     if(renderStats.shadow||frustumDirty||!lastView.equals(camera.matrixWorld)){
       lastView.copy(camera.matrixWorld)
@@ -522,7 +522,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     renderStats.motion=(walking?1:0)|(turning?2:0)|(zooming?4:0)
     if(zooming&&(settled||Math.abs(distanceToEye-camPos.distanceTo(cameraTarget))<.015))zooming=false
     priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
-    const still=!millMoving&&!towerMoving&&oldFold===ink.fold.value&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
+    const still=!millMoving&&!towerMoving&&!houseMoving&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003
     renderStats.retained=press.draw(scene,still?(reduced?30:.20):0,delta)
     const {calls,triangles}=renderer.info.render

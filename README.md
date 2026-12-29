@@ -2,7 +2,7 @@
 
 Explore a 100 × 100 metre paper island and guide the last boat home. Raise three crops, gather a wild coconut and catch a reef fish. Make supper, collect three shells and light the tower. Keep gardening for more recipes and island decorations. Follow the illustrated walks to collect nine sketches in your journal.
 
-[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [Camera performance, regression checks and remaining work](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/camera-pass.md) · [Earlier world rendering measurements](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/world-cost.md) · [100 m island motion results](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/motion-island.md) · [Island camera, factory and audit notes](production/atlas.md) · [Earlier art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md) · [Paper edition upgrade and device results](production/upgrade.md)
+[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [Camera performance and adaptive leaning](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/adaptive-camera.md) · [Earlier world rendering measurements](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/world-cost.md) · [100 m island motion results](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/motion-island.md) · [Island camera, factory and audit notes](production/atlas.md) · [Earlier art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md) · [Paper edition upgrade and device results](production/upgrade.md)
 
 ![Approaching the cottage and harbour](production/art/atlas-desk-flight-10.jpg)
 
@@ -32,7 +32,7 @@ The farmer can disappear briefly behind nearby leaves and walls. Scenery that bl
 
 Run `npm test` with Node 22 or later. Tests use the same checked-in runtime as the browser. The game does not need an install or build to run.
 
-* [Current camera checks and remaining work](production/camera-pass.md) and [production spine](production/island-spine.jsonl)
+* [Current camera checks and remaining work](production/adaptive-camera.md), [previous camera pass](production/camera-pass.md) and [production spine](production/island-spine.jsonl)
 * [Sightline solver](src/lantern/sightline.js) and [motion settings](src/lantern/factories/Occlusion.nexus). The [browser check](tests/lantern/sightline.py) compares the farmer alone, behind upright leaves and after the palm moves. It also checks cached depth, tilt timing and recovery on High and Eco.
 * [Earlier camera and surface tests](production/sightlines.md)
 * [Product plan](production/plan.md) and [factories](src/lantern/factories)

@@ -549,6 +549,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     }else cameraState.pin=null
     ink.dusk.value=env.night.value
     const dragged=a!==priorAngle||zoom!==priorZoom||s.x!==priorX||s.z!==priorZ
+    const upright=ink.bendCount.value===0
     const recull=renderStats.shadow||frustumDirty||!lastView.equals(camera.matrixWorld)
     if(recull){
       lastView.copy(camera.matrixWorld)
@@ -559,7 +560,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       pier.visible=renderStats.shadow||visible.boxAt(pier.geometry.boundingBox,pier.position)>=0
       clipPatches(visible,renderStats.shadow)
       env.cull(visible,camera.position)
-      wild.clip(visible,camera.position,budget.compact,distanceToEye,renderStats.shadow,!ink.bendCount.value)
+      wild.clip(visible,camera.position,budget.compact,distanceToEye,renderStats.shadow,upright)
       const plantsNear=distanceToEye<book.performance.rings[2]
       for(const cull of plants)cull(visible,plantsNear?density:0)
       for(const cull of stones)cull(visible)
@@ -567,6 +568,9 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     // Test the live meshes after the camera, actor and instance windows settle.
     const leaning=clearView.update(camera.position,farmer.position,delta,protect,
       reduced,recull||changed)
+    // Revisit the conservative bounds and canopy shader when the last
+    // hinge settles, even if the player has stopped moving the camera.
+    if(upright!==(ink.bendCount.value===0))frustumDirty=true
     renderStats.houseLean=1-ink.house.value.y
     renderStats.blockers=ink.bendCount.value
     beacon.position.copy(ink.tower.value).multiplyScalar(6.65).add(light.position)

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {verifyGlide} from './glide.mjs'
 import {docs} from './survey.mjs'
 import {createGame,load,key,persist,fresh} from '../../src/lantern/game.js'
 import {atelier} from '../../src/lantern/models.js'
@@ -127,6 +128,19 @@ for(let i=0;i<45;i++){
 assert(bend>.05&&bend<=config.occlusion.lean+.0001)
 assert.equal(palm.solver.pitch.x,0)
 // Crossing the centre line must not flip a settled object in one frame.
+// The new moving target is still arriving at this point. Compare
+// against an unperturbed replay so ordinary settling is not mistaken
+// for a side change, then repeat the check at rest.
+const reference=fixture('palm',2.6)
+reference.frame(0,6,-9)
+for(let i=0;i<46;i++)reference.frame(0,6,9)
+for(const dx of [-.001,.001,-.001,.001]){
+  reference.frame(0,6,9)
+  const target=ink.bends.value.slice(2,4)
+  palm.frame(dx,6,9)
+  assert(Math.hypot(ink.bends.value[2]-target[0],ink.bends.value[3]-target[1])<.001)
+}
+for(let i=0;i<40;i++)bend=palm.frame(0,6,9)
 const prior=ink.bends.value.slice(2,4)
 for(const dx of [-.001,.001,-.001,.001]){
   palm.frame(dx,6,9)
@@ -219,3 +233,5 @@ assert(Math.hypot(ink.bends.value[2]-beforeHitch[0],ink.bends.value[3]-beforeHit
 for(let i=0;i<140;i++)reversal.frame(-8,6,0)
 assert.equal(ink.bendCount.value,0)
 console.log('Finite camera segments, parallel probes and a dropped-frame return passed')
+
+verifyGlide(config,mesh,ink)

@@ -26,13 +26,14 @@ Tap the scene, choose **Skip flight** or press Enter to land immediately. Reduce
 
 Watch the float and reel in during the hatched interval. Missed casts cost nothing. Water and seeds are unlimited. Planted coconut palms regrow independently of wild palms. Saves use this browser's local storage under myCozyIsland.lantern.1. The paper update preserves lantern supper saves, planted crops, timers and earned decorations.
 
-The farmer can disappear briefly behind nearby leaves and walls. Scenery that blocks the camera leans aside, pauses when the view clears and eases upright. If a building still blocks the view at its tilt limit, the camera rises along the same orbit. Reduced motion applies the clearance immediately.
+The farmer can disappear briefly behind nearby leaves and walls. Scenery leans aside and can glide across the farmer as you turn. Once the view clears, it pauses briefly and eases upright. If a building still blocks the view at its tilt limit, the camera rises along the same orbit. Reduced motion applies the clearance immediately.
 
 ## Source and verification
 
 Run `npm test` with Node 22 or later. Tests use the same checked-in runtime as the browser. The game does not need an install or build to run.
 
 * [Current measurements and device limitations](production/monarch-009.md), [adaptive camera checks](production/adaptive-camera.md), [previous camera pass](production/camera-pass.md) and [production spine](production/island-spine.jsonl)
+* [Adaptive leaning measurements](production/glide.md) and [crossing replay](tests/lantern/glide.py)
 * [Sightline solver](src/lantern/sightline.js) and [motion settings](src/lantern/factories/Occlusion.nexus). The [browser check](tests/lantern/sightline.py) compares the farmer alone, behind upright leaves and after the palm moves. It also checks cached depth, tilt timing and recovery on High and Eco.
 * [Earlier camera and surface tests](production/sightlines.md)
 * [Product plan](production/plan.md) and [factories](src/lantern/factories)

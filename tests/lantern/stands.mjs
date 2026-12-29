@@ -128,9 +128,13 @@ const chartDraw=(eye,shadow,settled)=>{
 const complete=chartDraw(highEye,true,true)
 assert.equal(complete.length,0)
 assert.equal(chartDraw(highEye,false,false).length,0)
+const returning=stands.filter(m=>m.visible&&m.count)
+assert(returning.length&&returning.every(m=>!m.material.defines?.CANOPY),
+  'changing to an upright shader during a return drops the last bend')
 assert.equal(chartDraw(new T.Vector3(0,60,128),false,true).length,0)
 const above=chartDraw(highEye,false,true)
 assert(above.length)
+assert(returning.every(m=>m.material.defines?.CANOPY===1),'restore the upright shader after release')
 let removed=0
 for(const m of above){
   const g=m.geometry,base=g.name.split('-'),source=geometryFor(assets[base[0]][Number(base[1])],'miniature')

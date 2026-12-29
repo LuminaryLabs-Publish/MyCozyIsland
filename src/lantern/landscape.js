@@ -128,7 +128,9 @@ export function plantIsland({map,book,scene,batch,place,geometryFor,touch}){
     // Distant crowns are behind the subject on the close lens. At chart
     // height the trees stand upright. Preserve the directional bend
     // for every intermediate view, where trees can cross the line of sight.
-    const clear=distance<near*.85||distance>=100
+    // The upright shader omits the hinge. A fast zoom can reach the
+    // chart well before a leaning crown finishes its return.
+    const clear=settled&&(distance<near*.85||distance>=100)
     const overhead=compact&&distance>=100&&settled&&!sunPass
     const reach=overhead?Math.hypot(eye.x,eye.z):0
     for(const {type,m,fine,coarse,shade,remote,canopy,cull,farGeometry,chart,top} of stands){

@@ -113,9 +113,10 @@ def compare(browser, device):
     for page in pages:
         page.close()
 
-with sync_playwright() as playwright:
-    browser=launch(playwright)
-    for device in os.getenv('DEVICES','desktop mobile').split():
-        assert device in ('desktop','mobile')
-        compare(browser,device)
-    browser.close()
+if __name__=="__main__":
+    with sync_playwright() as playwright:
+        browser=launch(playwright)
+        for device in os.getenv('DEVICES','desktop mobile').split():
+            assert device in ('desktop','mobile')
+            compare(browser,device)
+        browser.close()

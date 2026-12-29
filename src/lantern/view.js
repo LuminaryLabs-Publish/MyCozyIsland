@@ -186,9 +186,10 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const plants=foliage.map(instanceWindow),stones=batch(scene,'step',road,false).map(instanceWindow)
   const wild=plantIsland({map,book,scene,batch,place,geometryFor,touch})
   const roots=trees.flat()
-  const landmarks=[house,light,boat,...stacks,...scene.children.filter(m=>m.geometry===assets.mill[0])]
-    .map(m=>[m,m.geometry,geometryFor(m.geometry,true),geometryFor(m.geometry,'far')])
   const miniature=book.performance.miniature
+  const landmarks=[house,light,boat,...stacks,...scene.children.filter(m=>m.geometry===assets.mill[0])]
+    .map(m=>[m,m.geometry,geometryFor(m.geometry,true),geometryFor(m.geometry,'far'),
+      stacks.includes(m)?miniature.garden:miniature.landmark])
   const props=[pier,...scene.children.filter(o=>o.geometry===assets.stall[0])]
     .map(o=>[o,o.geometry,geometryFor(o.geometry,true),geometryFor(o.geometry,'far')])
   // Some distant silhouettes reuse the compact mesh. Keep the distance
@@ -240,6 +241,17 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   farmer.renderOrder=-20
   farmer.traverse(m=>{if(m.isMesh)m.material=figure})
   farmer.name=game.actor.id;scene.add(farmer)
+  // Bind animated props once, before the first detail switch. Keep the
+  // scene graph, action transforms, materials and stencil ownership intact.
+  const stamps=new Map(),smallParts=[]
+  for(const type of ['step','gull','sign','sails','leg','arm','forearm']){
+    for(const fine of assets[type])stamps.set(fine,{fine,coarse:geometryFor(fine,true),
+      far:geometryFor(fine,'far'),actor:['leg','arm','forearm'].includes(type)})
+  }
+  scene.traverse(m=>{
+    const variant=stamps.get(m.geometry)
+    if(variant)smallParts.push({m,...variant})
+  })
   const walkingSun=walkingLight(renderer,scene,farmer,sun,ink)
   const distantBody=geometryFor(assets.farmer[0],'far')
   const travelBody=geometryFor(assets.farmer[0],true)
@@ -424,8 +436,8 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     }
     // The original silhouette remains available throughout a cottage
     // opening or a cast. Never change the position, hit area or hinge.
-    for(const [m,full,lean,small] of landmarks){
-      const radius=miniature.landmark*(m.geometry===small?.94:1.06)
+    for(const [m,full,lean,small,range] of landmarks){
+      const radius=range*(m.geometry===small?.94:1.06)
       const d=m.position.distanceToSquared(camera.position)
       const model=budget.compact&&d>radius*radius&&!(m===house&&ink.house.value.y<.9999)&&!(m===boat&&castHold)
       m.geometry=model?small:budget.compact||d>middleRing*middleRing?lean:full
@@ -447,6 +459,10 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     const actorRange=budget.compact?miniature.actor:54
     body.geometry=distanceToEye>(body.geometry===distantBody?actorRange*.89:actorRange)
       ?distantBody:walkingDetail?travelBody:assets.farmer[0]
+    for(const {m,fine,coarse,far,actor} of smallParts){
+      const range=actor?miniature.actor:miniature.landmark
+      m.geometry=budget.compact&&distanceToEye>range*(m.geometry===far?.89:1)?far:budget.compact?coarse:fine
+    }
     ink.finish.value.z=overview
     ink.player.value.copy(farmer.position)
     ink.wash.value.z=menu||ending?0:1-overview

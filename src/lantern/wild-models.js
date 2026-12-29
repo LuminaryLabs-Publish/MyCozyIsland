@@ -12,7 +12,7 @@ export function wildSculpt({family,variant:v,seed}){
   const pieces=[],rand=random(seed+v*1063+family.length*7)
   // Keep the distant shapes in the same factory receipt. Capture anchors
   // while sculpting so no lower tier rolls a new branch, colour or flower.
-  const distant=[]
+  const distant=[],miniature=[]
   function silhouette(fn){
     const i=pieces.length
     fn()
@@ -90,6 +90,9 @@ export function wildSculpt({family,variant:v,seed}){
       taper(fork,elbow,.225,.19,bark,4,phase)
       taper(elbow,head,.19,.105,bark,4,phase)
     })
+    // Keep the entire bent trunk on the chart. Branches use a single
+    // connected paper fold per bough, anchored inside the same crown.
+    miniature.push(...distant)
     taper([0,-.094,0],trunk,.419,.285,bark,7,phase)
     taper(trunk,fork,.285,.215,bark,7,phase)
     taper(fork,elbow,.215,.186,bark,7,phase)
@@ -110,6 +113,8 @@ export function wildSculpt({family,variant:v,seed}){
       const bough=move(bend,a+.28,span*.37,.74*scale)
       const size=.87+rand()*.25
       silhouette(()=>taper(node,bough,.147,.09,bark,3))
+      miniature.push(['quad',bark[i],...move(node,a+PI/2,.147),...move(node,a-PI/2,.147),
+        ...move(bough,a-PI/2,.09),...move(bough,a+PI/2,.09)])
       taper(node,bend,.163,.118,bark)
       taper(bend,bough,.118,.079,bark)
       facet(i%2?green:under,bough,1.19*size,.91*size,1.12*size,a)
@@ -243,7 +248,10 @@ export function wildSculpt({family,variant:v,seed}){
   }
   if(!pieces.length)throw Error('Unknown landscape model '+family)
   if(family==='banyan'||family==='shrub'){
-    for(const p of pieces)if(p[0]==='stone'&&!p[15])distant.push(p)
+    for(const p of pieces)if(p[0]==='stone'&&!p[15]){
+      distant.push(p)
+      if(family==='banyan')miniature.push(p)
+    }
   }
-  return {geometry:{family,variant:v,pieces,...(distant.length?{distant}:{})}}
+  return {geometry:{family,variant:v,pieces,...(distant.length?{distant}:{}),...(miniature.length?{miniature}:{})}}
 }

@@ -23,7 +23,7 @@ localStorage.setItem("lantern.options",JSON.stringify({reduced:true,sound:false,
 hook = """
   const gl=renderer.getContext(),sample=new Uint8Array(4)
   const original=renderer.render.bind(renderer)
-  let world=0
+  let world=0,paper=0
   renderer.render=(s,c)=>{
     const t=performance.now()
     original(s,c)
@@ -31,15 +31,16 @@ hook = """
     // from geometry and compare at identical buffers and motion settings.
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,sample)
     if(s===scene&&c===camera)world=performance.now()-t
+    else if(s!==scene)paper=performance.now()-t
   }
   window.takePose=([angle,zoom])=>{
-    world=0
+    world=paper=0
     Object.assign(cameraState,{angle,zoom,reduced:true,intro:false})
     const previous=renderStats.frames
     advance(1,70)
-    if(!world||renderStats.frames!==previous+1||renderStats.retained)
+    if(!world||!paper||renderStats.frames!==previous+1||renderStats.retained)
       throw Error("Expected one fresh world draw")
-    return [world,renderStats.triangles,renderStats.worldWidth,renderStats.worldHeight,renderStats.distance]
+    return [world,renderStats.triangles,renderStats.worldWidth,renderStats.worldHeight,renderStats.distance,renderStats.width,renderStats.height,paper,renderStats.calls]
   }
 """
 def instrument(route):
@@ -76,10 +77,12 @@ def compare(browser, device):
             for k in (i%2,1-i%2):
                 row=pages[k].evaluate('v=>takePose(v)',[phase,zoom])
                 rows[k].append(row)
-            assert rows[0][-1][2:]==rows[1][-1][2:],(name,i,rows[0][-1],rows[1][-1])
+            assert rows[0][-1][2:7]==rows[1][-1][2:7],(name,i,rows[0][-1],rows[1][-1])
             assert not errors,errors
         def stats(data):
             return dict(worldMedianMs=round(statistics.median(r[0] for r in data),2),
+                        paperMedianMs=round(statistics.median(r[7] for r in data),2),
+                        meanCalls=round(statistics.mean(r[8] for r in data),2),
                         meanTriangles=round(statistics.mean(r[1] for r in data)),samples=data)
         print(json.dumps(dict(device=device,scene=name,n=n,before=stats(rows[0]),after=stats(rows[1]),
                               faster=sum(a[0]<b[0] for b,a in zip(*rows)))),flush=True)

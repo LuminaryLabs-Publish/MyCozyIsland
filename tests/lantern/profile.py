@@ -77,7 +77,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(8500 if quality=='auto' else 1800)
         if os.getenv('ISLAND_NATIVE')=='1':
             assert not any(k in renderer.lower() for k in ('swiftshader','llvmpipe','software','softpipe')),renderer
-        scenes=os.getenv('SCENES','walk orbit combined zoom').split()
+        scenes=os.getenv('SCENES','walk orbit combined zoom chart').split()
         for run in range(runs*(2 if hold else 1)):
           if hold and run==runs:
             page.evaluate("window.warming=true;sampleLog.length=0")
@@ -88,9 +88,14 @@ with sync_playwright() as p:
             page.keyboard.up('q')
             page.evaluate("window.warming=false")
           for scenario in scenes:
-            assert scenario in ['garden','walk','orbit','combined','zoom','tour']
+            assert scenario in ['garden','walk','orbit','combined','zoom','tour','chart']
             page.evaluate("s=>{window.routeTime=sampleLog.at(-1)?.clock||0;window.drive=s;window.began=performance.now();window.responses=[]}",scenario)
-            if scenario in ('orbit','combined','tour'):page.keyboard.down('q')
+            if scenario=='chart':
+                page.keyboard.press('0')
+                page.keyboard.press('m')
+                page.wait_for_function("sampleLog.at(-1)?.zoom===7 && sampleLog.at(-1).eye>100",polling=200)
+                page.wait_for_timeout(1200)
+            if scenario in ('orbit','combined','tour','chart'):page.keyboard.down('q')
             if scenario in ('combined','tour'):page.keyboard.down('w')
             if scenario=='walk':page.keyboard.down('d')
             page.wait_for_timeout(650)
@@ -103,9 +108,12 @@ with sync_playwright() as p:
             travelled=samples[-1]['distance']-samples[0]['distance']
             turn=abs(samples[-1]['yaw']-samples[0]['yaw'])
             if scenario in ('walk','combined','tour'):assert travelled>1,travelled
-            if scenario in ('orbit','combined','tour'):assert turn>.5,turn
+            if scenario in ('orbit','combined','tour','chart'):assert turn>.5,turn
             eyes=[s['eye'] for s in samples]
             scales=[s['zoom'] for s in samples]
+            if scenario=='chart':
+                assert min(scales)==7 and min(eyes)>100
+                page.keyboard.press('0')
             if scenario in ('zoom','tour'):
                 assert min(scales)<.8 and max(scales)>6.3 and max(eyes)-min(eyes)>45,(min(scales),max(scales),min(eyes),max(eyes))
                 page.keyboard.press('0')

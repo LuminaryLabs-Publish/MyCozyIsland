@@ -925,6 +925,12 @@ export function sculpt({family,variant:v,seed}){
   }
   if(family==='ray')tub(0xffe69e,0,0,0,3.2,21,.13)
   if(family==='lamp')bulb(0,0,0)
+  // Reuse the authored panels, joints and paint seeds. At chart scale
+  // the small ribs and raised lettering fall inside one sample.
+  if(family==='sails')distant.push(...pieces.filter(p=>p[0]!=='beam'||p[8]>.05))
+  if(family==='sign')distant.push(...pieces.filter(p=>p[0]!=='box'||p[5]>.5))
+  if(family==='gull')distant.push(...pieces.filter(p=>p[0]==='quad'||p[0]==='oval'||p[1]===gold))
+  if(['leg','arm','forearm','step'].includes(family))distant.push(...pieces)
   if(family==='palm'||family==='fan'){
     for(const p of pieces)if(p[0]==='frond'||p[0]==='beam'&&family==='fan')distant.push(p)
   }

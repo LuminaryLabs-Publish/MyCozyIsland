@@ -4,12 +4,45 @@ export function visibleSphere(camera){
   const e=camera.matrixWorldInverse.elements,p=camera.projectionMatrix.elements
   const xLimit=1/p[0],yLimit=1/p[5]
   const padX=Math.hypot(1,xLimit),padY=Math.hypot(1,yLimit)
-  return (x,y,z,r)=>{
+  const visible=(x,y,z,r)=>{
     const d=-(e[2]*x+e[6]*y+e[10]*z+e[14])
     if(d+r<camera.near||d-r>camera.far)return false
     if(Math.abs(e[0]*x+e[4]*y+e[8]*z+e[12])>d*xLimit+r*padX)return false
     return Math.abs(e[1]*x+e[5]*y+e[9]*z+e[13])<=d*yLimit+r*padY
   }
+  // Project half-extents onto each world-space frustum plane. A flat
+  // patch at a grazing angle occupies much less of the lens than a sphere.
+  const planes=[]
+  function plane(row,sign,scale,offset){
+    const a=sign*e[row]-scale*e[2],b=sign*e[row+4]-scale*e[6],c=sign*e[row+8]-scale*e[10]
+    planes.push([a,b,c,sign*e[row+12]-scale*e[14]+offset,Math.abs(a),Math.abs(b),Math.abs(c)])
+  }
+  for(const sign of [-1,1]){
+    plane(0,sign,xLimit,0)
+    plane(1,sign,yLimit,0)
+  }
+  plane(2,-1,0,-camera.near)
+  plane(2,1,0,camera.far)
+  visible.box=({x,y,z,hx,hy,hz})=>{
+    let inside=1
+    for(const p of planes){
+      const d=p[0]*x+p[1]*y+p[2]*z+p[3],r=p[4]*hx+p[5]*hy+p[6]*hz+.002
+      if(d < -r)return -1
+      if(d < r)inside=0
+    }
+    return inside
+  }
+  // Bound the ray intersection with a horizontal square at sea level.
+  const m=camera.matrixWorld.elements
+  const drop=m[9]-Math.abs(m[1])*xLimit-Math.abs(m[5])*yLimit
+  visible.aboveWater=half=>{
+    if(drop<=0||m[13]<=camera.near*2)return false
+    const reach=(m[13]+.5)/drop
+    return reach<camera.far&&
+      Math.abs(m[12])+reach*(Math.abs(m[8])+Math.abs(m[0])*xLimit+Math.abs(m[4])*yLimit)<half&&
+      Math.abs(m[14])+reach*(Math.abs(m[10])+Math.abs(m[2])*xLimit+Math.abs(m[6])*yLimit)<half
+  }
+  return visible
 }
 
 // The terrain is fixed. Cluster the original faces once, using bounds of

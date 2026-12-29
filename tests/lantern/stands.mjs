@@ -79,7 +79,7 @@ for(const compact of [true,false])for(const zoom of [.42,1,2.6,7]){
   assert(stats.triangles>0&&stats.triangles<40000&&stats.vertices<76000)
 }
 
-for(const name of ['bed','stall','farmer','pier']){
+for(const name of ['bed','stall','farmer','pier','leg','arm','forearm','gull','step','sails','sign']){
   for(const g of assets[name]){
     const stamp=geometryFor(g,'far'),coarse=geometryFor(g,true)
     assert(stamp!==g&&stamp.index.count<coarse.index.count,name)
@@ -91,11 +91,11 @@ for(const name of ['bed','stall','farmer','pier']){
     }
   }
 }
-console.log('Chart beds, pier, market and actor retain dimensions and model identity')
+console.log('Chart props, birds, beds and actor parts retain dimensions and model identity')
 
 // Distant clumps stay three-dimensional. No missing surfaces or detached
 // instances after a return to full detail.
-for(const family of ['banyan','palm','boulder','shrub']){
+for(const family of ['banyan','palm','fan','boulder','shrub']){
   for(const fine of assets[family]){
     const far=geometryFor(fine,'far'),tiny=geometryFor(fine,'miniature')
     assert.equal(tiny.userData.asset,fine.userData.asset)

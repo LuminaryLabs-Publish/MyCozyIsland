@@ -36,9 +36,10 @@ const inspect=(compact,eye)=>{
 }
 const full=inspect(false),eco=inspect(true),far=inspect(true,{x:0,y:37,z:0})
 const chart=inspect(true,{x:0,y:140,z:48})
+const stitched=ground[2].geometry
 assert(far.faces<eco.faces*.65&&eco.faces<full.faces)
 assert.equal(far.faces,24085)
-assert(chart.faces<15000&&chart.faces<far.faces*.63)
+assert(chart.faces<12000&&chart.faces<far.faces*.5)
 assert.deepEqual(eco.edges,full.edges)
 assert.deepEqual(far.edges,full.edges)
 assert.deepEqual(chart.edges,full.edges)
@@ -62,39 +63,42 @@ console.log('Terrain faces full, Eco, far and chart',full.faces,eco.faces,far.fa
 
 // Compare the chart to the original grid at every dry survey sample.
 // Interpolation in world space also covers patches crossing the two pitches.
-const grid=ground[0].geometry,map=ground[2].geometry
-for(const key of ['position','normal','color','stroke'])assert.equal(map.attributes[key],grid.attributes[key])
-const {position:q,color}=grid.attributes,stride=Math.sqrt(q.count)
-const heights=new Set(),samples=map.index.array
-let maxError=0,totalError=0,trailError=0,trailCount=0
-for(let i=0;i<samples.length;i+=3){
-  const a=samples[i],b=samples[i+1],c=samples[i+2]
-  const x0=q.getX(a),z0=q.getZ(a),bx=q.getX(b)-x0,bz=q.getZ(b)-z0,cx=q.getX(c)-x0,cz=q.getZ(c)-z0
-  const det=bx*cz-cx*bz
-  const start=Math.min(a%stride,b%stride,c%stride),end=Math.max(a%stride,b%stride,c%stride)
-  for(let y=Math.floor(Math.min(a,b,c)/stride);y<=Math.floor(Math.max(a,b,c)/stride);y++)for(let x=start;x<=end;x++){
-    const k=y*stride+x
-    if(heights.has(k)||q.getY(k)<0)continue
-    const dx=q.getX(k)-x0,dz=q.getZ(k)-z0
-    const u=(dx*cz-dz*cx)/det,v=(dz*bx-dx*bz)/det,w=1-u-v
-    if(Math.min(u,v,w)<-1e-6)continue
-    heights.add(k)
-    const error=Math.abs(q.getY(k)-(w*q.getY(a)+u*q.getY(b)+v*q.getY(c)))
-    totalError+=error
-    maxError=Math.max(maxError,error)
-    if(pathDistance(q.getX(k),q.getZ(k))>1.45)continue
-    for(let j=0;j<3;j++){
-      const rgb=color.array
-      const painted=w*rgb[a*3+j]+u*rgb[b*3+j]+v*rgb[c*3+j]
-      trailError+=Math.abs(painted-rgb[k*3+j])
-      trailCount++
+const grid=ground[0].geometry
+for(const terrain of [ground[2].geometry,stitched])survey(terrain)
+function survey(map){
+  for(const key of ['position','normal','color','stroke'])assert.equal(map.attributes[key],grid.attributes[key])
+  const {position:q,color}=grid.attributes,stride=Math.sqrt(q.count)
+  const heights=new Set(),samples=map.index.array
+  let maxError=0,totalError=0,trailError=0,trailCount=0
+  for(let i=0;i<samples.length;i+=3){
+    const a=samples[i],b=samples[i+1],c=samples[i+2]
+    const x0=q.getX(a),z0=q.getZ(a),bx=q.getX(b)-x0,bz=q.getZ(b)-z0,cx=q.getX(c)-x0,cz=q.getZ(c)-z0
+    const det=bx*cz-cx*bz
+    const start=Math.min(a%stride,b%stride,c%stride),end=Math.max(a%stride,b%stride,c%stride)
+    for(let y=Math.floor(Math.min(a,b,c)/stride);y<=Math.floor(Math.max(a,b,c)/stride);y++)for(let x=start;x<=end;x++){
+      const k=y*stride+x
+      if(heights.has(k)||q.getY(k)<0)continue
+      const dx=q.getX(k)-x0,dz=q.getZ(k)-z0
+      const u=(dx*cz-dz*cx)/det,v=(dz*bx-dx*bz)/det,w=1-u-v
+      if(Math.min(u,v,w)<-1e-6)continue
+      heights.add(k)
+      const error=Math.abs(q.getY(k)-(w*q.getY(a)+u*q.getY(b)+v*q.getY(c)))
+      totalError+=error
+      maxError=Math.max(maxError,error)
+      if(pathDistance(q.getX(k),q.getZ(k))>1.45)continue
+      for(let j=0;j<3;j++){
+        const rgb=color.array
+        const painted=w*rgb[a*3+j]+u*rgb[b*3+j]+v*rgb[c*3+j]
+        trailError+=Math.abs(painted-rgb[k*3+j])
+        trailCount++
+      }
     }
   }
+  for(let i=0;i<q.count;i++)if(q.getY(i)>=0)assert(heights.has(i))
+  assert(maxError<.19&&totalError/heights.size<.02)
+  assert(trailCount>10000&&trailError/trailCount<.05)
+  console.log('Chart survey samples',heights.size,'maximum height error',maxError,'mean trail colour error',trailError/trailCount)
 }
-for(let i=0;i<q.count;i++)if(q.getY(i)>=0)assert(heights.has(i))
-assert(maxError<.19&&totalError/heights.size<.02)
-assert(trailCount>10000&&trailError/trailCount<.05)
-console.log('Chart survey samples',heights.size,'maximum height error',maxError,'mean trail colour error',trailError/trailCount)
 
 // Check the actual range selector against an independent projection. The
 // projection is conservative at frustum edges, just as for the full mesh.
@@ -130,3 +134,52 @@ for(const compact of [false,true])for(const aspect of [390/844,16/9]){
   }
 }
 console.log(views,'mixed terrain frusta preserved every in-frame vertex')
+
+// Only omit the sky when all four corner rays hit the water square.
+const sky=scene.children.find(m=>m.renderOrder===11)
+for(const [altitude,z,aspect,horizon] of [[4,16,16/9,true],[13,10,16/9,false],
+  [140,50,16/9,false],[304,115,390/844,false],[735,450,16/9,true]]){
+  camera.aspect=aspect;camera.updateProjectionMatrix()
+  camera.position.set(0,altitude,z)
+  camera.lookAt(0,0,0);camera.updateMatrixWorld()
+  coast.cull(visibleSphere(camera),camera.position)
+  assert.equal(sky.visible,horizon)
+  if(!sky.visible)for(const x of [-1,1])for(const y of [-1,1]){
+    const point=new T.Vector3(x,y,1).unproject(camera)
+    assert(point.y<0)
+    const hit=camera.position.clone().lerp(point,altitude/(altitude-point.y))
+    assert(Math.max(Math.abs(hit.x),Math.abs(hit.z))<1100)
+  }
+}
+
+// Measure the draw ranges themselves. Fewer triangles should not mean
+// dozens of new draw calls around the garden. Use the live camera profile.
+const {docs}=await import('./survey.mjs')
+const {composeLens}=await import('../../src/lantern/lens.js')
+const {floor}=await import('../../src/lantern/world.js')
+const {createGame}=await import('../../src/lantern/game.js')
+const {direction,studio}=await import('../../src/lantern/studio.js')
+const game=await createGame(docs.Atoll,{models:direction,docs})
+const lens=composeLens(await studio(game.engine,docs),game.map.terrain.width)
+const s=game.api.read(),target=new T.Vector3(),eye=new T.Vector3()
+coast.detail(true)
+for(const [aspect,faceBudget,drawBudget] of [[16/9,12000,15],[390/844,5500,11]]){
+  camera.aspect=aspect;camera.updateProjectionMatrix()
+  let faces=0,draws=0
+  for(let i=0;i<48;i++){
+    lens({cs:{zoom:1},aspect,delta:1/60,s,y:floor(s.x,s.z),a:i*Math.PI/24,eye,target,t:0})
+    camera.position.copy(eye);camera.lookAt(target);camera.updateMatrixWorld()
+    coast.cull(visibleSphere(camera),camera.position)
+    for(const mesh of ground)if(mesh.visible){
+      let end=0
+      for(const {start,count} of mesh.geometry.groups){
+        assert(start>=end&&count>0&&count%3===0)
+        end=start+count
+        assert(end<=mesh.geometry.index.count)
+        faces+=count/3;draws++
+      }
+    }
+  }
+  console.log('Garden orbit average faces and draws',aspect,faces/48,draws/48)
+  assert(faces/48<faceBudget&&draws/48<drawBudget)
+}

@@ -113,10 +113,11 @@ void main(){
 // share the terrain lattice and align with its largest eight-cell face.
 // No LOD can bridge a block boundary. Keep low sand for depth precision when
 // looking down from the chart. The outer ring uses the same edge vertices.
+const oceanRadius=1100
 function waterSurface(q,steps){
   const block=8,stride=steps+1,n=steps/block
   const side=n+3,positions=[],indices=[]
-  const axis=i=>i===0?-1100:i===n+2?1100:q.getX((i-1)*block)
+  const axis=i=>i===0?-oceanRadius:i===n+2?oceanRadius:q.getX((i-1)*block)
   for(let j=0;j<side;j++)for(let i=0;i<side;i++)positions.push(axis(i),0,axis(j))
   function submerged(start){
     for(let y=0;y<=block;y++)for(let x=0;x<=block;x++){
@@ -200,20 +201,20 @@ export function shore(scene,map,ink){
   // A patch keeps every sample along its perimeter, even at map scale.
   // This lets adjacent patches choose different detail without skirts or
   // cracks. Every level shares the original colours, normals and stroke UVs.
-  const patch=16,pieces=[],levels=[[],[],[],[]],boundary=new Uint8Array(q.count)
+  const patch=16,pieces=[],levels=[[],[],[],[],[]],boundary=new Uint8Array(q.count)
   function dryFace(list,a,b,c){
     if(q.getY(a)>=0||q.getY(b)>=0||q.getY(c)>=0)list.push(a,b,c)
   }
   // At chart distance keep the trail on a finer lattice. Check every
   // original height against the two candidate planes, including the outer
   // bank and each cliff. Any wet sample forces subdivision to the tide line.
-  function chartCell(at,size,m,span){
+  function chartCell(at,size,m,span,tolerance){
     if(size===8&&paths[m]<.8+.52*span||size===4&&paths[m]<.45+.32*span)return false
     const a=q.getY(at),b=q.getY(at+size*stride),c=q.getY(at+size*(stride+1)),d=q.getY(at+size)
     for(let y=0;y<=size;y++)for(let x=0;x<=size;x++){
       const h=q.getY(at+y*stride+x)
       const plane=a+((d-a)*x+(b-a)*y+(a+c-b-d)*Math.max(0,x+y-size))/size
-      if(h<=0||Math.abs(plane-h)>.18)return false
+      if(h<=0||Math.abs(plane-h)>tolerance)return false
     }
     return true
   }
@@ -233,8 +234,9 @@ export function shore(scene,map,ink){
       else{x=next(right,x);list.push(l,origin+x*right,r)}
     }
   }
-  function bake(start,level){
-    const list=levels[level],tiles=[],first=list.length
+  function bake(start,level,width=patch){
+    const stitched=width===steps
+    const list=levels[stitched?4:level],tiles=[],first=list.length
     const mark=(at,size)=>{
       if(size===1){
         const b=at+stride
@@ -249,7 +251,7 @@ export function shore(scene,map,ink){
       if(banks[m]<-span*1.6)return
       const rock=cliff(q.getX(m),q.getZ(m))
       const rough=Math.abs(q.getY(m)-(q.getY(at+size)+q.getY(v))*.5)
-      const merge=level===3?chartCell(at,size,m,span):
+      const merge=level===3?chartCell(at,size,m,span,stitched?.135:.18):
         level===1?rock===0&&banks[m]>4.5&&paths[m]>1.7:
         banks[m]>span*1.5&&rough<.12&&
         (size===2||(!rock&&paths[m]>.95+span*.5))
@@ -261,13 +263,13 @@ export function shore(scene,map,ink){
       tiles.push(at,size)
     }
     const side=1<<level
-    if(level)for(let y=0;y<=patch;y++){
+    if(level)for(let y=0;y<=width;y++){
       const i=start+y*stride
-      boundary.fill(0,i,i+patch+1)
-      if(!y||y===patch)boundary.fill(1,i,i+patch+1)
-      else boundary[i]=boundary[i+patch]=1
+      boundary.fill(0,i,i+width+1)
+      if(!y||y===width)boundary.fill(1,i,i+width+1)
+      else boundary[i]=boundary[i+width]=1
     }
-    for(let j=0;j<patch;j+=side)for(let i=0;i<patch;i+=side)mark(start+j*stride+i,side)
+    for(let j=0;j<width;j+=side)for(let i=0;i<width;i+=side)mark(start+j*stride+i,side)
     for(let k=0;k<tiles.length;k+=2){
       const a=tiles[k],w=tiles[k+1],b=a+w*stride,c=b+w,d=a+w
       if(level===3){
@@ -287,7 +289,34 @@ export function shore(scene,map,ink){
         for(let j=0;j<edge.length;j++)list.push(mid,edge[j],edge[(j+1)%edge.length])
       }
     }
-    return {start:first,count:list.length-first,materialIndex:0}
+    const run={start:first,count:list.length-first}
+    if(!run.count||level>=2)return run
+    // Fixed four-cell clusters. Use all the vertices for bounds including
+    // transition fans. Only the two walking meshes need sub-patch culling.
+    const bins=[]
+    for(let i=first;i<list.length;i+=3){
+      const v=Math.min(list[i],list[i+1],list[i+2])-start
+      const col=Math.min(list[i]%stride,list[i+1]%stride,list[i+2]%stride)-start%stride
+      const bin=Math.floor(v/(4*stride))*4+Math.floor(col/4)
+      const cluster=bins[bin]??=[]
+      cluster.push(list[i],list[i+1],list[i+2])
+    }
+    let offset=first
+    run.cells=[]
+    for(const bin of bins){
+      if(!bin)continue
+      const begin=offset
+      let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+      for(const v of bin){
+        const x=q.getX(v),y=q.getY(v),z=q.getZ(v)
+        x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z)
+        x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)
+        list[offset++]=v
+      }
+      run.cells.push({start:begin,count:bin.length,x:(x0+x1)*.5,y:(y0+y1)*.5,z:(z0+z1)*.5,
+        hx:(x1-x0)*.5,hy:(y1-y0)*.5,hz:(z1-z0)*.5})
+    }
+    return run
   }
   for(let j=0;j<steps;j+=patch)for(let i=0;i<steps;i+=patch){
     const a=j*stride+i,c=a+patch*(stride+1)
@@ -300,8 +329,11 @@ export function shore(scene,map,ink){
     }
     const dx=q.getX(c)-q.getX(a),dz=q.getZ(c)-q.getZ(a)
     pieces.push({x:q.getX(a)+dx*.5,y:(lo+hi)*.5,z:q.getZ(a)+dz*.5,
-      r:Math.hypot(dx,dz,hi-lo)*.5+.001,runs:[full,bake(a,1),bake(a,2),bake(a,3)],far:false,chart:false})
+      hx:dx*.5,hy:(hi-lo)*.5,hz:dz*.5,r:Math.hypot(dx,dz,hi-lo)*.5+.001,runs:[full,bake(a,1),bake(a,2),bake(a,3)],far:false,chart:false})
   }
+  // Above the last mixed level there are no fine neighbours. Stitch
+  // the same accepted chart cells globally without artificial patch seams.
+  const island=bake(0,3,steps)
   const material=[drawingMaterial(ink,'terrain')]
   const meshes=levels.map((index,l)=>{
     const g=l?new T.BufferGeometry():grid
@@ -313,6 +345,21 @@ export function shore(scene,map,ink){
   for(const m of [land,atlas,chart]){m.layers.set(1);m.receiveShadow=true;scene.add(m)}
   atlas.visible=chart.visible=false
   const pool=levels.map(()=>pieces.map(()=>({materialIndex:0})))
+  meshes[4].addGroup(island.start,island.count,0)
+  // A short off-screen gap costs less than another draw. Never bridge
+  // a patch rendered by a different mesh, which would double its surface.
+  let lastLevel
+  function include(level,groups,{start,count}){
+    if(!count)return
+    const last=groups[groups.length-1]
+    const gap=lastLevel===level?600:0
+    lastLevel=level
+    if(last&&last.start+last.count+gap>=start)last.count=start+count-last.start
+    else{
+      const run=pool[level][groups.length]??={materialIndex:0}
+      run.start=start;run.count=count;groups.push(run)
+    }
+  }
   let local=0
   function detail(compact){
     local=compact?1:0
@@ -320,27 +367,34 @@ export function shore(scene,map,ink){
     land.visible=true;atlas.visible=chart.visible=false
   }
   function cull(visible,eye){
-    const near=land.geometry.groups,far=atlas.geometry.groups,wide=chart.geometry.groups
-    near.length=far.length=wide.length=0
+    // Keep the horizon unless the sea spans every ray within the far plane.
+    skyMesh.visible=!visible.aboveWater?.(oceanRadius-1)
     // Bring the simpler open-water wash in from the horizon as the lens
     // rises. Do not toggle every deep-water pixel at a single altitude.
     uniforms.deepRadius.value=eye?Math.max(0,150-2*eye.y):2200
+    if(local&&eye&&eye.y>=(chart.geometry===meshes[4]?94:100)){
+      land.visible=atlas.visible=false
+      chart.geometry=meshes[4]
+      chart.visible=true
+      return
+    }
+    chart.geometry=meshes[3]
+    const near=land.geometry.groups,far=atlas.geometry.groups,wide=chart.geometry.groups
+    near.length=far.length=wide.length=0
+    lastLevel=-1
     for(const tile of pieces){
       const {x,y,z,r}=tile
-      if(!visible(x,y,z,r))continue
+      const state=visible.box?visible.box(tile):visible(x,y,z,r)?1:-1
+      if(state<0)continue
       const radius=(local?18:32)+r+(tile.far?0:3)
       const d=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:0
       tile.far=d>radius*radius
       tile.chart=local===1&&d>(r+(tile.chart?70:75))**2
       const level=tile.chart?3:tile.far?2:local,groups=tile.chart?wide:tile.far?far:near
-      const {start,count}=tile.runs[level]
-      if(!count)continue
-      const last=groups[groups.length-1]
-      if(last&&last.start+last.count===start)last.count+=count
-      else{
-        const run=pool[level][groups.length]
-        run.start=start;run.count=count;groups.push(run)
-      }
+      const run=tile.runs[level]
+      if(state===0&&run.cells){
+        for(const cell of run.cells)if(visible.box(cell)>=0)include(level,groups,cell)
+      }else include(level,groups,run)
     }
     land.visible=!!near.length;atlas.visible=!!far.length;chart.visible=!!wide.length
   }

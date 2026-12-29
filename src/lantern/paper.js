@@ -104,7 +104,7 @@ if(stroke.z==5.||(stroke.z>=8.&&stroke.z<=13.)||stroke.z==16.||stroke.z==17.){
 }
 #endif
 #ifndef CANOPY
-if(stroke.z==1.||stroke.z==3.||stroke.z==18.||stroke.z==14.){
+if(wash.z>0.&&(stroke.z==1.||stroke.z==3.||stroke.z==18.||stroke.z==14.)){
   mat4 frame=modelMatrix;
   #ifdef USE_INSTANCING
     frame=modelMatrix*instanceMatrix;
@@ -121,17 +121,19 @@ if(stroke.z==1.||stroke.z==3.||stroke.z==18.||stroke.z==14.){
   float k=wash.z*smoothstep(0.,brush?.42:1.,along)*(1.-smoothstep(sight.z,sight.z+radius,along));
   k*=1.-smoothstep(reaction.y*.55,radius+reaction.y,abs(side));
   k*=smoothstep(-.8,.35,h)*(1.-smoothstep(.8*high,high+1.,h));
-  // Continuous on-axis direction, matching paperHinge. Rotate the whole
-  // instance about its planted root, including fruit and leaf tips.
-  float forward=.58*(1.-smoothstep(.1,1.4,abs(side)));
-  vec2 bend=(right*side+sight.xy*forward)*(limit*k*inversesqrt(side*side+forward*forward));
-  vec3 p=mat3(frame)*position;
-  float cosine=sqrt(max(0.,1.-dot(bend,bend)));
-  float run=dot(p.xz,bend);
-  vec3 delta;
-  delta.xz=bend*(p.y-run/(1.+cosine));
-  delta.y=(cosine-1.)*p.y-run;
-  transformed+=(delta*mat3(frame))/scale2;
+  if(k>0.){
+    // Continuous on-axis direction, matching paperHinge. Rotate the whole
+    // instance about its planted root, including fruit and leaf tips.
+    float forward=.58*(1.-smoothstep(.1,1.4,abs(side)));
+    vec2 bend=(right*side+sight.xy*forward)*(limit*k*inversesqrt(side*side+forward*forward));
+    vec3 p=mat3(frame)*position;
+    float cosine=sqrt(max(0.,1.-dot(bend,bend)));
+    float run=dot(p.xz,bend);
+    vec3 delta;
+    delta.xz=bend*(p.y-run/(1.+cosine));
+    delta.y=(cosine-1.)*p.y-run;
+    transformed+=(delta*mat3(frame))/scale2;
+  }
 }
 #endif
 if(stroke.z==1.){
@@ -269,7 +271,7 @@ export function printingPress(renderer,camera,illustration){
   const target=new T.WebGLRenderTarget(1,1,{depthTexture,stencilBuffer:true})
   const print=new T.Scene(),orthographic=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const uniform={
-    aa:{value:new T.Vector3()},lineWeight:{value:illustration.line},paperWeight:{value:illustration.paper},
+    broadOnly:{value:false},aa:{value:new T.Vector3()},lineWeight:{value:illustration.line},paperWeight:{value:illustration.paper},
     art:{value:target.texture},depthInk:{value:target.depthTexture},fibre:{value:paperStock()},
     period:{value:new T.Vector2(...illustration.paperMetres)},
     unproject:{value:camera.projectionMatrixInverse},viewToWorld:{value:camera.matrixWorld},
@@ -292,6 +294,7 @@ export function printingPress(renderer,camera,illustration){
     uniform mat4 viewToWorld;
     uniform vec2 pixel,range,period; uniform vec3 aa;
     uniform float lineWeight,paperWeight;
+    uniform bool broadOnly;
     varying vec2 v;
     varying vec3 ray;
     float distanceAt(vec2 q){
@@ -308,11 +311,16 @@ export function printingPress(renderer,camera,illustration){
       // Two oblique projections give walls and trunks their own marks.
       // Both scales stay fixed in metres as the lens pulls back.
       vec2 sheet=p.xz+p.y*vec2(.47,-.82);
-      vec2 crossGrain=p.xz+p.y*vec2(-.7,.32);
-      float atlas=smoothstep(14.,65.,d);
       vec3 broad=texture2D(fibre,sheet/period.y).rgb;
-      vec3 stock=mix(texture2D(fibre,sheet/period.x).rgb,broad,atlas);
-      float rub=mix(texture2D(fibre,mat2(.93,-.72,.60,1.)*crossGrain/(1.12*period.x)).g,broad.g,atlas);
+      vec3 stock=broad;
+      float rub=broad.g;
+      // A uniform branch preserves the texture derivatives at silhouettes.
+      if(!broadOnly){
+        vec2 crossGrain=p.xz+p.y*vec2(-.7,.32);
+        float atlas=smoothstep(14.,65.,d);
+        stock=mix(texture2D(fibre,sheet/period.x).rgb,broad,atlas);
+        rub=mix(texture2D(fibre,mat2(.93,-.72,.60,1.)*crossGrain/(1.12*period.x)).g,broad.g,atlas);
+      }
       float glint=smoothstep(.72,.91,stock.b)*.14+smoothstep(.64,.84,rub)*.21;
       float offset=(rub-.5)*.19*(1.-glint)+(stock.b-.5)*paperWeight+(stock.g-.5)*.046;
       float close=min(d,min(min(x1,x2),min(y1,y2)));
@@ -405,6 +413,11 @@ export function printingPress(renderer,camera,illustration){
     camera.layers.mask=normal
     if(replay)replay.visible=false
     renderer.setRenderTarget(null)
+    // Even the steepest corner ray must travel past the 65 m blend
+    // before reaching the island ceiling (above clouds, tower and glints).
+    const e=camera.matrixWorld.elements,p=camera.projectionMatrix.elements
+    const descent=e[9]+Math.abs(e[1]/p[0])+Math.abs(e[5]/p[5])
+    uniform.broadOnly.value=camera.position.y>35+65*Math.max(0,descent)
     renderer.render(print,orthographic)
     return reuse&&!refreshed
   }

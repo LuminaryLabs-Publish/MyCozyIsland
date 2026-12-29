@@ -56,6 +56,8 @@ function form(key){
     geo.scale(1,1.55,1);geo.translate(0,-.55,0)
     geo.computeVertexNormals()
   }
+  // Joint ends are inside the adjacent segment or the canopy.
+  else if(key==='twig')geo=new T.CylinderGeometry(1,1,1,3,1,true)
   else if(key==='pin')geo=new T.CylinderGeometry(1,1,1,4)
   else{
     const data=forms[key]
@@ -105,7 +107,7 @@ function frond([kind,c,x,y,z,a,l,w,rise,cuts],small,eco){
 export function assemble(asset,eco=false){
   const groups=[]
   const miniature=eco==='miniature',far=eco==='far'||miniature
-  const pieces=far?asset.distant:asset.pieces
+  const pieces=miniature&&asset.miniature?asset.miniature:far?asset.distant:asset.pieces
   for(const [partIndex,p] of pieces.entries()){
     if(eco&&p[15])continue
     // A walking shot still shows the eyes, brim, band and backpack.
@@ -121,7 +123,7 @@ export function assemble(asset,eco=false){
     }else if(kind==='frond'||kind==='vein')g=frond(p,asset.family==='grass'||asset.family==='flowers',eco)
     else if(kind==='beam'){
       const diff=vec(w-x,h-y,d-z)
-      g=form(far||rx<.015||eco&&rx<.04?'pin':'spar').scale(rx,diff.length()+.015,rx)
+      g=form(miniature?'twig':far||rx<.015||eco&&rx<.04?'pin':'spar').scale(rx,diff.length()+.015,rx)
       g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),diff.normalize()))
       g.translate((x+w)/2,(y+h)/2,(z+d)/2)
     }else{
@@ -143,7 +145,8 @@ export function assemble(asset,eco=false){
       }
       if(kind==='round'){
         const r=Math.max(w,d)
-        const sides=eco&&asset.family==='farmer'&&r>.28?12:
+        const sides=far&&['pier','sign','leg','arm','forearm'].includes(asset.family)?4:
+          eco&&asset.family==='farmer'&&r>.28?12:
           eco?(r<.04?4:h<.05?6:7):(r<.095?9:16)
         g=new T.CylinderGeometry(d,w,h,sides)
         // Only the visible sides and tops of the garden stakes are needed.
@@ -209,7 +212,7 @@ export async function library(engine,source){
         const far=assemble(asset,'far')
         far.name=descriptor.id+'-far';far.userData.asset=descriptor
         distant.set(geo,far)
-        if(['boulder','palm','banyan','shrub'].includes(type)){
+        if(['boulder','palm','fan','banyan','shrub'].includes(type)){
           const chart=assemble(asset,'miniature')
           chart.name=descriptor.id+'-chart';chart.userData.asset=descriptor
           miniatures.set(geo,chart)

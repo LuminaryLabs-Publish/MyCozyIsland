@@ -250,22 +250,31 @@ export function printingPress(renderer,camera,illustration){
     uniform mat4 unproject,viewToWorld;
     varying vec2 v;
     varying vec3 ray;
+    varying vec4 paperEye,paperRay;
+    // Both paper projections are linear in world space. Project the eye
+    // and ray on the vertices, then scale by the real depth per fragment.
+    // The sky keeps the independent, normalised dome projection.
+    vec4 projectStock(vec3 p){
+      vec2 a=p.xz+p.y*vec2(.47,-.82);
+      vec2 b=p.xz+p.y*vec2(-.7,.32);
+      return vec4(a,mat2(.93,-.72,.60,1.)*b);
+    }
     void main(){
       v=uv;
-      // Depth is measured down the view axis. Interpolate a ray with
-      // unit forward component, using the scene lens, not the quad camera.
       vec3 p=(unproject*vec4(position.xy,1.,1.)).xyz;
       ray=mat3(viewToWorld)*(p/-p.z);
+      paperEye=projectStock(viewToWorld[3].xyz);
+      paperRay=projectStock(ray);
       gl_Position=vec4(position.xy,0.,1.);
     }`,
     fragmentShader:`
     uniform sampler2D art,depthInk,fibre;
-    uniform mat4 viewToWorld;
     uniform vec2 pixel,range,period; uniform vec3 aa;
     uniform float lineWeight,paperWeight;
     uniform bool broadOnly;
     varying vec2 v;
     varying vec3 ray;
+    varying vec4 paperEye,paperRay;
     float distanceAt(vec2 q){
       float z=texture2D(depthInk,q).x;
       return range.x*range.y/(range.y-z*(range.y-range.x));
@@ -274,21 +283,15 @@ export function printingPress(renderer,camera,illustration){
       vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
       float d=distanceAt(v),x1=distanceAt(v-dx),x2=distanceAt(v+dx);
       float y1=distanceAt(v-dy),y2=distanceAt(v+dy);
-      vec3 p=viewToWorld[3].xyz+ray*d;
-      // Clear depth has no surface. Keep the sky grain on a distant dome.
-      if(d>range.y*.99)p=normalize(ray)*period.y*2.;
-      // Two oblique projections give walls and trunks their own marks.
-      // Both scales stay fixed in metres as the lens pulls back.
-      vec2 sheet=p.xz+p.y*vec2(.47,-.82);
-      vec3 broad=texture2D(fibre,sheet/period.y).rgb;
+      vec4 sheet=paperEye+paperRay*d;
+      if(d>range.y*.99)sheet=paperRay*(period.y*2./length(ray));
+      vec3 broad=texture2D(fibre,sheet.xy/period.y).rgb;
       vec3 stock=broad;
       float rub=broad.g;
-      // A uniform branch preserves the texture derivatives at silhouettes.
       if(!broadOnly){
-        vec2 crossGrain=p.xz+p.y*vec2(-.7,.32);
         float atlas=smoothstep(14.,65.,d);
-        stock=mix(texture2D(fibre,sheet/period.x).rgb,broad,atlas);
-        rub=mix(texture2D(fibre,mat2(.93,-.72,.60,1.)*crossGrain/(1.12*period.x)).g,broad.g,atlas);
+        stock=mix(texture2D(fibre,sheet.xy/period.x).rgb,broad,atlas);
+        rub=mix(texture2D(fibre,sheet.zw/(1.12*period.x)).g,broad.g,atlas);
       }
       float glint=smoothstep(.72,.91,stock.b)*.14+smoothstep(.64,.84,rub)*.21;
       float offset=(rub-.5)*.19*(1.-glint)+(stock.b-.5)*paperWeight+(stock.g-.5)*.046;
@@ -321,7 +324,12 @@ export function printingPress(renderer,camera,illustration){
       c=mix(c,vec3(1.,.923,.764),glint)+offset;
       gl_FragColor=vec4(clamp(c,0.,1.),1.);
     }`})
-  const plane=new T.Mesh(new T.PlaneGeometry(2,2),mat)
+  // A single full-screen triangle avoids running neighbouring fragment
+  // quads twice along an internal diagonal, especially at high DPR.
+  const cover=new T.BufferGeometry()
+  cover.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
+  cover.setAttribute('uv',new T.Float32BufferAttribute([0,0,2,0,0,2],2))
+  const plane=new T.Mesh(cover,mat)
   plane.frustumCulled=false;print.add(plane)
   renderer.info.autoReset=false
   function resize(w,h,width,height,requested,eco){

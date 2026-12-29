@@ -37,8 +37,32 @@ function bounds(geometry){
   trees.set(geometry,node)
   return node
 }
+// Every node on one probe uses the same inverse direction. Stop at
+// the target sample, including for a tree just behind the gardener.
+// Explicitly handle a parallel ray lying on a box face (0 * Infinity).
+const reciprocal=new Vector3()
+let segmentLength
+function crosses({min,max}){
+  const o=ray.origin,r=reciprocal
+  let low=0,high=segmentLength
+  if(!r.x){if(o.x<min.x||o.x>max.x)return false}
+  else{
+    const a=(min.x-o.x)*r.x,b=(max.x-o.x)*r.x
+    low=Math.max(low,Math.min(a,b));high=Math.min(high,Math.max(a,b))
+    if(high<low)return false
+  }
+  if(!r.y){if(o.y<min.y||o.y>max.y)return false}
+  else{
+    const a=(min.y-o.y)*r.y,b=(max.y-o.y)*r.y
+    low=Math.max(low,Math.min(a,b));high=Math.min(high,Math.max(a,b))
+    if(high<low)return false
+  }
+  if(!r.z)return o.z>=min.z&&o.z<=max.z
+  const a=(min.z-o.z)*r.z,b=(max.z-o.z)*r.z
+  return Math.max(low,Math.min(a,b))<=Math.min(high,Math.max(a,b))
+}
 function intersects(node,p,index,limit){
-  if(!ray.intersectsBox(node.box))return false
+  if(!crosses(node.box))return false
   if(node.left)return intersects(node.left,p,index,limit)||intersects(node.right,p,index,limit)
   for(let i=node.start;i<node.end;i+=3){
     a.fromBufferAttribute(p,index[i])
@@ -65,13 +89,16 @@ function blocked(row,x,z,samples,eye,stop=Infinity){
     toLocal.multiplyMatrices(inverse,rotation)
     origin.copy(eye).applyMatrix4(toLocal)
     const tree=bounds(geometry)
+    ray.origin.copy(origin)
     for(let i=0;i<samples.length;i++){
       if(mask&(1<<i))continue
       end.copy(samples[i]).applyMatrix4(toLocal)
-      ray.origin.copy(origin)
-      ray.direction.subVectors(end,origin)
-      const limit=ray.direction.lengthSq()
-      ray.direction.normalize()
+      const dir=ray.direction.subVectors(end,origin)
+      const limit=dir.lengthSq()
+      if(!limit)continue
+      segmentLength=Math.sqrt(limit)
+      dir.divideScalar(segmentLength)
+      reciprocal.set(dir.x?1/dir.x:0,dir.y?1/dir.y:0,dir.z?1/dir.z:0)
       if(intersects(tree,geometry.attributes.position,geometry.index.array,limit)){
         mask|=1<<i
         weight+=probes[i][2]

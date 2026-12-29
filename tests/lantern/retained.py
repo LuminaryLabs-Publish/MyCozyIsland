@@ -50,6 +50,9 @@ with sync_playwright() as p:
     assert first['width']==lean['width'] and first['worldWidth']>lean['worldWidth']
     retained=frames(3)
     assert retained['retained'],retained
+    page.evaluate("for(let i=0;i<40;i++)dispatchEvent(new Event('resize'))")
+    duplicate=frames()
+    assert duplicate['resizes']==retained['resizes'] and duplicate['retained'],duplicate
     page.evaluate("inspected.cameraState.angle=.32")
     yaw=frames()
     assert not yaw['actorShadow'] and not yaw['shadow'] and not yaw['retained'],yaw

@@ -32,7 +32,7 @@ hook = """
     // from geometry and compare at identical buffers and motion settings.
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,sample)
     if(s===scene&&c===camera)world=performance.now()-t
-    else if(s!==scene)paper=performance.now()-t
+    else if(s!==scene&&s.name!=="island-actor-shadow")paper=performance.now()-t
     else actor+=performance.now()-t
   }
   window.takePose=([angle,zoom,tour=false])=>{

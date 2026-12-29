@@ -29,12 +29,14 @@ function disk(scene,color,ring=false){
   mesh.rotation.x=-PI/2;scene.add(mesh)
   return mesh
 }
-// Keep the island depth in the sun map. Layer two draws just the farmer
+// Keep the island depth in the sun map. A separate scene draws the farmer
 // and held tools into a 4.8 m square with the same texel density and bias.
 // Full quality retains the original wide penumbra for the entire scene.
-function walkingLight(renderer,scene,farmer,sun,ink){
+function walkingLight(renderer,farmer,sun,ink){
   const eye=new T.OrthographicCamera(-2.4,2.4,2.4,-2.4,.1,10.1)
-  eye.layers.set(2)
+  const actors=new T.Scene()
+  actors.name='island-actor-shadow'
+  actors.matrixWorldAutoUpdate=false
   const offset=sun.position.clone().normalize().multiplyScalar(5)
   const pivot=vec(),depth=new T.DepthTexture(128,128)
   depth.minFilter=depth.magFilter=T.LinearFilter
@@ -46,23 +48,35 @@ function walkingLight(renderer,scene,farmer,sun,ink){
   const surface=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
   const cast=[]
   farmer.traverse(m=>{
-    if(m.castShadow){m.layers.enable(2);cast.push(m)}
+    if(!m.castShadow)return
+    // Share the authoritative transform and geometry. The shadow scene
+    // never updates the island or makes its own animation decisions.
+    const shade=new T.Mesh(m.geometry,surface)
+    shade.matrixAutoUpdate=shade.matrixWorldAutoUpdate=false
+    shade.matrixWorld=m.matrixWorld
+    actors.add(shade)
+    cast.push({m,shade})
   })
   function enable(local){
     ink.localShade.value=local
-    for(const mesh of cast)mesh.castShadow=!local
+    for(const {m} of cast)m.castShadow=!local
   }
   function draw(){
     pivot.copy(farmer.position);pivot.y+=.95
     eye.position.copy(pivot).add(offset)
     eye.lookAt(pivot)
+    farmer.updateWorldMatrix(true,true)
+    for(const {m,shade} of cast){
+      shade.geometry=m.geometry
+      shade.visible=m.visible
+      for(let p=m.parent;p&&shade.visible;p=p.parent)shade.visible=p.visible
+    }
     const pending=renderer.shadowMap.needsUpdate
     renderer.shadowMap.needsUpdate=false
-    scene.overrideMaterial=surface
-    renderer.setRenderTarget(tile)
-    renderer.render(scene,eye)
-    scene.overrideMaterial=null
-    renderer.shadowMap.needsUpdate=pending
+    try{
+      renderer.setRenderTarget(tile)
+      renderer.render(actors,eye)
+    }finally{renderer.shadowMap.needsUpdate=pending}
     ink.actorLight.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     ink.actorDepth.value=tile.depthTexture
   }
@@ -266,7 +280,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   })
   const clearView=sightlines(scene,ink,occlusion,architecture)
   const groupChart=chartLandmarks(scene,assets,geometryFor)
-  const walkingSun=walkingLight(renderer,scene,farmer,sun,ink)
+  const walkingSun=walkingLight(renderer,farmer,sun,ink)
   const distantBody=geometryFor(assets.farmer[0],'far')
   const travelBody=geometryFor(assets.farmer[0],true)
   shadow.scale.set(.59,.49,1)
@@ -281,13 +295,18 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   })
   const baseEye=vec(),cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec()
   const cameraState={angle:0,zoom:1,scale:1,quality:'auto',reduced:false}
-  const renderStats={frames:0,ratio:0,target:budget.target}
+  const renderStats={frames:0,resizes:0,ratio:0,target:budget.target}
   let priorAngle,priorZoom,priorX,priorZ,orbiting=false,zooming=false,pivotX=0,pivotZ=0
   let festival=false,prevSteps=0,t=0,active=false,soak=2,castHold=0
+  let pendingSize=false,lastWidth,lastHeight,lastDpr,lastTier,lastQuality
   function resize(){
-    const w=innerWidth,h=innerHeight
+    pendingSize=false
+    const w=innerWidth,h=innerHeight,dpr=devicePixelRatio
+    if(w===lastWidth&&h===lastHeight&&dpr===lastDpr&&lastTier===budget.scale&&lastQuality===cameraState.quality)return
+    lastWidth=w;lastHeight=h;lastDpr=dpr;lastTier=budget.scale;lastQuality=cameraState.quality
+    renderStats.resizes++
     camera.aspect=w/h;camera.updateProjectionMatrix()
-    const {ratio,worldWidth,worldHeight,samples}=budget.size(w,h,devicePixelRatio)
+    const {ratio,worldWidth,worldHeight,samples}=budget.size(w,h,dpr)
     cameraState.scale=budget.scale
     if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
       renderer.setDrawingBufferSize(w,h,ratio)
@@ -315,10 +334,12 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   // the title draw warms the garden and the final paper pass.
   renderer.initTexture(ink.wax.value)
   quality(initialQuality)
-  addEventListener('resize',resize)
+  // Browser bars and rotation can publish a burst of intermediate sizes.
+  // Allocate once at draw time, including a paused backdrop repaint.
+  addEventListener('resize',()=>{pendingSize=true})
   function draw(s,mode,delta,events,near=nearest(s,map),a=cameraState.angle){
     const reduced=cameraState.reduced,dt=Math.min(delta,.12)
-    if(budget.sample(delta,renderStats))resize()
+    if(budget.sample(delta,renderStats)||pendingSize||lastDpr!==devicePixelRatio)resize()
     renderStats.frames++
     if(!reduced)t+=dt
     env.t.value=t;breeze.value=t
@@ -343,7 +364,11 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     trees.forEach(([trunk,nuts],i)=>nuts.visible=!s.palm[i]&&trunk.visible)
     stacks.forEach((m,i)=>{m.visible=!s.shell[i+3];m.rotation.y=.15*sin(t+i)+i})
     string.visible=s.meals>1
-    for(const [i,f] of flags.entries()){f.visible=string.visible;f.rotation.x=.11*sin(3*t+i*.4)}
+    for(let i=0;i<flags.length;i++){
+      const f=flags[i]
+      f.visible=string.visible
+      if(f.visible)f.rotation.x=.11*sin(3*t+i*.4)
+    }
     for(let f of border)f.visible=s.meals>2
     for(let i=0;i<lamps.length;i++)lamps[i].visible=blooms[i].visible=glints[i].visible=s.meals>3
     beacon.visible=s.lit
@@ -574,9 +599,9 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     const p=vec(o.x,(o.y??floor(o.x,o.z))+dy,o.z).project(camera)
     return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2]
   }
-  const picker=new T.Raycaster()
+  const picker=new T.Raycaster(),touchPoint=new T.Vector2()
   function hit(x,y){
-    picker.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-2*y/innerHeight),camera)
+    picker.setFromCamera(touchPoint.set(x/innerWidth*2-1,1-2*y/innerHeight),camera)
     return pickIsland(map,picker.ray.origin,picker.ray.direction,game.api.read())
   }
   return {draw,hit,project,cameraState,quality,renderStats,resize}

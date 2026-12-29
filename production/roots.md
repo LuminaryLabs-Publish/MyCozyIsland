@@ -14,7 +14,7 @@ One direct, time-based blend moves the displayed bend toward the current target,
 
 ## Reproduction
 
-Run `npm test` for the factory, travel, geometry, timing and save checks. Run `node tests/lantern/bend-cost.mjs` separately for solver time in milliseconds. It samples 240 changing poses per fixture after 20 warmup frames.
+Run `npm test` for the factory, travel, geometry, timing and save checks. Run `node tests/lantern/bend-cost.mjs` separately for solver time in milliseconds. This run sampled 240 changing poses per fixture after 20 warmup frames. The [current comparison](motion-cost.md) uses four measured repeats after one warmup route.
 
 For browser checks, serve the checkout on localhost and set `ISLAND_URL` to that origin. Use Python Playwright with Chromium or WebKit under `tests/lantern`.
 

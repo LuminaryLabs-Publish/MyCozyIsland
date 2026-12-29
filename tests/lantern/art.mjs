@@ -117,3 +117,8 @@ cull(()=>true,.34);assert.equal(clump.count,5)
 cull(()=>true);assert.equal(clump.count,12)
 assert.deepEqual(clump.instanceMatrix.array,original)
 console.log(views,'terrain views, stable buffers and reversible instance clipping passed')
+// Removing one offscreen entry must not upload the unaffected prefix.
+cull(x=>x!==9)
+assert.deepEqual(clump.instanceMatrix.updateRanges,[{start:9*16,count:2*16}])
+cull(()=>true)
+assert.deepEqual(clump.instanceMatrix.array,original)

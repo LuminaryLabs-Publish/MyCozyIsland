@@ -1,6 +1,6 @@
 """Alternate two builds through identical camera poses. This is a cost test.
 Use profile.py separately for real draw intervals without injected waits.
-SCENES=tour replays six seconds of walking, turning and zooming in isolation.
+SCENES="orbit zoom chart walk tour" also measures walking and combined input.
 """
 import json
 import os
@@ -76,35 +76,47 @@ def compare(browser, device):
         page.evaluate("document.querySelector('#start').click();advance(24,150)")
         for z in (1,7,2.6,.42):
             page.evaluate('takePose([-0.25,'+str(z)+'])')
-    tour=os.getenv('SCENES')=='tour'
-    n=86 if tour else 24
-    if tour:
-        for page in pages:page.keyboard.down('w')
-    for name in (('tour',) if tour else ('orbit','zoom','chart')):
+    scenes=os.getenv('SCENES','orbit zoom chart').split()
+    for name in scenes:
+        assert name in ('walk','orbit','zoom','chart','tour')
+        tour=name=='tour'
+        moving=tour or name=='walk'
+        n=86 if tour else 24
+        if moving:
+            key='w' if tour else 'd'
+            for page in pages:
+                page.evaluate('takePose([0,1])')
+                page.keyboard.down(key)
         rows=[[],[]]
         for i in range(n):
             phase=math.tau*i/n
             zoom=1 if name=='orbit' else 7 if name=='chart' else .42*(7/.42)**(.5-.5*math.cos(phase))
             angle=phase
+            if name=='walk':
+                angle=0
+                zoom=1
             if tour:
                 # Normal camera damping and moving actor shadows, with
                 # the same yaw rate and zoom sweep as the live profiler.
                 angle=1.9*i*.07
                 zoom=min(7,max(.42,.42*(7/.42)**(.5-.55*math.cos(phase))))
             for k in (i%2,1-i%2):
-                row=pages[k].evaluate('v=>takePose(v)',[angle,zoom,tour])
+                row=pages[k].evaluate('v=>takePose(v)',[angle,zoom,moving])
                 rows[k].append(row)
             assert rows[0][-1][2:7]==rows[1][-1][2:7],(name,i,rows[0][-1],rows[1][-1])
-            if tour:
+            if moving:
                 assert rows[0][-1][10:]==rows[1][-1][10:],(i,rows[0][-1],rows[1][-1])
             assert not errors,errors
-        if tour:
+        if moving:
             for page,frames in zip(pages,rows):
-                page.keyboard.up('w')
-                assert frames[-1][12]>10 and any(r[9]>0 for r in frames)
-                assert max(r[4] for r in frames)-min(r[4] for r in frames)>45
+                page.keyboard.up(key)
+                assert frames[-1][12]-frames[0][12]>(10 if tour else 1)
+                assert any(r[9]>0 for r in frames)
+                if tour:
+                    assert max(r[4] for r in frames)-min(r[4] for r in frames)>45
         def stats(data):
-            return dict(worldMedianMs=round(statistics.median(r[0] for r in data),2),
+            return dict(combinedMedianMs=round(statistics.median(r[0]+r[7]+(r[9] if moving else 0) for r in data),2),
+                        worldMedianMs=round(statistics.median(r[0] for r in data),2),
                         paperMedianMs=round(statistics.median(r[7] for r in data),2),
                         meanCalls=round(statistics.mean(r[8] for r in data),2),
                         meanTriangles=round(statistics.mean(r[1] for r in data)),samples=data)

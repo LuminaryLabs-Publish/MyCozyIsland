@@ -1,3 +1,4 @@
+import './segments.mjs'
 import {checkPalm,checkRoots} from './roots.mjs'
 import assert from 'node:assert/strict'
 import {verifyGlide} from './glide.mjs'

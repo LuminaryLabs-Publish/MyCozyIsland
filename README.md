@@ -32,6 +32,7 @@ The farmer can disappear briefly behind nearby leaves and walls. The roots stay 
 
 Run `npm test` with Node 22 or later. Tests use the same checked-in runtime as the browser. The game does not need an install or build to run.
 
+* [Movement, rotation and zoom measurements](production/motion-cost.md)
 * [Root bending and device measurements](production/roots.md), [WebGL vertex checks](tests/lantern/root-render.py) and [family profiles](src/lantern/factories/Model.nexus)
 * [Earlier measurements and device limitations](production/monarch-009.md), [adaptive camera checks](production/adaptive-camera.md), [previous camera pass](production/camera-pass.md) and [production spine](production/island-spine.jsonl)
 * [Adaptive leaning measurements](production/glide.md) and [crossing replay](tests/lantern/glide.py)

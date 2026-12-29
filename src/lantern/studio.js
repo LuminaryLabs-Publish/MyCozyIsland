@@ -57,6 +57,7 @@ const operations={
   },
   Performance:settings=>{
     check(ordered(settings.soundCacheMiB,2)&&ordered(settings.targets,2)&&ordered(settings.rings,3),'detail rings')
+    check(settings.petalPixels>0&&settings.petalPixels<=3,'petal projection')
     const small=settings.miniature
     check(small&&ordered([small.palms,settings.rings[0],small.garden,small.actor,small.landmark,small.grove,settings.rings[2]],7),'miniature distances')
     for(const key of ['desktop','touch']){

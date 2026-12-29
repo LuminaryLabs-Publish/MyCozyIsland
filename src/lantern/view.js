@@ -1,9 +1,10 @@
+import {plantDraws} from './plant-draw.js'
 import {chartLandmarks} from './chart.js'
 import {plantIsland} from './landscape.js'
 import {composeLens,smooth,clearGround} from './lens.js'
 import {sightlines} from './sightline.js'
 import {frameBudget,orbitPoint} from './cadence.js'
-import {instanceWindow,visibleSphere} from './visibility.js'
+import {instanceWindow,visibleSphere,splitWindow} from './visibility.js'
 import {feedback} from './feedback.js'
 import {makeActing} from './acting.js'
 import {printingPress,drawingMaterial} from './paper.js'
@@ -192,7 +193,15 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     const x=side*(5.27+.3*sin(i)),z=-.62+i*.8
     road.push({x,z,y:ground(x,z)+.015,v:i,scale:.97})
   }
-  const foliage=[...batch(scene,'grass',grass,false),...batch(scene,'flowers',flowers,false)]
+  const foliage=batch(scene,'grass',grass,false)
+  // These are the non-casting garden flowers. Choose a shared petal
+  // surface per planting only when even the widest petal is minified.
+  const gardenFlowers=batch(scene,'flowers',flowers,false).map(row=>{
+    const {m,total}=row,far=new T.InstancedMesh(geometryFor(m.geometry,'far'),m.material,total)
+    far.layers.mask=m.layers.mask;far.receiveShadow=m.receiveShadow
+    scene.add(far)
+    return splitWindow(row,far,.18,[geometryFor(m.geometry,true),far.geometry])
+  })
   const profile=createObjectFidelityProfile({id:'coastal-detail',forms:[
     {id:'full',qualities:['high'],metadata:{density:1,sky:1}},
     {id:'compact',qualities:['low'],metadata:{density:.34,sky:.54}}]})
@@ -281,6 +290,9 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   })
   const clearView=sightlines(scene,ink,occlusion,architecture)
   const groupChart=chartLandmarks(scene,assets,geometryFor)
+  const planted=drawingMaterial(ink,'canopy')
+  planted.defines.PLANTED=1
+  const garden=plantDraws(scene,[...roots,...border],planted)
   const walkingSun=walkingLight(renderer,farmer,sun,ink)
   const distantBody=geometryFor(assets.farmer[0],'far')
   const travelBody=geometryFor(assets.farmer[0],true)
@@ -562,6 +574,10 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       wild.clip(visible,camera.position,budget.compact,distanceToEye,renderStats.shadow,upright)
       const plantsNear=distanceToEye<book.performance.rings[2]
       for(const cull of plants)cull(visible,plantsNear?density:0)
+      const petalRange=small?.155*1.14*drawSize.height*camera.projectionMatrix.elements[5]/
+        (2*book.performance.petalPixels):Infinity
+      for(const cull of gardenFlowers)
+        cull(visible,camera.position,petalRange,Infinity,plantsNear?density:0,false,upright)
       for(const cull of stones)cull(visible)
     }
     // Test the live meshes after the camera, actor and instance windows settle.
@@ -592,10 +608,13 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     const still=!leaning&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003
     const merged=budget.compact&&distanceToEye>=100&&!renderStats.shadow&&!leaning&&!ink.bendCount.value
+    const groupPlants=distanceToEye>miniature.palms&&!renderStats.shadow
     if(merged)groupChart(true)
     try{
+      if(groupPlants)garden.begin(visible,ink)
       renderStats.retained=press.draw(scene,still?(reduced?30:.20):0,delta)
     }finally{
+      if(groupPlants)garden.end()
       if(merged)groupChart(false)
     }
     const {calls,triangles}=renderer.info.render

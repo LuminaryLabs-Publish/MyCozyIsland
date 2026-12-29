@@ -134,9 +134,21 @@ export function assemble(asset,eco=false){
     }else if(kind==='frond'||kind==='vein')g=frond(p,asset.family==='grass'||asset.family==='flowers',eco)
     else if(kind==='beam'){
       const diff=vec(w-x,h-y,d-z)
-      const steps=segments(y,h)
-      g=steps>1?new T.CylinderGeometry(1,1,1,eco?5:7,steps):
+      // Sample a thin stem densely inside its flexible span. Above
+      // the curve one section reaches the flower head. Keep the same
+      // five-sided contact ring for compact and distant flowers.
+      const stem=asset.family==='flowers'&&eco
+      const steps=stem?(far?1:5):segments(y,h)
+      g=steps>1||stem?new T.CylinderGeometry(1,1,1,eco?5:7,steps):
         form(miniature?'twig':far||rx<.015||eco&&rx<.04?'pin':'spar')
+      if(stem&&!far){
+        const top=Math.min(.95,(asset.root[0]+asset.root[1]-y)/(h-y))
+        const pos=g.attributes.position
+        for(let i=0;i<pos.count;i++){
+          const u=pos.getY(i)+.5
+          if(u>0&&u<1)pos.setY(i,u*top*steps/(steps-1)-.5)
+        }
+      }
       g.scale(rx,diff.length()+.015,rx)
       g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),diff.normalize()))
       g.translate((x+w)/2,(y+h)/2,(z+d)/2)

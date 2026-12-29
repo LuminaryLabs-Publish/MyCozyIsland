@@ -135,19 +135,19 @@ export function instanceWindow({m,total}){
   }
   m.frustumCulled=false
   return (visible,density=1)=>{
-    let end=0,dirty=false
+    let end=0,first=total,last=0
     const limit=Math.ceil(total*density)
     for(let i=0;i<limit;i++){
       const j=i*16
       if(!visible(source[j+12],source[j+13],source[j+14],radii[i]))continue
       if(order[end]!==i){
-        order[end]=i;dirty=true
+        order[end]=i;first=Math.min(first,end);last=end+1
         for(let k=0;k<16;k++)attr.array[end*16+k]=source[j+k]
       }
       end++
     }
     m.visible=end>0;m.count=end
-    if(dirty){attr.clearUpdateRanges();attr.addUpdateRange(0,end*16);attr.needsUpdate=true}
+    if(last>first){attr.clearUpdateRanges();attr.addUpdateRange(16*first,16*(last-first));attr.needsUpdate=true}
   }
 }
 

@@ -847,11 +847,25 @@ export function sculpt({family,variant:v,seed}){
     }
   }
   if(family==='flowers'){
-    circle(7,a=>leaf(0,0,0,a,.24+rand()*.185,.078,.17+rand()*.21,pick(greens)))
+    circle(7,a=>{
+      leaf(0,0,0,a,.24+rand()*.185,.078,.17+rand()*.21,pick(greens))
+      distant.push(pieces.at(-1))
+    })
     for(let i=-1;i<=1;i++){
       const y=.302+rand()*.21
       rod(0x497e32,[0,0,0],[i*.17,y,0],.014)
-      bloom(i*.17,y,0,i===0?.149:.106,[0xfb4129,0xfff4d5,0xffba19,0xff5943][v%4])
+      distant.push(pieces.at(-1))
+      const radius=i===0?.149:.106,color=[0xfb4129,0xfff4d5,0xffba19,0xff5943][v%4]
+      bloom(i*.17,y,0,radius,color)
+      // At a few pixels across the five petals can share their inner
+      // edges. Retain the rise, actual stem, scallops and yellow centre.
+      stamp(()=>{
+        const x=i*.17,h=y+.014
+        const point=(a,r,lift)=>[x+cos(a)*r*radius,h+lift*radius,sin(a)*r*radius]
+        circle(5,a=>panel(color,point(a-.2*PI,.74,-.12),point(a,1.08,.04),
+          point(a+.2*PI,.74,-.12),[x,h+.23*radius,0]))
+        ball(gold,x,y+.045,0,radius*.47,radius*.36,radius*.47)
+      })
     }
   }
   if(family==='shell'){

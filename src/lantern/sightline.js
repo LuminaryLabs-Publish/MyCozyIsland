@@ -1,7 +1,7 @@
 import {displace,section} from './roots.js'
 // A hinge is keyed by its planting, never by a slot in a culled instance
 // buffer. Test the upright mesh, so clearing the view cannot undo its own fix.
-import {Matrix4,Raycaster,Vector3} from './vendor/view.js'
+import {Matrix4,Vector3} from './vendor/view.js'
 
 export const maxHinges=16
 const probes=[
@@ -17,7 +17,7 @@ const probes=[
 ]
 const trees=new WeakMap()
 const a=new Vector3(),b=new Vector3(),c=new Vector3(),point=new Vector3()
-const ray=new Raycaster().ray
+const delta=new Vector3()
 // The solver owns a spatial ordering, independent of paint and draw order.
 // Partition on triangle centroids. A long wall can cross a cell even if
 // its centroid does not, so bounds still include all three corners.
@@ -100,10 +100,9 @@ function bounds(geometry){
 // the target sample, including for a tree just behind the gardener.
 // Explicitly handle a parallel ray lying on a box face (0 * Infinity).
 const reciprocal=new Vector3()
-let segmentLength
 function crosses({min,max}){
-  const o=ray.origin,r=reciprocal
-  let low=0,high=segmentLength
+  const o=origin,r=reciprocal
+  let low=0,high=1
   if(!r.x){if(o.x<min.x||o.x>max.x)return false}
   else{
     const a=(min.x-o.x)*r.x,b=(max.x-o.x)*r.x
@@ -144,10 +143,28 @@ function vertex(v,p,i){
   const j=i*3
   displace(v,turnX,turnZ,cosine,lever[j],lever[j+1],lever[j+2])
 }
-function intersects(node,p,index,limit){
+// Two-sided Möller-Trumbore on the finite camera-to-player segment.
+// Work with signed barycentric numerators. A hit at the subject itself
+// is excluded. No normalisation or world-space hit point is needed.
+export function occludes(o,d,a,b,c){
+  const ex=b.x-a.x,ey=b.y-a.y,ez=b.z-a.z
+  const fx=c.x-a.x,fy=c.y-a.y,fz=c.z-a.z
+  const px=d.y*fz-d.z*fy,py=d.z*fx-d.x*fz,pz=d.x*fy-d.y*fx
+  const det=ex*px+ey*py+ez*pz
+  if(!det)return false
+  const x=o.x-a.x,y=o.y-a.y,z=o.z-a.z
+  const u=x*px+y*py+z*pz
+  if(det>0?u<0||u>det:u>0||u<det)return false
+  const qx=y*ez-z*ey,qy=z*ex-x*ez,qz=x*ey-y*ex
+  const v=d.x*qx+d.y*qy+d.z*qz
+  if(det>0?v<0||u+v>det:v>0||u+v<det)return false
+  const t=fx*qx+fy*qy+fz*qz
+  return det>0?t>=0&&t<det:t<=0&&t>det
+}
+function intersects(node,p,index){
   const curved=lever&&node.live
   if(!crosses(curved?shifted(node):node.box))return false
-  if(node.left)return intersects(node.left,p,index,limit)||intersects(node.right,p,index,limit)
+  if(node.left)return intersects(node.left,p,index)||intersects(node.right,p,index)
   for(let i=node.start;i<node.end;i+=3){
     if(curved){
       vertex(a,p,index[i]);vertex(b,p,index[i+1]);vertex(c,p,index[i+2])
@@ -156,7 +173,7 @@ function intersects(node,p,index,limit){
       b.fromBufferAttribute(p,index[i+1])
       c.fromBufferAttribute(p,index[i+2])
     }
-    if(ray.intersectTriangle(a,b,c,false,point)&&point.distanceToSquared(ray.origin)<limit)return true
+    if(occludes(origin,delta,a,b,c))return true
   }
   return false
 }
@@ -185,17 +202,13 @@ function blocked(row,x,z,samples,eye,stop=Infinity){
       turnZ=-(m[2]*x+m[10]*z)*row.scale
       cosine=cos
     }
-    ray.origin.copy(origin)
     for(let i=0;i<samples.length;i++){
       if(mask&(1<<i))continue
       end.copy(samples[i]).applyMatrix4(toLocal)
-      const dir=ray.direction.subVectors(end,origin)
-      const limit=dir.lengthSq()
-      if(!limit)continue
-      segmentLength=Math.sqrt(limit)
-      dir.divideScalar(segmentLength)
+      const dir=delta.subVectors(end,origin)
+      if(!dir.x&&!dir.y&&!dir.z)continue
       reciprocal.set(dir.x?1/dir.x:0,dir.y?1/dir.y:0,dir.z?1/dir.z:0)
-      if(intersects(tree,geometry.attributes.position,tree.index,limit)){
+      if(intersects(tree,geometry.attributes.position,tree.index)){
         mask|=1<<i
         weight+=probes[i][2]
         if(weight>=stop)return weight

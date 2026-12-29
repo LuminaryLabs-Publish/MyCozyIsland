@@ -202,6 +202,20 @@ export function shore(scene,map,ink){
   // A patch keeps every sample along its perimeter, even at map scale.
   // This lets adjacent patches choose different detail without skirts or
   // cracks. Every level shares the original colours, normals and stroke UVs.
+  // Use Hilbert order to keep nearby tiles adjacent in each immutable index buffer. A view
+  // spanning several rows can then submit fewer short, disjoint ranges.
+  function order(x,y,span){
+    let d=0
+    for(let bit=span>>1;bit>0;bit>>=1){
+      const right=x&bit?1:0,up=y&bit?1:0
+      d+=bit*bit*((3*right)^up)
+      if(!up){
+        if(right){x=span-1-x;y=span-1-y}
+        const t=x;x=y;y=t
+      }
+    }
+    return d
+  }
   const patch=16,pieces=[],levels=[[],[],[],[],[],[]],boundary=new Uint8Array(q.count)
   function dryFace(list,a,b,c){
     if(q.getY(a)>=0||q.getY(b)>=0||q.getY(c)>=0)list.push(a,b,c)
@@ -292,14 +306,14 @@ export function shore(scene,map,ink){
       }
     }
     const run={start:first,count:list.length-first}
-    if(!run.count||level>=2)return run
+    if(!run.count||level>=3||stitched)return run
     // Fixed four-cell clusters. Use all the vertices for bounds including
-    // transition fans. Only the two walking meshes need sub-patch culling.
+    // transition fans. Include the surrounding banks on the walking lens.
     const bins=[]
     for(let i=first;i<list.length;i+=3){
       const v=Math.min(list[i],list[i+1],list[i+2])-start
       const col=Math.min(list[i]%stride,list[i+1]%stride,list[i+2]%stride)-start%stride
-      const bin=Math.floor(v/(4*stride))*4+Math.floor(col/4)
+      const bin=order(Math.floor(col/4),Math.floor(v/(4*stride)),4)
       const cluster=bins[bin]??=[]
       cluster.push(list[i],list[i+1],list[i+2])
     }
@@ -320,7 +334,11 @@ export function shore(scene,map,ink){
     }
     return run
   }
-  for(let j=0;j<steps;j+=patch)for(let i=0;i<steps;i+=patch){
+  const sequence=[],gridSpan=2**Math.ceil(Math.log2(steps/patch))
+  for(let j=0;j<steps;j+=patch)for(let i=0;i<steps;i+=patch)
+    sequence.push({i,j,key:order(i/patch,j/patch,gridSpan)})
+  sequence.sort((a,b)=>a.key-b.key)
+  for(const {i,j} of sequence){
     const a=j*stride+i,c=a+patch*(stride+1)
     const full=bake(a,0)
     if(!full.count)continue
@@ -359,7 +377,7 @@ export function shore(scene,map,ink){
   function include(level,groups,{start,count}){
     if(!count)return
     const last=groups[groups.length-1]
-    const gap=lastLevel===level?600:0
+    const gap=lastLevel===level?768:0
     lastLevel=level
     if(last&&last.start+last.count+gap>=start)last.count=start+count-last.start
     else{

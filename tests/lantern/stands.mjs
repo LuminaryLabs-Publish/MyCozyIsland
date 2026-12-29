@@ -218,3 +218,70 @@ console.log('Map landmarks preserved face count, motion, transform and visibilit
   }
   console.log('Reused camera planes matched fresh visibility through 360 poses')
 }
+
+// Draw batches must leave the solver's individual trees and harvest flags
+// intact, even if a quality switch happens mid-orbit or a palm is moved.
+{
+  const {plantDraws}=await import('../../src/lantern/plant-draw.js')
+  const garden=new T.Scene()
+  const plants=[]
+  for(const type of ['palm','coconuts'])for(let i=0;i<3;i++){
+    const m=mesh(type)
+    m.position.set(2*i,1,0)
+    m.scale.setScalar(1+i*.1)
+    m.rotation.y=.67*i
+    m.layers.set(1)
+    garden.add(m)
+    plants.push(m)
+  }
+  const batch=plantDraws(garden,plants,plants[0].material)
+  const [trees,fruit]=garden.children.filter(m=>m.isInstancedMesh)
+  const ink={bendCount:{value:0},bends:{value:new Float32Array([4,0,.13,.27])}}
+  const clip=()=>true
+  clip.boxAt=()=>1
+  plants[4].visible=false
+  batch.begin(clip,ink)
+  assert(trees.visible&&trees.count===3&&fruit.count===2)
+  assert.equal(trees.layers.mask,2)
+  assert(plants.every(m=>!m.visible))
+  const pose=new T.Matrix4()
+  fruit.getMatrixAt(1,pose)
+  assert.deepEqual(pose.elements,plants[5].matrix.elements.map(Math.fround))
+  const version=trees.instanceMatrix.version
+  batch.end()
+  assert(!fruit.visible&&!trees.visible&&!plants[4].visible&&plants[5].visible)
+  batch.begin(clip,ink)
+  assert.equal(trees.instanceMatrix.version,version,'uploaded unchanged trees')
+  batch.end()
+  ink.bendCount.value=1
+  batch.begin(clip,ink)
+  assert.equal(trees.count,2)
+  assert.equal(fruit.count,1)
+  assert(plants[2].visible&&plants[5].visible,'moving tree and fruit need the root shader')
+  batch.end()
+  ink.bendCount.value=0
+  plants[0].geometry=geometryFor(plants[0].geometry,'far')
+  plants[4].visible=true
+  plants[5].position.x+=.2
+  batch.begin(clip,ink)
+  assert(trees.geometry===plants[0].geometry&&trees.count===1)
+  assert(plants[1].visible&&plants[2].visible&&plants[5].visible)
+  assert.equal(fruit.count,2)
+  batch.end()
+  assert(plants.every(m=>m.visible))
+  clip.boxAt=()=>-1
+  batch.begin(clip,ink)
+  assert(!trees.visible&&!fruit.visible&&plants[5].visible)
+  batch.end()
+  assert(plants.every(m=>m.visible))
+  console.log('Garden batches preserve harvested fruit, changing detail, live transforms and clipping')
+}
+for(const flower of assets.flowers){
+  const far=geometryFor(flower,'far'),near=geometryFor(flower,true)
+  assert(far.index.count<near.index.count*.5)
+  assert.deepEqual(far.userData.root,flower.userData.root)
+  assert(far.attributes.stroke.array.every(Number.isFinite))
+  assert(far.attributes.normal.array.every(Number.isFinite))
+  assert.equal(far.boundingBox.min.y,near.boundingBox.min.y)
+  assert(Math.abs(far.boundingBox.max.y-near.boundingBox.max.y)<.02)
+}

@@ -79,10 +79,16 @@ vWet=vec3(modelMatrix[3].xz,length(position.xz));
 #endif
 #ifdef USE_INSTANCING
  vWet.xy=instanceMatrix[3].xz;
- vStroke.xy+=fract(instanceMatrix[3].xz*.715);
+ #ifndef PLANTED
+   vStroke.xy+=fract(instanceMatrix[3].xz*.715);
+ #endif
 #endif
 #ifndef STATIC_SHEET
+#ifdef PLANTED
+float phase=clock*1.6+instanceMatrix[3].x*1.92;
+#else
 float phase=clock*1.6+modelMatrix[3].x*1.92;
+#endif
 if(stroke.z==1.){
   float sway=smoothstep(2.,4.9,position.y);
   transformed.x+=.096*sin(phase+position.z*.84)*sway;

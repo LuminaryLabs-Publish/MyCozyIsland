@@ -54,7 +54,7 @@ with sync_playwright() as p:
   window.forceDepth=()=>renderer.shadowMap.needsUpdate=true
   window.waterOn=state=>{for(const obj of scene.children)if(obj.renderOrder===10)obj.visible=state}
   // Compile these variants only on the intercepted diagnostic page.
-  let stock,leaves
+  let stock,normalUpdate
   window.isolate=mode=>{
     const sea=scene.children.find(o=>o.renderOrder===10).material
     stock??=sea.fragmentShader
@@ -64,16 +64,12 @@ with sync_playwright() as p:
       if(stock===variant)throw Error('Sea shader did not match '+mode)
     }
     if(sea.fragmentShader!==variant){sea.fragmentShader=variant;sea.needsUpdate=true}
-    if(!leaves){
-      leaves=new Set()
-      scene.traverse(o=>{if(o.material?.defines?.LANDMARK)leaves.add(o.material)})
-      if(!leaves.size)throw Error('Missing landmark material')
-    }
-    for(const m of leaves){
-      if(mode==='no landmark lean')delete m.defines.LANDMARK
-      else m.defines.LANDMARK=1
-      m.needsUpdate=true
-    }
+    normalUpdate??=clearView.update
+    clearView.update=mode==='no vertex lean'?((...args)=>{
+      const result=normalUpdate(...args)
+      ink.bendCount.value=0
+      return result
+    }):normalUpdate
     // Compile and finish before counting any frames.
     probe(23)
   }
@@ -87,7 +83,7 @@ with sync_playwright() as p:
     isolate=os.getenv('ISLAND_ISOLATE')=='1'
     cases=['turn','sea hidden','force shadow','walk and turn']
     if isolate:
-        cases=['turn','no reflections','no foam','no landmark lean','restored']
+        cases=['turn','no reflections','no foam','no vertex lean','restored']
     for mode in cases:
         if isolate:
             page.evaluate('mode=>isolate(mode)',mode)

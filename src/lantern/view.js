@@ -1,5 +1,6 @@
 import {plantIsland} from './landscape.js'
-import {composeLens,smooth,sightPlane,paperHinge,clearGround} from './lens.js'
+import {composeLens,smooth,clearGround} from './lens.js'
+import {sightlines} from './sightline.js'
 import {frameBudget,orbitPoint} from './cadence.js'
 import {instanceWindow,visibleSphere} from './visibility.js'
 import {feedback} from './feedback.js'
@@ -80,8 +81,6 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(rig.fov,1,rig.near,rig.far)
   const {occlusion,architecture,reveal,illustration}=book
   const press=printingPress(renderer,camera,illustration)
-  ink.grassLean.value=occlusion.grass
-  ink.reaction.value.set(occlusion.lean,occlusion.clearance,occlusion.brush)
   ink.finish.value.set(illustration.wax,reveal.stroke,0)
   ink.ranges.value.set(...reveal.bands.slice(0,3))
   ink.wash.value.set(reveal.bands[3],reveal.bands[4],0)
@@ -124,8 +123,6 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const cabin=map.anchors.cottage,tower=map.anchors.tower
   const house=place('cottage',cabin.x,cabin.y,cabin.z)
   const windmill=map.landscape.sites.find(p=>p.kind==='mill')
-  const leanHouse=paperHinge(cabin,architecture.height,{...occlusion,...architecture})
-  const leanMill=paperHinge(windmill,8,occlusion),leanTower=paperHinge(tower,8.2,occlusion)
   const light=place('lighthouse',tower.x,tower.y,tower.z)
   shade(cabin.x,cabin.y,cabin.z,3.65,3);shade(tower.x,tower.y,tower.z,2.8,2.51)
   const pier=place('pier',9.25,.63,1.5)
@@ -234,15 +231,12 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const farmer=new T.Group(),body=place(game.actor.creatureId,0,0,0,0,1,0,farmer)
   const limbs=[-1,1].map(s=>[place('leg',s*.146,.421,0,0,1,0,farmer),place('arm',s*.329,.891,0,0,1,0,farmer)])
   const animate=makeActing({place,scene,farmer,body,limbs,vec,assets,cabin})
-  // Draw the figure first in the ordinary opaque pass. No overlay pass,
-  // depth bias, alpha test or screen-space hole is needed at the lean limit.
+  // The figure uses the same depth test as every other opaque mesh.
   const figure=drawingMaterial(ink,'closed')
-  Object.assign(figure,{stencilFunc:519,stencilZPass:7681}) // WebGL ALWAYS, REPLACE
-  farmer.renderOrder=-20
   farmer.traverse(m=>{if(m.isMesh)m.material=figure})
   farmer.name=game.actor.id;scene.add(farmer)
   // Bind animated props once, before the first detail switch. Keep the
-  // scene graph, action transforms, materials and stencil ownership intact.
+  // scene graph, action transforms and materials intact.
   const stamps=new Map(),smallParts=[]
   for(const type of ['step','gull','sign','sails','leg','arm','forearm']){
     for(const fine of assets[type])stamps.set(fine,{fine,coarse:geometryFor(fine,true),
@@ -252,6 +246,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     const variant=stamps.get(m.geometry)
     if(variant)smallParts.push({m,...variant})
   })
+  const clearView=sightlines(scene,ink,occlusion,architecture)
   const walkingSun=walkingLight(renderer,scene,farmer,sun,ink)
   const distantBody=geometryFor(assets.farmer[0],'far')
   const travelBody=geometryFor(assets.farmer[0],true)
@@ -265,7 +260,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     light.scale.set(1.26,.71,1);light.material.blending=T.AdditiveBlending
     return light
   })
-  const cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec()
+  const baseEye=vec(),cameraTarget=vec(),camPos=vec(),focus=vec(),eyeDirection=vec()
   const cameraState={angle:0,zoom:1,scale:1,quality:'auto',reduced:false}
   const renderStats={frames:0,ratio:0,target:budget.target}
   let priorAngle,priorZoom,priorX,priorZ,orbiting=false,zooming=false,pivotX=0,pivotZ=0
@@ -383,6 +378,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     // Integrate it with the same damping as the view, so switching framing
     // during a turn never cuts the boom across a chord of the orbit.
     const orbit=mode==='play'&&!castHold&&!lens.flight
+    camera.position.copy(baseEye)
     if(orbit&&orbiting&&a!==priorAngle){
       const c=cos(a-priorAngle),d=sin(a-priorAngle)
       orbitPoint(camera.position,pivotX,pivotZ,c,d)
@@ -410,7 +406,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     if(settled){camera.position.copy(camPos);focus.copy(cameraTarget)}
     // Clear hilltops on a descending approach, without lifting the subject.
     if(follow&&!settled)clearGround(camera.position,s,y,ground)
-    camera.lookAt(focus);active=true
+    baseEye.copy(camera.position);active=true
     const distanceToEye=camera.position.distanceTo(focus)
     const overview=smooth(30,100,distanceToEye)
     scene.fog.near=19+distanceToEye*.87
@@ -464,22 +460,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       m.geometry=budget.compact&&distanceToEye>range*(m.geometry===far?.89:1)?far:budget.compact?coarse:fine
     }
     ink.finish.value.z=overview
-    ink.player.value.copy(farmer.position)
-    ink.wash.value.z=menu||ending?0:1-overview
     renderStats.distance=distanceToEye
-    const sight=ink.sight.value,slope=ink.slope.value
-    sightPlane(camera.position,farmer.position,sight,slope)
-    const defend=!menu&&!ending&&overview<.2
-    const houseMoving=leanHouse(sight,slope,farmer.position,delta,defend,reduced,ink.house.value)
-    renderStats.houseLean=1-ink.house.value.y
-    const millMoving=leanMill(sight,slope,farmer.position,delta,defend,reduced,ink.mill.value)
-    const towerMoving=leanTower(sight,slope,farmer.position,delta,defend,reduced,ink.tower.value)
-    beacon.position.copy(ink.tower.value).multiplyScalar(6.65).add(light.position)
-    beam.position.copy(beacon.position)
-    crown.visible=beam.visible=beacon.visible=s.lit&&light.visible
-    crown.position.copy(beacon.position).addScaledVector(eyeDirection.subVectors(camera.position,beacon.position).normalize(),.86)
-    beam.rotation.y=1.29+.97*sin(t*.72)
-    beam.rotation.x=.11
     shadowTime+=Math.max(0,delta)
     const local=ink.localShade.value
     const changed=events.some(e=>e.type!=='discover')||mode!==shadowMode||s.revision!==shadowVersion
@@ -513,6 +494,9 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     }
     shadowMode=mode;wasWalking=walking;shadowVersion=s.revision
     renderStats.shadow=renderer.shadowMap.needsUpdate
+    const protect=follow&&!lens.flight&&overview<1
+    const aimAt=clearView.adjust(camera.position,focus,farmer.position,delta,protect,reduced,frustumDirty||changed)
+    camera.lookAt(aimAt)
     camera.updateMatrixWorld()
     if(!menu&&!ending&&!castHold&&zoom>3.6&&distanceToEye>29){
       const [x,y]=project(s,1.5)
@@ -520,7 +504,8 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     }else cameraState.pin=null
     ink.dusk.value=env.night.value
     const dragged=a!==priorAngle||zoom!==priorZoom||s.x!==priorX||s.z!==priorZ
-    if(renderStats.shadow||frustumDirty||!lastView.equals(camera.matrixWorld)){
+    const recull=renderStats.shadow||frustumDirty||!lastView.equals(camera.matrixWorld)
+    if(recull){
       lastView.copy(camera.matrixWorld)
       frustumDirty=renderStats.shadow
       const visible=visibleSphere(camera)
@@ -530,6 +515,17 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       for(const cull of plants)cull(visible,plantsNear?density:0)
       for(const cull of stones)cull(visible)
     }
+    // Test the live meshes after the camera, actor and instance windows settle.
+    const leaning=clearView.update(camera.position,farmer.position,delta,protect,
+      reduced,recull||changed)
+    renderStats.houseLean=1-ink.house.value.y
+    renderStats.blockers=ink.bendCount.value
+    beacon.position.copy(ink.tower.value).multiplyScalar(6.65).add(light.position)
+    beam.position.copy(beacon.position)
+    crown.visible=beam.visible=beacon.visible=s.lit&&light.visible
+    crown.position.copy(beacon.position).addScaledVector(eyeDirection.subVectors(camera.position,beacon.position).normalize(),.86)
+    beam.rotation.y=1.29+.97*sin(t*.72)
+    beam.rotation.x=.11
     // Include damping after the final wheel event. The lens can still be
     // moving for several presents after a pinch or a map button release.
     if(zoom!==priorZoom&&priorZoom!==undefined)zooming=true
@@ -538,7 +534,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     renderStats.motion=(walking?1:0)|(turning?2:0)|(zooming?4:0)
     if(zooming&&(settled||Math.abs(distanceToEye-camPos.distanceTo(cameraTarget))<.015))zooming=false
     priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
-    const still=!millMoving&&!towerMoving&&!houseMoving&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
+    const still=!leaning&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003
     renderStats.retained=press.draw(scene,still?(reduced?30:.20):0,delta)
     const {calls,triangles}=renderer.info.render

@@ -26,12 +26,15 @@ Tap the scene, choose **Skip flight** or press Enter to land immediately. Reduce
 
 Watch the float and reel in during the hatched interval. Missed casts cost nothing. Water and seeds are unlimited. Planted coconut palms regrow independently of wild palms. Saves use this browser's local storage under myCozyIsland.lantern.1. The paper update preserves lantern supper saves, planted crops, timers and earned decorations.
 
+The farmer can disappear briefly behind nearby leaves and walls. Scenery that blocks the camera leans aside, pauses when the view clears and eases upright. If a building still blocks the view at its tilt limit, the camera rises along the same orbit. Reduced motion applies the clearance immediately.
+
 ## Source and verification
 
 Run `npm test` with Node 22 or later. Tests use the same checked-in runtime as the browser. The game does not need an install or build to run.
 
 * [Current camera checks and remaining work](production/camera-pass.md) and [production spine](production/island-spine.jsonl)
-* [Earlier camera and surface tests](production/sightlines.md). Directional leaning and opaque player protection have replaced the earlier cutaway.
+* [Sightline solver](src/lantern/sightline.js) and [motion settings](src/lantern/factories/Occlusion.nexus). The [browser check](tests/lantern/sightline.py) compares the farmer alone, behind upright leaves and after the palm moves. It also checks cached depth, tilt timing and recovery on High and Eco.
+* [Earlier camera and surface tests](production/sightlines.md)
 * [Product plan](production/plan.md) and [factories](src/lantern/factories)
 * [Rules and engine services](src/lantern/game.js), [model operations](src/lantern/models.js), [browser presentation](src/lantern/view.js)
 * [NexusEngine branch 0.0.7](https://github.com/LuminaryLabs-Dev/NexusEngine/tree/ca2a2584b3d173b245a11101ecf7abd0c8fd968b) provides realtime, Sequence, ECS and service kits. Its package metadata identifies 0.0.5. Three.js 0.185.0 is the WebGL provider. Runtime licenses and font notices are in [vendor](src/lantern/vendor).

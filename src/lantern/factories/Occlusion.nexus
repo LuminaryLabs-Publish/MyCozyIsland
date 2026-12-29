@@ -11,11 +11,14 @@
         "settings": {
           "value": {
             "clearance": 1.12,
-            "treeDegrees": 35,
+            "treeDegrees": 42,
             "landmarkDegrees": 12,
             "brushDegrees": 25,
             "grassDegrees": 40,
-            "seconds": 0.14
+            "seconds": 0.20,
+            "hold": 0.10,
+            "release": 0.30,
+            "maxPitch": 76
           }
         }
       }

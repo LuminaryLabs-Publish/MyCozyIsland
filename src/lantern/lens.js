@@ -57,40 +57,6 @@ export function composeLens(profile,span){
     return {map,skip,flight,z}
   }
 }
-// Use the actual eye and the farmer, including shoulder offset and terrain
-// clearance. The first two components of sight point toward the lens in XZ.
-// slope stores the cosine, sine and tangent of that sightline's elevation.
-export function sightPlane(eye,pos,sight,slope){
-  const dx=eye.x-pos.x,dz=eye.z-pos.z,rise=eye.y-pos.y-1
-  const span=Math.max(.001,Math.hypot(dx,dz)),length=Math.hypot(span,rise)
-  sight.set(dx/span,dz/span,span)
-  slope.set(span/length,rise/length,rise/span)
-}
-
-// Resolve sideways in the camera plane. On axis, bend toward the eye
-// (away from the player) rather than choosing a side from floating point noise.
-export function paperHinge(anchor,high,profile){
-  const radius=profile.radius??1.8
-  return (sight,slope,pos,dt,enabled,still,out)=>{
-    const {x:u,y:v,z:len}=sight
-    const x=anchor.x-pos.x,z=anchor.z-pos.z
-    const along=x*u+z*v,side=x*v-z*u
-    const height=pos.y+1+slope.z*Math.max(0,along-radius*.65)-anchor.y
-    const blocked=enabled?smooth(0,.9,along)*(1-smooth(len,len+radius,along))*
-      (1-smooth(profile.clearance*.65,radius+profile.clearance,Math.abs(side)))*
-      smooth(-1,.3,height)*(1-smooth(high*.72,high+1,height)):0
-    const forward=.58*(1-smooth(.1,1.4,Math.abs(side)))
-    const bend=profile.landmark*blocked/Math.hypot(side,forward)
-    const k=still?1:1-Math.exp(-dt*profile.response)
-    const oldX=out.x,oldY=out.y,oldZ=out.z
-    out.x+=(bend*(v*side+u*forward)-out.x)*k
-    out.z+=(bend*(-u*side+v*forward)-out.z)*k
-    out.y=Math.sqrt(Math.max(0,1-out.x*out.x-out.z*out.z))
-    if(!blocked&&out.x*out.x+out.z*out.z<1e-6)out.set(0,1,0)
-    return Math.abs(out.x-oldX)+Math.abs(out.y-oldY)+Math.abs(out.z-oldZ)>.0002
-  }
-}
-
 export function clearGround(eye,s,y,ground){
   let correction=0
   for(let j=1;j<=6;j++){

@@ -14,6 +14,7 @@ with sync_playwright() as p:
     page.goto(url)
     samples = page.evaluate("""async () => {
       const T = await import('./src/lantern/vendor/view.js')
+      const {maxHinges}=await import('./src/lantern/sightline.js')
       const {printingPress,drawingMaterial,paperStock} = await import('./src/lantern/paper.js')
       const spec = await (await fetch('./src/lantern/factories/Illustration.nexus')).json()
       const w=320, h=224, shift=46, depth=5
@@ -75,8 +76,7 @@ with sync_playwright() as p:
       // differ from 1 by a few ulps, leaving speckles across the foreground.
       const vec=(...v)=>({value:new T.Vector3(...v)})
       const material=drawingMaterial({
-        wax:{value:paperStock()},sight:vec(0,1,depth),
-        slope:vec(1,0,0),player:vec(0,-1,0),reaction:vec(0,1.12,0),
+        wax:{value:paperStock()},bendCount:{value:0},bends:{value:new Float32Array(maxHinges*4)},
         wash:vec(60,120,1),ranges:vec(2,10,40),finish:vec(1,1,0),
         clock:{value:0},dusk:{value:0}
       },'occluder')

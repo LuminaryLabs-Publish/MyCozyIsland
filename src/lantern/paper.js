@@ -1,9 +1,9 @@
 // Marker and wax for the Nexus seaside provider. The red channel holds bands of
 // pigment, green holds broken pencil lines and blue holds fine stock texture.
+import {maxHinges} from './sightline.js'
 import * as T from './vendor/view.js'
 import {random} from './world.js'
 const {sin,cos,PI}=Math
-const keepFigure={stencilWrite:true,stencilRef:1,stencilFunc:517} // WebGL NOTEQUAL
 // Alpha is a periodic value-noise lattice for the ocean. Preserve RGB and
 // its random sequence. Match the old float hash around the near shoreline.
 function lattice(x,y){
@@ -54,7 +54,7 @@ export function markPart(g,part,asset,index){
   const c=cos(dir),s=sin(dir)
   const move=fac==='shrub'?14:fac==='butterfly'?15:
     fac==='banyan'||fac==='fan'?1:fac==='reeds'||fac==='blossom'?3:
-    fac==='mill'?16:fac==='sails'?17:fac==='stall'||fac==='umbrella'?18:fac==='palm'||fac==='coconuts'?1:fac==='gull'?2:fac==='grass'||fac==='flowers'?3:
+    fac==='mill'?16:fac==='sails'?17:fac==='stall'||fac==='umbrella'||fac==='sign'||fac==='crop'?18:fac==='palm'||fac==='coconuts'?1:fac==='gull'?2:fac==='grass'||fac==='flowers'?3:
     fac==='boat'&&kind==='quad'&&cy>1?4:fac==='cottage'?(part[14]??5):fac==='lighthouse'?13:fac==='cloud'?6:fac==='bed'&&asset.variant===3&&['stone','quad'].includes(kind)?7:0
   for(let i=0;i<p.count;i++){
     const x=p.getX(i)-cx,y=p.getY(i)-cy,z=p.getZ(i)-cz
@@ -83,59 +83,6 @@ vWet=vec3(modelMatrix[3].xz,length(position.xz));
 #endif
 #ifndef STATIC_SHEET
 float phase=clock*1.6+modelMatrix[3].x*1.92;
-// Displacements are presentation-only. The shadow, tap and collision worlds
-// keep their real footprints. Express the lens direction in each part's axes.
-#ifdef LANDMARK
-// Room (5), roof and walls (8–12), tower (13), mill and sails (16–17).
-if(stroke.z==5.||(stroke.z>=8.&&stroke.z<=13.)||stroke.z==16.||stroke.z==17.){
-  vec3 skew=stroke.z<=12.?house:stroke.z==13.?tower:mill;
-  vec3 p=mat3(modelMatrix)*position;
-  float height=p.y+(stroke.z==17.?4.71:0.);
-  vec3 delta=vec3(0.);
-  float sine=length(skew.xz);
-  if(sine>.0001){
-    vec2 axis=skew.xz/sine;
-    vec2 offset=p.xz+(stroke.z==17.?vec2(0.,2.13):vec2(0.));
-    float run=dot(offset,axis);
-    delta.xz=axis*(height*sine+run*(skew.y-1.));
-    delta.y=height*(skew.y-1.)-run*sine;
-  }
-  transformed+=delta*mat3(modelMatrix);
-}
-#endif
-#ifndef CANOPY
-if(wash.z>0.&&(stroke.z==1.||stroke.z==3.||stroke.z==18.||stroke.z==14.)){
-  mat4 frame=modelMatrix;
-  #ifdef USE_INSTANCING
-    frame=modelMatrix*instanceMatrix;
-  #endif
-  vec3 foot=frame[3].xyz-player;
-  vec2 right=vec2(sight.y,-sight.x);
-  float along=dot(foot.xz,sight.xy),side=dot(foot.xz,right);
-  float h=1.+slope.z*along-foot.y;
-  float scale2=max(.001,dot(frame[0].xyz,frame[0].xyz));
-  bool brush=stroke.z==3.||stroke.z==14.;
-  float high=sqrt(scale2)*(brush?(stroke.z==3.?.75:1.35):(stroke.z==18.?3.:4.6));
-  float limit=stroke.z==3.?grassLean:brush?reaction.z:reaction.x*(stroke.z==18.?.45:1.);
-  float radius=brush?.55:stroke.z==18.?1.35:2.25;
-  float k=wash.z*smoothstep(0.,brush?.42:1.,along)*(1.-smoothstep(sight.z,sight.z+radius,along));
-  k*=1.-smoothstep(reaction.y*.55,radius+reaction.y,abs(side));
-  k*=smoothstep(-.8,.35,h)*(1.-smoothstep(.8*high,high+1.,h));
-  if(k>0.){
-    // Continuous on-axis direction, matching paperHinge. Rotate the whole
-    // instance about its planted root, including fruit and leaf tips.
-    float forward=.58*(1.-smoothstep(.1,1.4,abs(side)));
-    vec2 bend=(right*side+sight.xy*forward)*(limit*k*inversesqrt(side*side+forward*forward));
-    vec3 p=mat3(frame)*position;
-    float cosine=sqrt(max(0.,1.-dot(bend,bend)));
-    float run=dot(p.xz,bend);
-    vec3 delta;
-    delta.xz=bend*(p.y-run/(1.+cosine));
-    delta.y=(cosine-1.)*p.y-run;
-    transformed+=(delta*mat3(frame))/scale2;
-  }
-}
-#endif
 if(stroke.z==1.){
   float sway=smoothstep(2.,4.9,position.y);
   transformed.x+=.096*sin(phase+position.z*.84)*sway;
@@ -149,6 +96,33 @@ if(stroke.z==1.){
 }else if(stroke.z==4.){
   transformed.z+=.10*sin(position.y*2.+phase)*smoothstep(.0,.25,abs(position.z));
 }
+// Only verified blockers have a hinge. Match the fixed world root even
+// after a batch is compacted or switches detail. Every leaf and coconut
+// uses the same rotation. Sails share the mill pivot while still spinning.
+#ifndef CANOPY
+if(bendCount>0&&(stroke.z==1.||stroke.z==3.||stroke.z==5.||
+    (stroke.z>=8.&&stroke.z<=14.)||(stroke.z>=16.&&stroke.z<=18.))){
+  mat4 frame=modelMatrix;
+  #ifdef USE_INSTANCING
+    frame=modelMatrix*instanceMatrix;
+  #endif
+  vec3 mount=stroke.z==17.?vec3(0.,4.71,2.13):vec3(0.);
+  vec2 root=frame[3].xz-mount.xz;
+  for(int i=0;i<bendCount;i++){
+    vec2 offset=bends[i].xy-root;
+    if(dot(offset,offset)>.000001)continue;
+    vec2 bend=bends[i].zw;
+    vec3 p=mat3(frame)*transformed+mount;
+    float cosine=sqrt(max(0.,1.-dot(bend,bend)));
+    float run=dot(p.xz,bend);
+    vec3 delta;
+    delta.xz=bend*(p.y-run/(1.+cosine));
+    delta.y=(cosine-1.)*p.y-run;
+    transformed+=(delta*mat3(frame))/max(.000001,dot(frame[0].xyz,frame[0].xyz));
+    break;
+  }
+}
+#endif
 #endif`
 // Conversion stays local to this page. Use the exact transfer at the
 // toe and for High. A fit in successive square roots avoids six component
@@ -244,12 +218,9 @@ export function drawingMaterial(controls,kind='solid'){
   if(kind==='terrain'||kind==='closed')m.defines={...m.defines,STATIC_SHEET:1}
   if(kind==='canopy')m.defines={...m.defines,CANOPY:1}
   if(kind==='occluder')m.defines={...m.defines,LANDMARK:1}
-  // Protect only samples already covered by the opaque character. Normal
-  // depth still resolves the ground, self-occlusion and the paper grain.
-  if(kind!=='terrain')Object.assign(m,keepFigure)
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,controls)
-    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet,vActor; uniform mat4 actorLight; uniform float clock,grassLean; uniform vec3 house,player,sight,slope,reaction,wash,mill,tower;\n'+
+    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet,vActor; uniform mat4 actorLight; uniform float clock; uniform int bendCount; uniform vec4 bends['+maxHinges+'];\n'+
       shader.vertexShader.replace('#include <begin_vertex>',deform)
         .replace('#include <shadowmap_vertex>',`#include <shadowmap_vertex>
           #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -264,11 +235,9 @@ export function drawingMaterial(controls,kind='solid'){
 // Resolve silhouettes from depth discontinuities, not triangle edges. The width
 // tracks CSS pixels and weakens toward the horizon. The final wash follows the scene.
 export function printingPress(renderer,camera,illustration){
-  // Packed DEPTH24_STENCIL8 keeps the depth sample used by the paper pass.
+  // All opaque surfaces share ordinary depth, including the farmer.
   const depthTexture=new T.DepthTexture(1,1)
-  depthTexture.type=1020 // UnsignedInt248Type
-  depthTexture.format=1027 // DepthStencilFormat
-  const target=new T.WebGLRenderTarget(1,1,{depthTexture,stencilBuffer:true})
+  const target=new T.WebGLRenderTarget(1,1,{depthTexture})
   const print=new T.Scene(),orthographic=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const uniform={
     broadOnly:{value:false},aa:{value:new T.Vector3()},lineWeight:{value:illustration.line},paperWeight:{value:illustration.paper},
@@ -380,7 +349,6 @@ export function printingPress(renderer,camera,illustration){
           gl_FragDepth=texture2D(inkDepth,v).x;
         }`
     }))
-    Object.assign(replay.material,keepFigure)
     replay.frustumCulled=false
     replay.renderOrder=-10
     replay.visible=false

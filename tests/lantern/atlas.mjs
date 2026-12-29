@@ -3,8 +3,10 @@ import {docs} from './survey.mjs'
 import {createGame,load,key,persist,fresh} from '../../src/lantern/game.js'
 import {atelier} from '../../src/lantern/models.js'
 import {direction,names,studio} from '../../src/lantern/studio.js'
-import {composeLens,paperHinge,sightPlane} from '../../src/lantern/lens.js'
-import {Vector3,PerspectiveCamera} from '../../src/lantern/vendor/view.js'
+import {sightlines,settle} from '../../src/lantern/sightline.js'
+import {library} from '../../src/lantern/geometry.js'
+import {composeLens} from '../../src/lantern/lens.js'
+import {Vector3,PerspectiveCamera,BoxGeometry,mergeGeometries} from '../../src/lantern/vendor/view.js'
 import {walkable,ground} from '../../src/lantern/world.js'
 const {engine,map}=await createGame(docs.Atoll,{models:[...atelier,...direction],docs})
 const config=await studio(engine,docs)
@@ -72,38 +74,82 @@ for(let i=0;i<270;i++){
  before=z
 }
 assert.equal(cs.intro,false);assert.equal(before,1)
-// The cottage stays upright behind the player and leans as a single
-// piece even when the line of sight passes exactly through its centre.
-const sight=new Vector3(),slope=new Vector3(),origin=new Vector3(),skew=new Vector3(0,1,0)
-const cottage=paperHinge({x:0,y:0,z:3.5},config.architecture.height,{...config.occlusion,...config.architecture})
-sightPlane({x:0,y:7,z:9},origin,sight,slope)
-cottage(sight,slope,origin,.016,true,false,skew)
-assert(skew.z>0&&skew.z<config.architecture.landmark)
-cottage(sight,slope,origin,.016,true,true,skew)
-assert(Math.abs(skew.z-config.architecture.landmark)<1e-6)
-sightPlane({x:0,y:7,z:-9},origin,sight,slope)
-cottage(sight,slope,origin,.016,true,true,skew)
-assert.deepEqual(skew,new Vector3(0,1,0))
-const tilt=paperHinge({x:0,z:4,y:0},8,config.occlusion)
-function lean(x,z,snap=true){
- sightPlane({x,y:9,z},origin,sight,slope)
- tilt(sight,slope,origin,.016,true,snap,skew)
- assert(Math.abs(skew.length()-1)<1e-6&&skew.y>=Math.cos(config.occlusion.landmarkDegrees*Math.PI/180)-1e-6)
- return skew.clone()
+// Use real factory triangles rather than testing an assumed obstacle radius.
+const {mesh,ink}=await library(engine,docs.Model)
+const actor=new Vector3(),aim=new Vector3(0,1,0)
+function fixture(kind,z){
+  const m=mesh(kind)
+  m.position.z=z
+  const solver=sightlines({children:[m]},ink,config.occlusion,config.architecture)
+  function frame(x,y,z,dt=1/60,reduced=false,enabled=true){
+    const camera=new Vector3(x,y,z)
+    const focus=solver.adjust(camera,aim,actor,dt,enabled,reduced,false)
+    solver.update(camera,actor,dt,enabled,reduced,false)
+    const bend=ink.bendCount.value?Math.hypot(...ink.bends.value.slice(2,4)):0
+    assert(Number.isFinite(bend))
+    assert(Math.abs(camera.distanceTo(focus)-Math.hypot(x,y-1,z))<1e-6)
+    assert(Math.abs(aim.y-1)<1e-6)
+    return bend
+  }
+  return {m,frame,solver}
 }
-for(let i=0;i<90;i++)lean(Math.sin(i/9),10,false)
-assert(skew.y<.99999)
-assert(lean(0,10).z>0)
-const left=lean(-1,10),right=lean(1,10)
-assert(left.x>0&&right.x<0&&Math.abs(left.x+right.x)<1e-6)
-assert(lean(-.001,10).distanceTo(lean(.001,10))<.001)
-assert.deepEqual(lean(2,-6),new Vector3(0,1,0))
-assert.deepEqual(lean(0,1),new Vector3(0,1,0))
+const cabin=fixture('cottage',3.55)
+assert.equal(cabin.frame(0,7,-9),0)
+const initial=cabin.frame(0,7,9)
+assert(initial>0&&initial<config.architecture.landmark*.05)
+const full=cabin.frame(0,7,9,.016,true)
+assert(full>initial&&full<=config.architecture.landmark+.00001)
+assert(ink.house.value.z>0&&Math.abs(ink.house.value.length()-1)<1e-6)
+assert(cabin.solver.pitch.x>0)
+assert.equal(cabin.frame(0,7,-9,.016,true),0)
+assert.equal(cabin.solver.pitch.x,0)
+const tower=fixture('lighthouse',4)
+const previousUp=new Vector3(0,1,0)
 for(let i=0;i<720;i++){
- const a=i*Math.PI/360
- lean(10*Math.sin(a),10*Math.cos(a))
+  const a=i*Math.PI/360,dt=1/60
+  const k=tower.frame(10*Math.sin(a),9,10*Math.cos(a),dt)
+  assert(k<=config.occlusion.landmark+.0001)
+  assert(Math.abs(ink.tower.value.length()-1)<1e-6)
+  assert(previousUp.distanceTo(ink.tower.value)<.04)
+  previousUp.copy(ink.tower.value)
 }
-console.log(views,'map orbits, opening descent, cottage and rigid tower recovery passed')
+assert.equal(tower.frame(0,9,1,.016,true),0)
+assert.equal(tower.frame(0,9,-10,.016,true),0)
+const palm=fixture('palm',2.6)
+assert.equal(palm.frame(0,6,-9),0)
+let bend=palm.frame(0,6,9)
+assert(bend>0&&bend<.025)
+for(let i=0;i<45;i++){
+  const next=palm.frame(0,6,9)
+  assert(next>=bend-1e-6&&next-bend<.08)
+  bend=next
+}
+assert(bend>.05&&bend<=config.occlusion.lean+.0001)
+assert.equal(palm.solver.pitch.x,0)
+// Crossing the centre line must not flip a settled object in one frame.
+const prior=ink.bends.value.slice(2,4)
+for(const dx of [-.001,.001,-.001,.001]){
+  palm.frame(dx,6,9)
+  assert(Math.hypot(ink.bends.value[2]-prior[0],ink.bends.value[3]-prior[1])<.001)
+}
+const held=palm.frame(0,6,-9)
+assert(held>=bend*.99)
+for(let i=0;i<120;i++)bend=palm.frame(0,6,-9)
+assert.equal(bend,0)
+assert.equal(palm.frame(0,6,9,.1,true,false),0)
+assert.deepEqual(palm.m.position,new Vector3(0,0,2.6))
+// A hollow view through two parts of a single model has bounds on the
+// sightline but contains no blocking triangle. Neither part should move.
+const gap=fixture('palm',2.6)
+gap.m.geometry=mergeGeometries([-2,2].map(x=>new BoxGeometry(.32,5,.25).translate(x,2.5,0)))
+gap.m.geometry.computeBoundingBox()
+assert.equal(gap.frame(0,6,9),0)
+for(const step of [1/30,1/60,1/120]){
+  const row={x:0,z:0,tx:.35,tz:0,vx:0,vz:0}
+  for(let t=0;t<Math.round(.2/step);t++)settle(row,step,.2,false)
+  assert(Math.abs(row.x-.35*(1-3*Math.exp(-2)))<1e-6)
+}
+console.log(views,'map orbits, opening descent, mesh gaps, depth limits, damped recovery and 720 tower angles passed')
 
 const legacy=fresh(map)
 delete legacy.sketches

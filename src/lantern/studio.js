@@ -40,11 +40,11 @@ const operations={
     return {...settings,landmark:Math.sin(angle*Math.PI/180)}
   },
   Occlusion:settings=>{
-    const {clearance,treeDegrees,landmarkDegrees,brushDegrees,grassDegrees,seconds}=settings
-    check(clearance>.5&&seconds>0&&[treeDegrees,landmarkDegrees,brushDegrees,grassDegrees].every(
+    const {clearance,treeDegrees,landmarkDegrees,brushDegrees,grassDegrees,seconds,release,hold}=settings
+    check(settings.maxPitch>50&&settings.maxPitch<85&&clearance>.5&&seconds>0&&hold>=0&&release>=seconds&&[treeDegrees,landmarkDegrees,brushDegrees,grassDegrees].every(
       angle=>Number.isFinite(angle)&&angle>0&&angle<=45),'visibility')
     const sine=degrees=>Math.sin(degrees*Math.PI/180)
-    return {...settings,grass:sine(grassDegrees),lean:sine(treeDegrees),landmark:sine(landmarkDegrees),brush:sine(brushDegrees),response:1/seconds}
+    return {...settings,grass:sine(grassDegrees),lean:sine(treeDegrees),landmark:sine(landmarkDegrees),brush:sine(brushDegrees)}
   },
   Illustration:settings=>{
     check(settings.ecoInkSoftening>=0&&settings.ecoInkSoftening<=.5&&settings.wax>0&&settings.line>0&&settings.paper>0&&ordered(settings.paperMetres,2),'pigment')

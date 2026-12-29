@@ -155,3 +155,35 @@ assert(removed>2000)
 assert.equal(chartDraw(highEye,true,true).length,0)
 assert.deepEqual(treePositions(),trees)
 console.log('Chart removes',removed,'downward faces and restores complete casters')
+
+// Fixed map props share calls only while all of their live poses match.
+const {chartLandmarks}=await import('../../src/lantern/chart.js')
+const yard=new T.Scene()
+const sites=['stall','sign','sign','mill','umbrella','sails'].map((type,i)=>{
+  const m=mesh(type)
+  m.position.set(3*i,2,-i)
+  m.rotation.y=.7*i
+  yard.add(m)
+  return m
+})
+const groupChart=chartLandmarks(yard,assets,geometryFor)
+const batches=yard.children.filter(m=>m.name==='Map landmarks')
+assert.equal(batches.length,1)
+for(const m of sites)m.geometry=geometryFor(m.geometry,'far')
+const stamp=batches[0]
+const expected=sites.slice(0,-1).reduce((n,m)=>n+m.geometry.index.count,0)
+assert.equal(stamp.geometry.index.count,expected)
+groupChart(true)
+assert(stamp.visible&&sites.at(-1).visible)
+assert(sites.slice(0,-1).every(m=>!m.visible))
+groupChart(false)
+assert(!stamp.visible&&sites.every(m=>m.visible))
+sites[2].position.z+=1
+groupChart(true)
+assert(!stamp.visible&&sites.every(m=>m.visible))
+sites[2].position.z-=1
+sites[0].visible=false
+groupChart(true)
+groupChart(false)
+assert(!stamp.visible&&!sites[0].visible&&sites[1].visible)
+console.log('Map landmarks preserved face count, motion, transform and visibility fallbacks')

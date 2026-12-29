@@ -102,3 +102,17 @@ for(let n=0;n<1600;n++){
 }
 console.log('Terrain occlusion survey at 48 samples',{total,under,worst,hit})
 assert.equal(under,0)
+
+// The bounded terrain path must produce exactly the full six-probe lift
+// at the ridge, on a steep descent and at both ends of the zoom range.
+for(const y of [0,1,7])for(const height of [2,8,17,40,86,145,285]){
+  for(let i=0;i<48;i++){
+    const s={x:7+Math.sin(i)*9,z:-31+Math.cos(i)*8}
+    const eye={x:s.x+14*Math.sin(i*1.7),y:height,z:s.z+14*Math.cos(i*1.7)}
+    const full={...eye}
+    clearGround(eye,s,y,ground)
+    clearGround(full,s,y,(x,z)=>ground(x,z))
+    assert.equal(eye.y,full.y)
+  }
+}
+console.log('1,008 bounded zoom paths matched the full terrain survey')

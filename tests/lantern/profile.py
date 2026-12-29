@@ -26,6 +26,11 @@ with sync_playwright() as p:
             original=response.text()
             hook="  const cs=view.cameraState"
             assert original.count(hook)==1
+            # Measure simulation, input, HUD, audio and scheduling separately
+            # from the actual scene submission. Never stall the GPU here.
+            entry='function loop(ms){'
+            assert original.count(entry)==1
+            original=original.replace(entry,entry+'window.frameStart=performance.now();')
             route.fulfill(response=response,body=original.replace(hook,hook+"""
   const submit=view.draw
   window.sampleLog=[]
@@ -58,7 +63,7 @@ with sync_playwright() as p:
         waiting.delete(key)
       }
     }
-    if(!window.warming)window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,mode:args[1],clock:state.time,distance:state.steps,yaw:cs.angle,eye:view.renderStats.distance,zoom:cs.zoom})
+    if(!window.warming)window.sampleLog.push({...view.renderStats,at,submitMs:elapsed,beforeDraw:at-(window.frameStart??at),mode:args[1],clock:state.time,distance:state.steps,yaw:cs.angle,eye:view.renderStats.distance,zoom:cs.zoom})
     if(window.drive==='walk'){
       const left=(state.time-window.routeTime)%2.4>=1.2
       held.delete(left?'KeyD':'KeyA');held.delete(left?'d':'a');held.add(left?'KeyA':'KeyD');held.add(left?'a':'d')
@@ -102,6 +107,17 @@ with sync_playwright() as p:
             page.evaluate('sampleLog.length=0')
             page.wait_for_timeout(duration*1000)
             page.wait_for_function("sampleLog.length>=6",polling=400,timeout=60000)
+            # A slow machine can skip both zoom endpoints in one cycle.
+            # Extend only until the actual route is covered. Preserve every
+            # interval, including the original stall, in the reported times.
+            if scenario in ('zoom','tour'):
+                page.wait_for_function("""() => {
+                    const log=window.sampleLog
+                    if(!log.some(r=>r.zoom<.8)||!log.some(r=>r.zoom>6.3))return false
+                    let near=Infinity,far=0
+                    for(const r of log){near=Math.min(near,r.eye);far=Math.max(far,r.eye)}
+                    return far-near>45
+                }""",polling=250,timeout=60000)
             samples=page.evaluate("sampleLog.slice()")
             page.evaluate("window.drive=''")
             for k in 'adwq':page.keyboard.up(k)
@@ -132,6 +148,9 @@ with sync_playwright() as p:
                 eyeRange=[round(min(eyes),2),round(max(eyes),2)],zoomRange=[round(min(scales),3),round(max(scales),3)],n=len(times),seconds=round(sum(times)/1000,2),fps=round(1000/statistics.mean(times),2),
                 median=round(statistics.median(times),2),p95=round(p95,2),p99=round(p99,2),over1_5Periods=over,firstSubmit=response,submitMs=avg('submitMs'),
                 metres=round(travelled,2),yaw=round(turn,2),shadowPct=round(100*avg('shadow')),triangles=avg('triangles'),calls=avg('calls'),last=[end['width'],end['height'],end['detail']],
-                target=end.get('target'),retained=round(sum(bool(r.get('retained')) for r in samples)/len(samples),3),world=[end.get('worldWidth'),end.get('worldHeight')],textures=end['textures'],geometries=end['geometries'])),flush=True)
+                target=target,beforeDrawMs=avg('beforeDraw'),actorShadowPct=round(100*avg('actorShadow')),
+                maxMs=round(max(times),2),overTwoPeriods=sum(ms>2000/target for ms in times),
+                worldResizes=sum((a['worldWidth'],a['worldHeight'])!=(b['worldWidth'],b['worldHeight']) for a,b in zip(samples,samples[1:])),
+                retained=round(sum(bool(r.get('retained')) for r in samples)/len(samples),3),world=[end.get('worldWidth'),end.get('worldHeight')],textures=end['textures'],geometries=end['geometries'])),flush=True)
         page.close()
     browser.close()

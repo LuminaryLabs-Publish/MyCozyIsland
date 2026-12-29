@@ -1,3 +1,4 @@
+import {chartLandmarks} from './chart.js'
 import {plantIsland} from './landscape.js'
 import {composeLens,smooth,clearGround} from './lens.js'
 import {sightlines} from './sightline.js'
@@ -264,6 +265,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     if(variant)smallParts.push({m,...variant})
   })
   const clearView=sightlines(scene,ink,occlusion,architecture)
+  const groupChart=chartLandmarks(scene,assets,geometryFor)
   const walkingSun=walkingLight(renderer,scene,farmer,sun,ink)
   const distantBody=geometryFor(assets.farmer[0],'far')
   const travelBody=geometryFor(assets.farmer[0],true)
@@ -557,7 +559,13 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     priorAngle=a;priorZoom=zoom;priorX=s.x;priorZ=s.z
     const still=!leaning&&!lens.flight&&budget.scale<=.60&&mode==='play'&&settled&&!walking&&!dragged&&
       !s.cast&&!castHold&&!dirty&&soak>=1.18&&Math.abs(env.night.value-aim)<.003
-    renderStats.retained=press.draw(scene,still?(reduced?30:.20):0,delta)
+    const merged=budget.compact&&distanceToEye>=100&&!renderStats.shadow&&!leaning&&!ink.bendCount.value
+    if(merged)groupChart(true)
+    try{
+      renderStats.retained=press.draw(scene,still?(reduced?30:.20):0,delta)
+    }finally{
+      if(merged)groupChart(false)
+    }
     const {calls,triangles}=renderer.info.render
     const {textures,geometries}=renderer.info.memory
     Object.assign(renderStats,{calls,triangles,textures,geometries})

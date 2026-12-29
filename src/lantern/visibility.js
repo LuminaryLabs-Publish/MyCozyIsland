@@ -76,16 +76,28 @@ export function terrainWindow(geometry){
     }
     const r=.5*Math.hypot(x1-x0,y1-y0,z1-z0)+.001
     index.array.set(list,offset)
-    cells.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r,start:offset,end:offset+list.length})
+    cells.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hy:(y1-y0)/2,hz:(z1-z0)/2,r,start:offset,end:offset+list.length})
     offset+=list.length
   }
   index.needsUpdate=true
   const runs=geometry.groups
   const pool=[]
+  // The long zoom often contains the entire approach mesh. One test
+  // can then replace hundreds of per-tile tests and a range rebuild.
+  geometry.computeBoundingBox()
+  const {min,max}=geometry.boundingBox
+  const whole={x:(max.x+min.x)*.5,y:(max.y+min.y)*.5,z:(max.z+min.z)*.5,
+    hx:(max.x-min.x)*.5,hy:(max.y-min.y)*.5,hz:(max.z-min.z)*.5}
+  const full={start:0,count:index.count,materialIndex:0}
   return visible=>{
+    if(visible.box&&visible.box(whole)>0){
+      runs.length=1
+      runs[0]=full
+      return
+    }
     let n=0,last=null
     for(const c of cells){
-      if(!visible(c.x,c.y,c.z,c.r))continue
+      if(!visible(c.x,c.y,c.z,c.r)||visible.box&&visible.box(c)<0)continue
       // A short bridge over a few clipped shore faces costs less than
       // breaking the strip into two draws. No geometry changes ownership.
       if(!last||c.start-last.start-last.count>288){
@@ -140,17 +152,39 @@ export function splitWindow({m,total},remote,pad=0,variants=[]){
   // The neutral bound must enclose all detail levels. A crown's
   // silhouette can be slightly wider in its simplified mesh.
   let radius=m.geometry.boundingSphere.radius
-  for(const g of new Set(variants)){
+  const shapes=new Set([m.geometry,...variants])
+  for(const g of shapes){
     const p=g.attributes.position
     for(let i=0;i<p.count;i++){
       const r=Math.hypot(p.getX(i)-center.x,p.getY(i)-center.y,p.getZ(i)-center.z)
       radius=Math.max(radius,r)
     }
   }
+  // A wide sphere reaches well past a slim tree or a low boulder.
+  // Cache the exact upright extents of each rotated planting across LODs.
+  // The wind margin covers the local x and y displacements before yaw.
+  const boxes=[]
   for(let i=0;i<total;i++){
     const j=i*16,k=i*4
     for(let t=0;t<3;t++)centers[k+t]=source[j+12+t]+source[j+t]*center.x+source[j+t+4]*center.y+source[j+t+8]*center.z
-    centers[k+3]=(radius+.18)*Math.hypot(source[j],source[j+1],source[j+2])+pad
+    const scale=Math.hypot(source[j],source[j+1],source[j+2])
+    centers[k+3]=(radius+.18)*scale+pad
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity
+    for(const shape of shapes){
+      const p=shape.attributes.position
+      for(let v=0;v<p.count;v++){
+        const a=p.getX(v),b=p.getY(v),c=p.getZ(v)
+        const x=source[j]*a+source[j+4]*b+source[j+8]*c
+        const y=source[j+1]*a+source[j+5]*b+source[j+9]*c
+        const z=source[j+2]*a+source[j+6]*b+source[j+10]*c
+        x0=Math.min(x,x0);x1=Math.max(x,x1)
+        y0=Math.min(y,y0);y1=Math.max(y,y1)
+        z0=Math.min(z,z0);z1=Math.max(z,z1)
+      }
+    }
+    const margin=.14*scale
+    boxes.push({x:source[j+12]+(x0+x1)*.5,y:source[j+13]+(y0+y1)*.5,z:source[j+14]+(z0+z1)*.5,
+      hx:(x1-x0)*.5+margin,hy:(y1-y0)*.5+margin,hz:(z1-z0)*.5+margin})
   }
   function stream(mesh){
     mesh.frustumCulled=false
@@ -186,6 +220,7 @@ export function splitWindow({m,total},remote,pad=0,variants=[]){
       // pose. Restore the tilt margin through the entire damped return.
       // Keep distance-based LOD thresholds independent of that margin.
       if(!all&&!visible(x,y,z,upright?r-pad:r))continue
+      if(!all&&upright&&visible.box&&visible.box(boxes[i])<0)continue
       const square=(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2
       if(square>(limit+r)**2)continue
       const cut=ring*(far[i]?.94:1.06)+r

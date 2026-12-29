@@ -1,3 +1,4 @@
+import {ground as islandGround,surfaceCeiling} from './terrain.js'
 export const clamp=x=>Math.min(1,Math.max(0,x))
 export function smooth(a,b,x){
   const t=clamp((x-a)/(b-a))
@@ -59,10 +60,15 @@ export function composeLens(profile,span){
 }
 export function clearGround(eye,s,y,ground){
   let correction=0
+  // On the ascent, later probes quickly clear even the highest possible
+  // ridge. Other providers keep their original six-sample contract.
+  const rising=ground===islandGround&&eye.y>=y+1
   for(let j=1;j<=6;j++){
     const u=j/6
+    const line=y+1+(eye.y-y-1)*u
+    if(rising&&line>=surfaceCeiling+.47)break
     const h=ground(s.x+(eye.x-s.x)*u,s.z+(eye.z-s.z)*u)
-    correction=Math.max(correction,(h+.47-(y+1+(eye.y-y-1)*u))/u)
+    correction=Math.max(correction,(h+.47-line)/u)
   }
   eye.y+=correction
 }

@@ -67,6 +67,9 @@ export function tideAtlas(){
 }
 export function radius(x,z){return 1-shoreDistance(x,z)/50}
 const hill=(dx,dz,rx,rz)=>ease(1-(dx/rx)**2-(dz/rz)**2)
+// Independent upper bound even if all five hills, ripples and bluff
+// peaked at once. The pier blend cannot raise this upper bound.
+export const surfaceCeiling=.74+.354+6.21+2.72+1.47+1.28+1.52+.15
 export function ground(x,z,bank=shoreDistance(x,z)){
   if(bank<=0)return max(-1.8,bank*.31)
   const inland=ease((bank-.1)/6),dune=ease((x*x+z*z-104)/218)

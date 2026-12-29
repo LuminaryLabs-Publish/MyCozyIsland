@@ -63,6 +63,13 @@ export function wildSculpt({family,variant:v,seed}){
   // A hollow taper has no end caps. Each end is buried in a root, branch
   // joint or crown, or narrowed into a point for the reed tips.
   function taper(p,q,base,tip,c,n=4,phase=0){
+    // Give planted stems a curved silhouette between their two end rings.
+    if((family==='reeds'||family==='blossom')&&p[1]<.06&&q[1]>.23){
+      const mid=p.map((x,i)=>x+(q[i]-x)*.42),r=base+(tip-base)*.42
+      taper(p,mid,base,r,c,n,phase)
+      taper(mid,q,r,tip,c,n,phase)
+      return
+    }
     const point=(v,a,r)=>move(v,a+phase,r)
     around(n,(a,i)=>{
       const b=a+turn/n

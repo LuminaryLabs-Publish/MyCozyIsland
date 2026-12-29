@@ -54,7 +54,7 @@ export function markPart(g,part,asset,index){
   const c=cos(dir),s=sin(dir)
   const move=fac==='shrub'?14:fac==='butterfly'?15:
     fac==='banyan'||fac==='fan'?1:fac==='reeds'||fac==='blossom'?3:
-    fac==='mill'?16:fac==='sails'?17:fac==='stall'||fac==='umbrella'||fac==='sign'||fac==='crop'?18:fac==='palm'||fac==='coconuts'?1:fac==='gull'?2:fac==='grass'||fac==='flowers'?3:
+    fac==='mill'?16:fac==='sails'?17:fac==='stall'||fac==='umbrella'||fac==='sign'?18:fac==='crop'?19:fac==='palm'||fac==='coconuts'?1:fac==='gull'?2:fac==='grass'||fac==='flowers'?3:
     fac==='boat'&&kind==='quad'&&cy>1?4:fac==='cottage'?(part[14]??5):fac==='lighthouse'?13:fac==='cloud'?6:fac==='bed'&&asset.variant===3&&['stone','quad'].includes(kind)?7:0
   for(let i=0;i<p.count;i++){
     const x=p.getX(i)-cx,y=p.getY(i)-cy,z=p.getZ(i)-cz
@@ -92,16 +92,22 @@ if(stroke.z==1.){
 }else if(stroke.z==2.){
   transformed.y+=abs(position.x)*.46*sin(phase*4.)*smoothstep(-.52,.41,sin(phase*.87));
 }else if(stroke.z==3.){
-  transformed.x+=.125*position.y*sin(phase+7.*vStroke.x);
+  transformed.x+=.125*max(0.,position.y-.025)*smoothstep(.025,.21,position.y)*sin(phase+7.*vStroke.x);
+}else if(stroke.z==19.){
+  transformed.x-=.04*max(0.,position.y-.04)*smoothstep(.04,.31,position.y)*sin(clock*2.+dot(modelMatrix[3].xz,vec2(.7,.2)));
 }else if(stroke.z==4.){
   transformed.z+=.10*sin(position.y*2.+phase)*smoothstep(.0,.25,abs(position.z));
 }
-// Only verified blockers have a hinge. Match the fixed world root even
-// after a batch is compacted or switches detail. Every leaf and coconut
-// uses the same rotation. Sails share the mill pivot while still spinning.
-#ifndef CANOPY
+transformed+=rootDelta;
+#endif`
+// Work in the planted frame, including the instance's scale and yaw.
+// The integral (flex.y) places a section and flex.x turns it. Resting
+// vertices stay put. The upper crown is rigid around a raised pivot.
+const rootVertex=`
+vec3 rootDelta=vec3(0.);
+#if !defined(STATIC_SHEET) && !defined(CANOPY)
 if(bendCount>0&&(stroke.z==1.||stroke.z==3.||stroke.z==5.||
-    (stroke.z>=8.&&stroke.z<=14.)||(stroke.z>=16.&&stroke.z<=18.))){
+    (stroke.z>=8.&&stroke.z<=14.)||(stroke.z>=16.&&stroke.z<=19.))){
   mat4 frame=modelMatrix;
   #ifdef USE_INSTANCING
     frame=modelMatrix*instanceMatrix;
@@ -111,19 +117,40 @@ if(bendCount>0&&(stroke.z==1.||stroke.z==3.||stroke.z==5.||
   for(int i=0;i<bendCount;i++){
     vec2 offset=bends[i].xy-root;
     if(dot(offset,offset)>.000001)continue;
-    vec2 bend=bends[i].zw;
-    vec3 p=mat3(frame)*transformed+mount;
-    float cosine=sqrt(max(0.,1.-dot(bend,bend)));
-    float run=dot(p.xz,bend);
-    vec3 delta;
-    delta.xz=bend*(p.y-run/(1.+cosine));
-    delta.y=(cosine-1.)*p.y-run;
-    transformed+=(delta*mat3(frame))/max(.000001,dot(frame[0].xyz,frame[0].xyz));
+    // Evaluate after the root match, with no extra vertex streams.
+    vec3 arc=arcs[i];
+    float h=position.y-arc.x;
+    if(h<=0.&&stroke.z!=17.)break;
+    float u=clamp(h/arc.y,0.,1.);
+    float tangent=u*u*(3.-2.*u);
+    vec4 flex=vec4(tangent*arc.z,u==1.?h-.5*arc.y:arc.y*u*u*u*(1.-.5*u),
+                   6.*u*(1.-u)*arc.z/arc.y,tangent);
+    if(stroke.z==17.)flex=vec4(1.,arc.x+.5*arc.y,0.,1.);
+    mat3 basis=mat3(frame);
+    float size2=dot(basis[0],basis[0]),size=sqrt(size2);
+    vec3 p=basis*position+mount;
+    vec2 b=bends[i].zw;
+    float c=sqrt(max(0.,1.-dot(b,b)));
+    vec2 q=-b/(1.+c);
+    mat3 change=mat3(vec3(b.x*q.x,-b.x,b.y*q.x),vec3(b.x,c-1.,b.y),
+                     vec3(b.x*q.y,-b.y,b.y*q.y));
+    vec3 lever=vec3(p.x*flex.x,stroke.z==17.?p.y-flex.y:size*flex.y,p.z*flex.x);
+    rootDelta=((change*lever)*basis)/size2;
+    // Transport normals by the local derivative of the same arc.
+    vec3 n=basis*objectNormal;
+    if(flex.x==1.)n+=change*n;
+    else{
+      mat3 jac=mat3(1.)+change*flex.x;
+      jac[1]+=change*vec3(p.x*flex.z/size,flex.w-flex.x,p.z*flex.z/size);
+      n=mat3(cross(jac[1],jac[2]),cross(jac[2],jac[0]),cross(jac[0],jac[1]))*n;
+    }
+    objectNormal=(n*basis)/size2;
     break;
   }
 }
 #endif
-#endif`
+#include <defaultnormal_vertex>
+`
 // Conversion stays local to this page. Use the exact transfer at the
 // toe and for High. A fit in successive square roots avoids six component
 // powers per fragment while under pressure.
@@ -220,8 +247,9 @@ export function drawingMaterial(controls,kind='solid'){
   if(kind==='occluder')m.defines={...m.defines,LANDMARK:1}
   m.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,controls)
-    shader.vertexShader='attribute vec3 stroke; varying vec3 vStroke,vWet,vActor; uniform mat4 actorLight; uniform float clock; uniform int bendCount; uniform vec4 bends['+maxHinges+'];\n'+
-      shader.vertexShader.replace('#include <begin_vertex>',deform)
+    shader.vertexShader='attribute vec3 stroke; uniform vec3 arcs['+maxHinges+']; varying vec3 vStroke,vWet,vActor; uniform mat4 actorLight; uniform float clock; uniform int bendCount; uniform vec4 bends['+maxHinges+'];\n'+
+      shader.vertexShader.replace('#include <defaultnormal_vertex>',rootVertex)
+        .replace('#include <begin_vertex>',deform)
         .replace('#include <shadowmap_vertex>',`#include <shadowmap_vertex>
           #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
             vActor=(actorLight*shadowWorldPosition).xyz;

@@ -48,10 +48,10 @@ export function verifyGlide(config,mesh,ink){
   console.log('Largest hinge step in degrees',JSON.stringify(peaks))
 
   // Exercise each eligible factory on both sides of the player, including
-  // a late frame during reversal and another on exit to the chart.
+  // a moving and zooming orbit, a late reversal and the chart transition.
   const roots={palm:2.6,fan:2.2,banyan:2.6,shrub:.55,reeds:.38,blossom:.32,grass:.32,flowers:.32,
     stall:2,umbrella:1.5,sign:.83,crop:.32,cottage:3.55,lighthouse:4,mill:3.1}
-  for(const [kind,z] of Object.entries(roots)){
+  for(const hz of [30,60])for(const [kind,z] of Object.entries(roots)){
     const m=mesh(kind)
     m.position.z=z
     if(kind==='grass')m.position.y=.18 // A raised bank puts the blades at boot height.
@@ -59,21 +59,29 @@ export function verifyGlide(config,mesh,ink){
     const solver=sightlines({children:[m]},ink,config.occlusion,config.architecture)
     const actor=new Vector3(),eye=new Vector3(),aim=new Vector3(0,1,0),last=new Vector3(0,1,0)
     let tilted=false
-    for(let i=0;i<210;i++){
-      const enabled=i<111
-      const a=enabled&&i>=32?3.7*Math.sin((i-32)*.077):0
-      const dt=i===35||i===112 ? .23:1/30
-      eye.set(9*Math.sin(a),6,9*Math.cos(a))
+    for(let frame=0;frame<10*hz;frame++){
+      const i=frame*30/hz
+      // Orbit on the spot first. Walking straight past the smallest
+      // blades can miss them entirely, which should leave them at rest.
+      const enabled=i<192
+      const a=3.7*Math.sin(Math.max(0,i-32)*.077)
+      const t=Math.max(0,i-111)/30,zoom=1+.8*(1-Math.cos(t*3))
+      actor.x=.62*Math.sin(t*2.8)
+      aim.x=actor.x
+      const dt=i===35||i===193 ? .23:1/hz
+      eye.set(actor.x+9*zoom*Math.sin(a),1+5*zoom,9*zoom*Math.cos(a))
       solver.adjust(eye,aim,actor,dt,enabled,false,false)
       solver.update(eye,actor,dt,enabled,false,false)
       const up=hingeUp(ink)
-      assert(last.angleTo(up)*180/Math.PI<=2.9,kind+' jumped at draw '+i)
+      assert(last.angleTo(up)*180/Math.PI<=86*Math.min(dt,1/30),kind+' jumped at draw '+i+' @ '+hz)
       if(up.y<.9999)tilted=true
       last.copy(up)
     }
-    assert(tilted&&m.position.equals(root)&&ink.bendCount.value===0,kind+' must lean and recover in place')
+    assert(tilted,kind+' never obstructed a probe @ '+hz)
+    assert(m.position.equals(root),kind+' moved its root @ '+hz)
+    assert.equal(ink.bendCount.value,0,kind+' failed to settle @ '+hz)
   }
-  console.log('Tilt and recovery passed for',Object.keys(roots).length,'mesh families')
+  console.log('Tilt and recovery passed for',Object.keys(roots).length,'mesh families at 30 and 60 Hz')
 
   // Force more blockers into the corridor than the shader can carry.
   // A waiting root should be at the start of its glide on its first draw.

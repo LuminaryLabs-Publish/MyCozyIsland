@@ -2,7 +2,26 @@
   "id":"LanternModel","version":"1","inputs":{"family":"string","seed":"integer","variant":"integer"},
   "steps":[
     {"id":"sculpt","use":"atelier.sculpt","version":"1","bind":{"family":"input.family","seed":"input.seed","variant":"input.variant"}},
-    {"id":"inspect","use":"atelier.inspect","version":"1","bind":{"geometry":"sculpt.geometry"}}
+    {"id":"inspect","use":"atelier.inspect","version":"1","bind":{
+      "geometry":"sculpt.geometry",
+      "roots":{"value":{
+        "palm":[0.055,1.05,1],
+        "fan":[0.045,1.45,1],
+        "banyan":[0.075,1.95,1],
+        "shrub":[0.025,0.58,0],
+        "reeds":[0.025,0.56,0],
+        "blossom":[0.012,0.27,0],
+        "grass":[0.003,0.13,0],
+        "flowers":[0.007,0.22,0],
+        "stall":[0.06,1.45,1],
+        "umbrella":[0.05,1.28,1],
+        "sign":[0.035,0.68,1],
+        "crop":[0.04,0.27,0],
+        "cottage":[0.07,2.25,1],
+        "lighthouse":[0.075,2.15,1],
+        "mill":[0.08,2.25,1]
+      }}
+    }}
   ],
   "outputs":{"asset":"geometry"},"publish":{"asset":"inspect.asset"}
 }

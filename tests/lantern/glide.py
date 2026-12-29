@@ -1,6 +1,6 @@
 """Read the real WebGL hinge during a camera reversal and island round trip.
 
-Uses a controlled presentation clock. Pair with movement.py for real input,
+Uses controlled 60 Hz desktop and 30 Hz touch clocks. Pair with movement.py for real input,
 sightline.py for rendered depth, and profile.py for live frame intervals.
 """
 import json
@@ -40,7 +40,9 @@ hook = """
 
 def replay(page,device):
     import math
-    def frame(x,yaw,zoom,dt=1/30,reset=False):
+    hz=30 if device=="mobile" else 60
+    stride=hz//30
+    def frame(x,yaw,zoom,dt=1/hz,reset=False):
         return page.evaluate('a=>glideFrame(a)',[x,yaw,zoom,dt,reset])
     last=frame(0,2.14,.42,reset=True)
     assert last[2]==1
@@ -50,7 +52,8 @@ def replay(page,device):
     greatest=0
     mixed=False
     shots=os.getenv('ISLAND_REVIEW')
-    for i in range(159):
+    for step_index in range(159*stride):
+        i=step_index/stride
         # Approach, cross, reverse over a late draw, ascend, return and release.
         if i<24:
             mode='arrival'
@@ -67,21 +70,22 @@ def replay(page,device):
         else:
             mode='release'
             x,yaw,zoom=0,2.14,.42
-        row=frame(x,yaw,zoom,.31 if i==39 else 1/30)
+        row=frame(x,yaw,zoom,.31 if i==39 else 1/hz)
         if i==91:
             assert last[2]<row[2]<1,'first clear draw must ease back immediately'
         dot=sum(a*b for a,b in zip(last[:3],row[:3]))
         step=math.degrees(math.acos(min(1,max(-1,dot))))
         assert math.isfinite(step) and all(math.isfinite(v) for v in row)
+        assert step<=(2.9 if i==39 else 86/hz),(device,i,step)
         peaks[mode]=max(peaks.get(mode,0),step)
         active+=row[2]<.99999
         mixed|=row[4]==7
         far=max(far,row[3])
         greatest=max(greatest,math.degrees(math.acos(row[2])))
         if shots and i in (2,18,36,66,89,154):
-            page.screenshot(path=str(Path(shots)/f'{device}-{i}.png'))
+            page.screenshot(path=str(Path(shots)/f'{device}-{int(i)}.png'))
         last=row
-    print(json.dumps(dict(device=device,peakStepDeg=peaks,tiltedFrames=active,
+    print(json.dumps(dict(device=device,simulatedHz=hz,peakStepDeg=peaks,tiltedFrames=active,
                           maxTiltDeg=greatest,furthest=far,mixed=mixed,last=last[:3])),flush=True)
     assert mixed and active>=30 and far>100 and greatest>12
     assert last[:3]==[0,0,1],last

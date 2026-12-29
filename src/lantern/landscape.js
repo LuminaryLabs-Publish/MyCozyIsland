@@ -46,6 +46,8 @@ function chartSurface(chart){
   g.setIndex(keep)
   g.name=chart.name+'-overhead'
   g.userData.asset=chart.userData.asset
+  g.userData.root=chart.userData.root
+  g.userData.pivot=chart.userData.pivot
   g.boundingBox=chart.boundingBox
   return g
 }

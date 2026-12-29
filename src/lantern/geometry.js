@@ -1,3 +1,4 @@
+import {bindRoot} from './roots.js'
 import {maxHinges} from './sightline.js'
 import {markPart,paperStock,drawingMaterial} from './paper.js'
 import {forms} from './vendor/forms.js'
@@ -109,6 +110,14 @@ export function assemble(asset,eco=false){
   const groups=[],hulls=[]
   let count=0
   const miniature=eco==='miniature',far=eco==='far'||miniature
+  // Long supports need interior rings in the arc. Do not tessellate
+  // their tips or any parts of an unrelated asset.
+  const segments=(a,b)=>{
+    if(!asset.root||asset.family==='sails'||far&&asset.family!=='sign')return 1
+    const [foot,span]=asset.root
+    if(Math.min(a,b)>=foot+span||Math.max(a,b)<=foot)return 1
+    return Math.min(9,Math.max(1,Math.round(Math.abs(b-a)*(far?2:eco?4:5)/span)))
+  }
   const pieces=miniature&&asset.miniature?asset.miniature:far?asset.distant:asset.pieces
   for(const [partIndex,p] of pieces.entries()){
     if(eco&&p[15])continue
@@ -125,11 +134,17 @@ export function assemble(asset,eco=false){
     }else if(kind==='frond'||kind==='vein')g=frond(p,asset.family==='grass'||asset.family==='flowers',eco)
     else if(kind==='beam'){
       const diff=vec(w-x,h-y,d-z)
-      g=form(miniature?'twig':far||rx<.015||eco&&rx<.04?'pin':'spar').scale(rx,diff.length()+.015,rx)
+      const steps=segments(y,h)
+      g=steps>1?new T.CylinderGeometry(1,1,1,eco?5:7,steps):
+        form(miniature?'twig':far||rx<.015||eco&&rx<.04?'pin':'spar')
+      g.scale(rx,diff.length()+.015,rx)
       g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),diff.normalize()))
       g.translate((x+w)/2,(y+h)/2,(z+d)/2)
     }else{
-      if(kind==='box')g=form('box').scale(w,h,d)
+      if(kind==='box'){
+        const steps=segments(y-h/2,y+h/2)
+        g=steps>1?new T.BoxGeometry(w,h,d,1,steps,1):form('box').scale(w,h,d)
+      }
       if(kind==='oval'){
         const flower=asset.family==='flowers'
         const key=far?'silhouette':flower&&eco?'floret':flower||eco||Math.max(w,h,d)<.058?'petal':'oval'
@@ -150,7 +165,7 @@ export function assemble(asset,eco=false){
         const sides=far&&['pier','sign','leg','arm','forearm'].includes(asset.family)?4:
           eco&&asset.family==='farmer'&&r>.28?12:
           eco?(r<.04?4:h<.05?6:7):(r<.095?9:16)
-        g=new T.CylinderGeometry(d,w,h,sides)
+        g=new T.CylinderGeometry(d,w,h,sides,segments(y-h/2,y+h/2))
         // Only the visible sides and tops of the garden stakes are needed.
         if(eco&&asset.family==='bed'){
           const top=g.groups[1]
@@ -182,6 +197,7 @@ export function assemble(asset,eco=false){
     groups.push(g)
   }
   const geo=T.mergeGeometries(groups)
+  bindRoot(geo,asset)
   if(hulls.length)geo.userData.hulls=hulls
   // Linear pigments need less bandwidth than positions. UNORM16 preserves
   // even the dark ink channels to within one part in 65535.
@@ -201,6 +217,7 @@ export async function library(engine,source){
   const breeze={value:0}
   const finish=createMaterialDescriptor({id:'hand-painted',roughness:.83,metalness:.014})
   const ink={tower:{value:vec(0,1,0)},house:{value:vec(0,1,0)},
+    arcs:{value:new Float32Array(maxHinges*3)},
     bends:{value:new Float32Array(maxHinges*4)},bendCount:{value:0},finish:{value:vec(0,0,0)},
     ranges:{value:vec(0,0,0)},wash:{value:vec(0,0,0)},localShade:{value:false},actorDepth:{value:null},actorLight:{value:new T.Matrix4()},
     fastShadow:{value:false},soil:{value:vec(0,0,2)},clock:breeze,wax:{value:paperStock()},dusk:{value:0}}

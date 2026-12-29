@@ -76,7 +76,7 @@ with sync_playwright() as p:
       // differ from 1 by a few ulps, leaving speckles across the foreground.
       const vec=(...v)=>({value:new T.Vector3(...v)})
       const material=drawingMaterial({
-        wax:{value:paperStock()},bendCount:{value:0},bends:{value:new Float32Array(maxHinges*4)},
+        wax:{value:paperStock()},bendCount:{value:0},arcs:{value:new Float32Array(maxHinges*3)},bends:{value:new Float32Array(maxHinges*4)},
         wash:vec(60,120,1),ranges:vec(2,10,40),finish:vec(1,1,0),
         clock:{value:0},dusk:{value:0}
       },'occluder')

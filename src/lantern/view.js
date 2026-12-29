@@ -359,7 +359,6 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       if(crop.visible){
         crop.geometry=assets.crop[b.crop]
         crop.scale.setScalar(1)
-        crop.rotation.z=.04*sin(t*2+i)
       }
     }
     trees.forEach(([trunk,nuts],i)=>nuts.visible=!s.palm[i]&&trunk.visible)
@@ -573,7 +572,10 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     if(upright!==(ink.bendCount.value===0))frustumDirty=true
     renderStats.houseLean=1-ink.house.value.y
     renderStats.blockers=ink.bendCount.value
-    beacon.position.copy(ink.tower.value).multiplyScalar(6.65).add(light.position)
+    // Lamp, beam and halo ride the same rigid cap as the lantern room.
+    const pivot=light.geometry.userData.pivot
+    beacon.position.copy(ink.tower.value).multiplyScalar(6.65-pivot).add(light.position)
+    beacon.position.y+=pivot
     beam.position.copy(beacon.position)
     crown.visible=beam.visible=beacon.visible=s.lit&&light.visible
     crown.position.copy(beacon.position).addScaledVector(eyeDirection.subVectors(camera.position,beacon.position).normalize(),.86)

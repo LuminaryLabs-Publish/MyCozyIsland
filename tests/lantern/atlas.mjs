@@ -1,3 +1,4 @@
+import {checkPalm,checkRoots} from './roots.mjs'
 import assert from 'node:assert/strict'
 import {verifyGlide} from './glide.mjs'
 import {docs} from './survey.mjs'
@@ -76,7 +77,9 @@ for(let i=0;i<270;i++){
 }
 assert.equal(cs.intro,false);assert.equal(before,1)
 // Use real factory triangles rather than testing an assumed obstacle radius.
-const {mesh,ink}=await library(engine,docs.Model)
+const {mesh,ink,geometryFor,assets}=await library(engine,docs.Model)
+checkPalm(config,mesh,ink,geometryFor)
+checkRoots(assets,geometryFor)
 const actor=new Vector3(),aim=new Vector3(0,1,0)
 function fixture(kind,z){
   const m=mesh(kind)
@@ -209,7 +212,7 @@ function palmTurn(hz){
     values.push(value)
   }
   const [opening,open,release,closing,rest]=values
-  assert(opening>0&&opening<open&&release<open&&closing<release&&closing>0&&rest===0)
+  assert(opening>0&&opening<open&&release<open&&closing<release&&closing>0&&rest===0,JSON.stringify(values))
   return values
 }
 const at30=palmTurn(30)

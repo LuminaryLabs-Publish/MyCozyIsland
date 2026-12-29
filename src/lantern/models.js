@@ -971,7 +971,13 @@ export function sculpt({family,variant:v,seed}){
   return {geometry:{family,variant:v,pieces,...(distant.length?{distant}:{})}}
 }
 export const atelier=[op('atelier.sculpt',{family:'string',variant:'integer',seed:'integer'},{geometry:'geometry'},sculpt),
-  op('atelier.inspect',{geometry:'geometry'},{asset:'geometry'},({geometry})=>{
+  op('atelier.inspect',{geometry:'geometry',roots:'object'},{asset:'geometry'},({geometry,roots})=>{
     if(!geometry.pieces.length||[geometry.pieces,geometry.distant].some(list=>list?.some(p=>p.slice(1).some(n=>!Number.isFinite(n)))))throw Error('Invalid model '+geometry.family)
-    return {asset:geometry}
+    // Keep metre measurements identical on every detail tier and companion.
+    const family=geometry.family
+    const root=roots[family==='coconuts'?'palm':family==='sails'?'mill':family]
+    if(!root)return {asset:geometry}
+    if(!Array.isArray(root)||root.length!==3||![0,1].includes(root[2])||!root.every(Number.isFinite)||root[0]<0||root[1]<=0)
+      throw Error('Invalid root profile '+family)
+    return {asset:{...geometry,root}}
   })]

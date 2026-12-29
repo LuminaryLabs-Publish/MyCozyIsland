@@ -1,3 +1,4 @@
+import {displace,section} from './roots.js'
 // A hinge is keyed by its planting, never by a slot in a culled instance
 // buffer. Test the upright mesh, so clearing the view cannot undo its own fix.
 import {Matrix4,Raycaster,Vector3} from './vendor/view.js'
@@ -17,23 +18,81 @@ const probes=[
 const trees=new WeakMap()
 const a=new Vector3(),b=new Vector3(),c=new Vector3(),point=new Vector3()
 const ray=new Raycaster().ray
-// Factory parts keep their triangles together. Bound consecutive runs once
-// per geometry, shared by all plantings. Both faces of paper can hide a ray.
+// The solver owns a spatial ordering, independent of paint and draw order.
+// Partition on triangle centroids. A long wall can cross a cell even if
+// its centroid does not, so bounds still include all three corners.
 function bounds(geometry){
   let node=trees.get(geometry)
   if(node)return node
-  const p=geometry.attributes.position,index=geometry.index.array
+  const p=geometry.attributes.position,positions=p.array,index=geometry.index.array.slice()
+  const centres=new Float32Array(index.length)
+  for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++)
+    centres[i+k]=positions[index[i]*3+k]+positions[index[i+1]*3+k]+positions[index[i+2]*3+k]
+  function split(start,end){
+    let x=Infinity,y=x,z=x,X=-x,Y=X,Z=X
+    for(let i=start;i<end;i+=3){
+      x=Math.min(x,centres[i]);X=Math.max(X,centres[i])
+      y=Math.min(y,centres[i+1]);Y=Math.max(Y,centres[i+1])
+      z=Math.min(z,centres[i+2]);Z=Math.max(Z,centres[i+2])
+    }
+    const axis=X-x>Y-y?(X-x>Z-z?0:2):(Y-y>Z-z?1:2)
+    const cut=(axis===0?X+x:axis===1?Y+y:Z+z)*.5
+    let mid=start
+    for(let i=start;i<end;i+=3)if(centres[i+axis]<cut){
+      if(i!==mid)for(let k=0;k<3;k++){
+        const c=centres[i+k],v=index[i+k]
+        centres[i+k]=centres[mid+k];centres[mid+k]=c
+        index[i+k]=index[mid+k];index[mid+k]=v
+      }
+      mid+=3
+    }
+    return mid===end||mid===start?start+3*Math.floor((end-start)/6):mid
+  }
+  // Work in the upright crown frame. Only the lower, curling section
+  // needs a residual offset. Cache its lever and conservative bounds.
+  const {root,pivot,rotor}=geometry.userData
+  let residual
+  if(root&&!rotor){
+    const ring={}
+    for(let i=0;i<p.count;i++){
+      const fixed=1-section(p.getY(i),root,ring).turn
+      if(!fixed)continue
+      residual??=new Float32Array(p.count*3)
+      residual[3*i]=p.getX(i)*fixed
+      residual[3*i+1]=p.getY(i)-pivot-ring.rise
+      residual[3*i+2]=p.getZ(i)*fixed
+    }
+  }
   function build(start,end){
     const box=geometry.boundingBox.clone().makeEmpty()
-    if(end-start<=48){
-      for(let i=start;i<end;i++)box.expandByPoint(point.fromBufferAttribute(p,index[i]))
-      return {box,start,end}
+    const offsets=residual?box.clone():null
+    let left,right
+    if(end-start<=24){
+      for(let i=start;i<end;i++){
+        box.expandByPoint(point.fromBufferAttribute(p,index[i]))
+        if(offsets)offsets.expandByPoint(point.fromArray(residual,3*index[i]))
+      }
+    }else{
+      const mid=split(start,end)
+      left=build(start,mid);right=build(mid,end)
+      box.union(left.box).union(right.box)
+      if(offsets){
+        offsets.union(left.offsets).union(right.offsets)
+        left.offsets=right.offsets=null
+      }
     }
-    const mid=start+3*Math.floor((end-start)/6)
-    const left=build(start,mid),right=build(mid,end)
-    return {box:box.union(left.box).union(right.box),left,right}
+    const node={box,start,end,left,right,offsets,live:null,stamp:0}
+    if(offsets&&(offsets.min.lengthSq()||offsets.max.lengthSq())){
+      node.live=box.clone()
+      node.center=offsets.getCenter(new Vector3())
+      node.half=offsets.getSize(new Vector3()).multiplyScalar(.5)
+    }
+    return node
   }
   node=build(0,index.length)
+  node.offsets=null
+  node.index=index
+  node.residual=residual
   trees.set(geometry,node)
   return node
 }
@@ -61,25 +120,54 @@ function crosses({min,max}){
   const a=(min.z-o.z)*r.z,b=(max.z-o.z)*r.z
   return Math.max(low,Math.min(a,b))<=Math.min(high,Math.max(a,b))
 }
+// A fully turned section needs no correction. On the other sections the
+// inverse rotation of the unturned lever reproduces the drawn triangle.
+let lever,turnX,turnZ,cosine,stamp=0
+// Translate the residual box by its centre and enclose the transformed
+// half extents. Compute only on first contact in a candidate pose. All
+// 21 rays can reuse this bound without inflating the entire lower trunk.
+function shifted(node){
+  if(node.stamp===stamp)return node.live
+  const {center,half,box,live}=node
+  const x=turnX,z=turnZ,c=cosine
+  const run=x*center.x+z*center.z,side=center.y-run/(1+c)
+  const rx=Math.abs(x),rz=Math.abs(z),radius=rx*half.x+rz*half.z
+  const width=half.y+radius/(1+c)
+  const y=(c-1)*center.y-run,h=(1-c)*half.y+radius
+  live.min.set(box.min.x+x*side-rx*width,box.min.y+y-h,box.min.z+z*side-rz*width)
+  live.max.set(box.max.x+x*side+rx*width,box.max.y+y+h,box.max.z+z*side+rz*width)
+  node.stamp=stamp
+  return live
+}
+function vertex(v,p,i){
+  v.fromBufferAttribute(p,i)
+  const j=i*3
+  displace(v,turnX,turnZ,cosine,lever[j],lever[j+1],lever[j+2])
+}
 function intersects(node,p,index,limit){
-  if(!crosses(node.box))return false
+  const curved=lever&&node.live
+  if(!crosses(curved?shifted(node):node.box))return false
   if(node.left)return intersects(node.left,p,index,limit)||intersects(node.right,p,index,limit)
   for(let i=node.start;i<node.end;i+=3){
-    a.fromBufferAttribute(p,index[i])
-    b.fromBufferAttribute(p,index[i+1])
-    c.fromBufferAttribute(p,index[i+2])
+    if(curved){
+      vertex(a,p,index[i]);vertex(b,p,index[i+1]);vertex(c,p,index[i+2])
+    }else{
+      a.fromBufferAttribute(p,index[i])
+      b.fromBufferAttribute(p,index[i+1])
+      c.fromBufferAttribute(p,index[i+2])
+    }
     if(ray.intersectTriangle(a,b,c,false,point)&&point.distanceToSquared(ray.origin)<limit)return true
   }
   return false
 }
 
 const rotation=new Matrix4(),toLocal=new Matrix4(),origin=new Vector3(),end=new Vector3()
-// Invert the same rigid rotation used by paper.js. The rays move into model
-// space, keeping the source meshes, simulation, picking and shadow map fixed.
+// Undo the rigid motion of the crown once per candidate and leave the
+// shared geometry untouched. The root correction above handles the arc.
 function blocked(row,x,z,samples,eye,stop=Infinity){
   const cos=Math.sqrt(1-x*x-z*z),q=1/(1+cos)
   const u=1-x*x*q,v=-x*z*q,w=1-z*z*q
-  const root=row.root
+  const root=row.pivot
   rotation.set(u,-x,v,0, x,cos,z,0, v,-z,w,0, 0,0,0,1)
   point.copy(root).applyMatrix4(rotation).negate().add(root)
   rotation.setPosition(point)
@@ -89,6 +177,14 @@ function blocked(row,x,z,samples,eye,stop=Infinity){
     toLocal.multiplyMatrices(inverse,rotation)
     origin.copy(eye).applyMatrix4(toLocal)
     const tree=bounds(geometry)
+    lever=x||z?tree.residual:null
+    if(lever){
+      stamp++
+      const m=inverse.elements
+      turnX=-(m[0]*x+m[8]*z)*row.scale
+      turnZ=-(m[2]*x+m[10]*z)*row.scale
+      cosine=cos
+    }
     ray.origin.copy(origin)
     for(let i=0;i<samples.length;i++){
       if(mask&(1<<i))continue
@@ -99,7 +195,7 @@ function blocked(row,x,z,samples,eye,stop=Infinity){
       segmentLength=Math.sqrt(limit)
       dir.divideScalar(segmentLength)
       reciprocal.set(dir.x?1/dir.x:0,dir.y?1/dir.y:0,dir.z?1/dir.z:0)
-      if(intersects(tree,geometry.attributes.position,geometry.index.array,limit)){
+      if(intersects(tree,geometry.attributes.position,tree.index,limit)){
         mask|=1<<i
         weight+=probes[i][2]
         if(weight>=stop)return weight
@@ -157,14 +253,15 @@ export function dampTilt(row,dt,profile,reduced){
   const t=Math.min(profile.maxFrame,Math.max(0,dt))
   if(!t&&!reduced)return false
   const distance=Math.hypot(dx,dz)
-  if(reduced||distance<.0002){
+  // Cap the speed of a large reversal. Evaluate the remaining distance
+  // at the end of the step so a nearly settled bend needs no extra draw.
+  const {maxSpeed,damping}=profile
+  const capped=Math.min(t,Math.max(0,distance/maxSpeed-1/damping))
+  const remaining=(distance-maxSpeed*capped)*Math.exp(-damping*(t-capped))
+  if(reduced||remaining<.0002){
     row.x=row.tx;row.z=row.tz
   }else{
-    // Cap the speed of a large reversal. Integrate just the capped part
-    // of this frame at maxSpeed, so equal elapsed time gives equal tilt.
-    const {maxSpeed,damping}=profile
-    const capped=Math.min(t,Math.max(0,distance/maxSpeed-1/damping))
-    const blend=1-(1-maxSpeed*capped/distance)*Math.exp(-damping*(t-capped))
+    const blend=1-remaining/distance
     row.x+=dx*blend
     row.z+=dz*blend
   }
@@ -197,6 +294,19 @@ export function sightlines(scene,ink,profile,architecture){
   let lastEnabled=false
   const raised=new Vector3(),pivot=new Vector3(),direction=new Vector3(),aim=new Vector3()
   const pitch={x:0,z:0,tx:0,tz:0}
+  // For solid architecture re-test the least steep working pitch first
+  // on following frames. A failed clearance still runs the full search.
+  function lookOver(row,eye,span,tx,tz,best){
+    const max=Math.max(0,profile.maxPitch*Math.PI/180-Math.atan2(eye.y-pivot.y,span))
+    for(let angle=0;angle<max;){
+      angle=Math.min(max,angle+Math.PI/45)
+      raised.copy(eye).sub(pivot).applyAxisAngle(direction,angle).add(pivot)
+      const score=blocked(row,tx,tz,samples,raised,best)
+      if(score<best){best=score;row.lift=angle;row.tx=tx;row.tz=tz}
+      if(!score)return true
+    }
+    return false
+  }
   function inspect(objects,eye,actor,assist,reduced){
     let lift=0
     let dx=eye.x-actor.x,dz=eye.z-actor.z
@@ -230,7 +340,10 @@ export function sightlines(scene,ink,profile,architecture){
         if(y+box.max.y*scale<actor.y+.18+slope*Math.max(0,along-r))continue
         const id=key(x,z)
         let row=states.get(id)
-        if(!row)row={root:new Vector3(x,y,z),type,x:0,z:0,tx:0,tz:0}
+        if(!row)row={root:new Vector3(x,y,z),pivot:new Vector3(),type,x:0,z:0,tx:0,tz:0}
+        row.arc=geometry.userData.root
+        row.scale=scale
+        row.pivot.set(x,y+(geometry.userData.pivot??0)*scale,z)
         part.geometry=geometry
         part.inverse.fromArray(data,j).invert()
         row.parts=single
@@ -240,21 +353,18 @@ export function sightlines(scene,ink,profile,architecture){
           extra.inverse.copy(companion.matrix).invert()
           row.parts=pair
         }
+        const tx=limits[type]*dx,tz=limits[type]*dz
+        if(assist&&row.lift&&!reduced){
+          if(!blocked(row,0,0,samples,eye,1)){row.lift=0;continue}
+          if(blocked(row,tx,tz,samples,eye,1)&&lookOver(row,eye,span,tx,tz,1)){
+            row.hit=true
+            lift=Math.max(lift,row.lift)
+            continue
+          }
+        }
         if(solve(row,samples,eye,dx,dz,side,limits[type],reduced)){
-          // A solid wall can cover the whole figure at its safe hinge
-          // limit. Test a steeper orbit only for unresolved architecture.
-          // Never punch through it or fully flatten the camera.
           if(assist&&row.residual>=2){
-            const max=Math.max(0,profile.maxPitch*Math.PI/180-Math.atan2(eye.y-pivot.y,span))
-            const tx=limits[type]*dx,tz=limits[type]*dz
-            let best=row.residual
-            for(let angle=0;angle<max;){
-              angle=Math.min(max,angle+Math.PI/45)
-              raised.copy(eye).sub(pivot).applyAxisAngle(direction,angle).add(pivot)
-              const score=blocked(row,tx,tz,samples,raised,best)
-              if(score<best){best=score;row.lift=angle;row.tx=tx;row.tz=tz}
-              if(!score)break
-            }
+            lookOver(row,eye,span,tx,tz,row.residual)
             lift=Math.max(lift,row.lift)
           }
           row.building=assist;row.hit=true
@@ -319,6 +429,7 @@ export function sightlines(scene,ink,profile,architecture){
       if(!active&&(row.x||row.z))occupied++
       if(!row.x&&!row.z&&!row.hit){states.delete(id);continue}
       if(!row.x&&!row.z)continue
+      if(row.arc)ink.arcs.value.set(row.arc,n*3)
       bends[n*4]=row.root.x;bends[n*4+1]=row.root.z
       bends[n*4+2]=row.x;bends[n*4+3]=row.z
       const up=Math.sqrt(1-row.x*row.x-row.z*row.z)

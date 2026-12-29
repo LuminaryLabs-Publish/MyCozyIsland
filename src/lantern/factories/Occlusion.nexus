@@ -15,11 +15,9 @@
             "landmarkDegrees": 12,
             "brushDegrees": 25,
             "grassDegrees": 40,
-            "seconds": 0.20,
-            "hold": 0.10,
-            "sweep": 0.36,
+            "damping": 4.5,
+            "maxSpeed": 1.1,
             "maxFrame": 0.03333333333333333,
-            "release": 0.30,
             "maxPitch": 76
           }
         }

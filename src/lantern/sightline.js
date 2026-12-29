@@ -117,7 +117,7 @@ function solve(row,samples,eye,dx,dz,side,limit,reduced){
   // A small change in the camera or a new detail mesh must not force
   // a new side. Keep a solution only while the real rays still clear
   // and it stays on the camera-facing side of the planting.
-  const tracking=!reduced&&row.hold&&!row.lift&&(row.tx||row.tz)
+  const tracking=!reduced&&!row.lift&&(row.tx||row.tz)
   if(tracking&&row.residual===0&&row.tx*dx+row.tz*dz>=0){
     if(!blocked(row,0,0,samples,eye,1))return false
     if(!blocked(row,row.tx,row.tz,samples,eye,1))return true
@@ -150,70 +150,25 @@ function solve(row,samples,eye,dx,dz,side,limit,reduced){
   return true
 }
 
-// Closed form of a critically damped spring. A new direction inherits
-// velocity, and a long frame cannot finish the whole tilt in one step.
-export function settle(row,dt,seconds,reduced,tx=row.tx,tz=row.tz,wx=0,wz=0){
-  const t=Math.min(Math.max(dt,0),.08),rate=2/seconds,e=Math.exp(-rate*t)
-  const x=row.x-tx,z=row.z-tz
-  const u=row.vx+rate*x,v=row.vz+rate*z
-  row.x=tx+(x+u*t)*e;row.z=tz+(z+v*t)*e
-  row.vx=(row.vx-rate*u*t)*e;row.vz=(row.vz-rate*v*t)*e
-  // Exact response to a target moving at (wx,wz) over this interval.
-  // Carry both position and velocity through a change of direction.
-  if(wx||wz){
-    const travel=t*(1+e)-2*(1-e)/rate,follow=1-(1+rate*t)*e
-    row.x+=wx*travel;row.z+=wz*travel
-    row.vx+=wx*follow;row.vz+=wz*follow
-    return
-  }
-  // Compare the remaining distance with velocity over one spring time.
-  // Release the slot only when both are visually negligible.
-  if(reduced||Math.abs(x)+Math.abs(z)+(Math.abs(row.vx)+Math.abs(row.vz))/rate<.0004){
-    row.x=tx;row.z=tz;row.vx=row.vz=0
-  }
-}
-
-// The solver selects discrete clear poses. Move a separate spring target
-// through the hinge plane, including across the farmer on a reversal.
-// Never restart the visible spring or jump a full arc after a late draw.
-function glide(row,dt,seconds,profile){
-  if(!dt)return
-  const dx=row.tx-row.gx,dz=row.tz-row.gz
-  if(dx||dz){
-    const duration=Math.sqrt(dx*dx+dz*dz)*profile.sweep/row.limit
-    const wx=dx/duration,wz=dz/duration
-    settle(row,Math.min(dt,duration),seconds,false,row.gx,row.gz,wx,wz)
-    if(dt<duration){
-      row.gx+=wx*dt;row.gz+=wz*dt
-      return
-    }
-    row.gx=row.tx;row.gz=row.tz
-    dt-=duration
-  }
-  if(dt>0)settle(row,dt,seconds,false)
-}
-
-function advance(row,dt,profile,enabled,reduced){
-  const x=row.x,z=row.z
-  dt=Math.min(profile.maxFrame,Math.max(0,dt))
-  if(row.hit)row.hold=profile.hold
-  if(reduced){
-    if(!row.hit)row.tx=row.tz=row.hold=0
-    row.gx=row.tx;row.gz=row.tz
-    settle(row,0,profile.seconds,true)
-  }else if(row.hit){
-    glide(row,dt,profile.seconds,profile)
+// One exponential blend from the displayed tilt to the live sightline.
+export function dampTilt(row,dt,profile,reduced){
+  const dx=row.tx-row.x,dz=row.tz-row.z
+  if(!dx&&!dz)return false
+  const t=Math.min(profile.maxFrame,Math.max(0,dt))
+  if(!t&&!reduced)return false
+  const distance=Math.hypot(dx,dz)
+  if(reduced||distance<.0002){
+    row.x=row.tx;row.z=row.tz
   }else{
-    // Split the same bounded time between holding and returning.
-    const held=enabled?Math.min(dt,row.hold):0
-    row.hold=enabled?Math.max(0,row.hold-held):0
-    if(held)glide(row,held,profile.seconds,profile)
-    if(!row.hold){
-      row.tx=row.tz=0
-      glide(row,dt-held,profile.release,profile)
-    }
+    // Cap the speed of a large reversal. Integrate just the capped part
+    // of this frame at maxSpeed, so equal elapsed time gives equal tilt.
+    const {maxSpeed,damping}=profile
+    const capped=Math.min(t,Math.max(0,distance/maxSpeed-1/damping))
+    const blend=1-(1-maxSpeed*capped/distance)*Math.exp(-damping*(t-capped))
+    row.x+=dx*blend
+    row.z+=dz*blend
   }
-  return x!==row.x||z!==row.z||(!row.hit&&row.hold>0)
+  return true
 }
 
 const key=(x,z)=>Math.fround(x)+','+Math.fround(z)
@@ -241,7 +196,7 @@ export function sightlines(scene,ink,profile,architecture){
   const lastEye=new Vector3(Infinity,0,0),lastActor=lastEye.clone()
   let lastEnabled=false
   const raised=new Vector3(),pivot=new Vector3(),direction=new Vector3(),aim=new Vector3()
-  const pitch={x:0,z:0,tx:0,tz:0,gx:0,gz:0,vx:0,vz:0,hold:0,hit:false,limit:profile.landmark}
+  const pitch={x:0,z:0,tx:0,tz:0}
   function inspect(objects,eye,actor,assist,reduced){
     let lift=0
     let dx=eye.x-actor.x,dz=eye.z-actor.z
@@ -275,7 +230,7 @@ export function sightlines(scene,ink,profile,architecture){
         if(y+box.max.y*scale<actor.y+.18+slope*Math.max(0,along-r))continue
         const id=key(x,z)
         let row=states.get(id)
-        if(!row)row={root:new Vector3(x,y,z),type,limit:limits[type],x:0,z:0,vx:0,vz:0,gx:0,gz:0,tx:0,tz:0,hold:0}
+        if(!row)row={root:new Vector3(x,y,z),type,x:0,z:0,tx:0,tz:0}
         part.geometry=geometry
         part.inverse.fromArray(data,j).invert()
         row.parts=single
@@ -330,16 +285,9 @@ export function sightlines(scene,ink,profile,architecture){
       lastActor.copy(actor);lastEye.copy(eye);lastEnabled=enabled
       lastRotor=rotor;lastReduced=reduced
       for(const row of states.values())row.hit=false
-      const lift=enabled?inspect(buildings,eye,actor,true,reduced):0
-      pitch.hit=lift>0
-      if(lift){
-        // Pitch is in radians, unlike a mesh's sine-of-tilt vector. A
-        // tall wall must not leave the camera returning for many seconds.
-        pitch.limit=Math.max(profile.landmark,lift,pitch.gx)
-        pitch.tx=lift
-      }
+      pitch.tx=enabled?inspect(buildings,eye,actor,true,reduced):0
     }
-    pitchMoving=advance(pitch,dt,profile,enabled,reduced)
+    pitchMoving=dampTilt(pitch,dt,profile,reduced)
     if(!pitch.x)return focus
     const angle=Math.min(pitch.x,Math.max(0,profile.maxPitch*Math.PI/180-
       Math.atan2(eye.y-pivot.y,Math.hypot(eye.x-pivot.x,eye.z-pivot.z))))
@@ -365,10 +313,11 @@ export function sightlines(scene,ink,profile,architecture){
         if(!row.hit)states.delete(id)
         continue
       }
-      if(advance(row,dt,profile,enabled,reduced))moving=true
+      if(!row.hit)row.tx=row.tz=0
+      if(dampTilt(row,dt,profile,reduced))moving=true
       if(active&&!(row.x||row.z))occupied--
       if(!active&&(row.x||row.z))occupied++
-      if(!row.x&&!row.z&&!row.hit&&!row.hold){states.delete(id);continue}
+      if(!row.x&&!row.z&&!row.hit){states.delete(id);continue}
       if(!row.x&&!row.z)continue
       bends[n*4]=row.root.x;bends[n*4+1]=row.root.z
       bends[n*4+2]=row.x;bends[n*4+3]=row.z

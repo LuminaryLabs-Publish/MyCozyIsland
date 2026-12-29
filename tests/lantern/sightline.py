@@ -109,9 +109,11 @@ with sync_playwright() as p:
         # The camera changes immediately. The palm must take time in both
         # directions, even with a clear line of sight on the way back.
         motion=page.evaluate("turn()")
-        clear,first,opening,full,held,returning,rest=motion
+        clear,first,opening,full,release,returning,rest=motion
         assert clear==0 and 0<first<.1*full and first<opening<full,motion
-        assert held>=full*.98 and held>returning>rest and rest<.01,motion
+        # Release on the very first clear draw, at the same bounded speed.
+        assert full>release>returning>rest and rest<.01,motion
+        assert abs((full-release)-first)<.0001,motion
         assert not errors,errors
         print(quality,'turn and recovery at 30 Hz',[round(v,4) for v in motion])
         page.close()

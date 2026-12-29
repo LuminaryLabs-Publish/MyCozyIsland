@@ -68,6 +68,8 @@ def replay(page,device):
             mode='release'
             x,yaw,zoom=0,2.14,.42
         row=frame(x,yaw,zoom,.31 if i==39 else 1/30)
+        if i==91:
+            assert last[2]<row[2]<1,'first clear draw must ease back immediately'
         dot=sum(a*b for a,b in zip(last[:3],row[:3]))
         step=math.degrees(math.acos(min(1,max(-1,dot))))
         assert math.isfinite(step) and all(math.isfinite(v) for v in row)
@@ -83,7 +85,7 @@ def replay(page,device):
                           maxTiltDeg=greatest,furthest=far,mixed=mixed,last=last[:3])),flush=True)
     assert mixed and active>=30 and far>100 and greatest>12
     assert last[:3]==[0,0,1],last
-    assert max(peaks.values())<=4.1,peaks
+    assert max(peaks.values())<=2.9,peaks
 
 with sync_playwright() as playwright:
     browser=launch(playwright)

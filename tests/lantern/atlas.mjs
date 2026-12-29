@@ -4,7 +4,7 @@ import {docs} from './survey.mjs'
 import {createGame,load,key,persist,fresh} from '../../src/lantern/game.js'
 import {atelier} from '../../src/lantern/models.js'
 import {direction,names,studio} from '../../src/lantern/studio.js'
-import {sightlines,settle} from '../../src/lantern/sightline.js'
+import {sightlines,dampTilt} from '../../src/lantern/sightline.js'
 import {library} from '../../src/lantern/geometry.js'
 import {composeLens} from '../../src/lantern/lens.js'
 import {Vector3,PerspectiveCamera,BoxGeometry,mergeGeometries} from '../../src/lantern/vendor/view.js'
@@ -97,7 +97,7 @@ function fixture(kind,z){
 const cabin=fixture('cottage',3.55)
 assert.equal(cabin.frame(0,7,-9),0)
 const initial=cabin.frame(0,7,9)
-assert(initial>0&&initial<config.architecture.landmark*.05)
+assert(initial>0&&initial<=config.occlusion.maxSpeed/60+1e-6)
 const full=cabin.frame(0,7,9,.016,true)
 assert(full>initial&&full<=config.architecture.landmark+.00001)
 assert(ink.house.value.z>0&&Math.abs(ink.house.value.length()-1)<1e-6)
@@ -128,7 +128,7 @@ for(let i=0;i<45;i++){
 assert(bend>.05&&bend<=config.occlusion.lean+.0001)
 assert.equal(palm.solver.pitch.x,0)
 // Crossing the centre line must not flip a settled object in one frame.
-// The new moving target is still arriving at this point. Compare
+// The visible tilt is still approaching the target. Compare
 // against an unperturbed replay so ordinary settling is not mistaken
 // for a side change, then repeat the check at rest.
 const reference=fixture('palm',2.6)
@@ -146,8 +146,8 @@ for(const dx of [-.001,.001,-.001,.001]){
   palm.frame(dx,6,9)
   assert(Math.hypot(ink.bends.value[2]-prior[0],ink.bends.value[3]-prior[1])<.001)
 }
-const held=palm.frame(0,6,-9)
-assert(held>=bend*.99)
+const firstReturn=palm.frame(0,6,-9)
+assert(firstReturn<bend&&firstReturn>0&&bend-firstReturn<=config.occlusion.maxSpeed/60+.00001)
 for(let i=0;i<120;i++)bend=palm.frame(0,6,-9)
 assert.equal(bend,0)
 assert.equal(palm.frame(0,6,9,.1,true,false),0)
@@ -158,10 +158,24 @@ const gap=fixture('palm',2.6)
 gap.m.geometry=mergeGeometries([-2,2].map(x=>new BoxGeometry(.32,5,.25).translate(x,2.5,0)))
 gap.m.geometry.computeBoundingBox()
 assert.equal(gap.frame(0,6,9),0)
-for(const step of [1/30,1/60,1/120]){
-  const row={x:0,z:0,tx:.35,tz:0,vx:0,vz:0}
-  for(let t=0;t<Math.round(.2/step);t++)settle(row,step,.2,false)
-  assert(Math.abs(row.x-.35*(1-3*Math.exp(-2)))<1e-6)
+// Small differences decay exponentially on both axes. Reversing or
+// stopping must take effect immediately, without a hidden previous goal.
+const motion=config.occlusion
+for(const hz of [30,60,120]){
+  const row={x:.04,z:-.03,tx:-.08,tz:.06}
+  for(let i=0;i<hz/5;i++)dampTilt(row,1/hz,motion,false)
+  const remaining=Math.exp(-motion.damping*.2)
+  assert(Math.abs(row.x-(-.08+.12*remaining))<1e-9)
+  assert(Math.abs(row.z-(.06-.09*remaining))<1e-9)
+  const {x,z}=row
+  row.tx=.48;row.tz=-.30
+  assert(!dampTilt(row,0,motion,false)&&x===row.x&&z===row.z)
+  assert(dampTilt(row,1/hz,motion,false)&&row.x>x&&row.z<z)
+  assert(Math.abs((row.x-x)*(row.tz-z)-(row.z-z)*(row.tx-x))<1e-9)
+  row.tx=row.x;row.tz=row.z
+  assert(!dampTilt(row,1/hz,motion,false))
+  row.tx=row.tz=0
+  assert(dampTilt(row,0,motion,true)&&row.x===0&&row.z===0)
 }
 console.log(views,'map orbits, opening descent, mesh gaps, depth limits, damped recovery and 720 tower angles passed')
 
@@ -183,7 +197,7 @@ for(const invalid of [{x:70},{x:12.2,bag:[]},{x:12.2,sketches:0},{sketches:512}]
 }
 console.log('Legacy beach relocation, crop and inventory preservation, backup and corrupt save rejection passed')
 
-// Replay an actual palm obstruction through the 100 ms release hold.
+// Replay a palm obstruction, then remove it for the first 100 ms and beyond.
 // Sample the same wall-clock instants on a phone and two desktop rates.
 function palmTurn(hz){
   const p=fixture('palm',2.6)
@@ -194,8 +208,8 @@ function palmTurn(hz){
     for(let i=0;i<Math.round(seconds*hz);i++)value=p.frame(0,6,z,step)
     values.push(value)
   }
-  const [opening,open,held,closing,rest]=values
-  assert(opening>0&&opening<open&&held>=open&&closing<held&&closing>0&&rest===0)
+  const [opening,open,release,closing,rest]=values
+  assert(opening>0&&opening<open&&release<open&&closing<release&&closing>0&&rest===0)
   return values
 }
 const at30=palmTurn(30)
@@ -213,7 +227,7 @@ for(let i=0;i<120;i++)outward()
 assert.equal(ink.bendCount.value,0)
 assert.equal(wall.solver.pitch.x,0)
 assert(wall.frame(0,7,9)>0)
-console.log('30/60/120 Hz canopy hold and recovery match. Island pitch releases smoothly and restores on return.')
+console.log('30/60/120 Hz direct damping and recovery match. Island pitch releases smoothly and restores on return.')
 
 // A canopy can straddle the line behind a sample, or a parallel probe
 // can lie exactly on its edge. An infinite ray is not a visibility test.

@@ -26,7 +26,7 @@ Tap the scene, choose **Skip flight** or press Enter to land immediately. Reduce
 
 Watch the float and reel in during the hatched interval. Missed casts cost nothing. Water and seeds are unlimited. Planted coconut palms regrow independently of wild palms. Saves use this browser's local storage under myCozyIsland.lantern.1. The paper update preserves lantern supper saves, planted crops, timers and earned decorations.
 
-The farmer can disappear briefly behind nearby leaves and walls. Scenery leans aside and can glide across the farmer as you turn. Once the view clears, it pauses briefly and eases upright. If a building still blocks the view at its tilt limit, the camera rises along the same orbit. Reduced motion applies the clearance immediately.
+The farmer can disappear briefly behind nearby leaves and walls. Scenery leans aside and can glide across the farmer as you turn. Each frame eases from the current tilt toward the new angle. As soon as the view clears, scenery eases upright. If a building still blocks the view at its tilt limit, the camera rises along the same orbit. Reduced motion applies the clearance immediately.
 
 ## Source and verification
 

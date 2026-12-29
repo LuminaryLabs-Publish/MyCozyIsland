@@ -40,10 +40,10 @@ const operations={
     return {...settings,landmark:Math.sin(angle*Math.PI/180)}
   },
   Occlusion:settings=>{
-    const {clearance,treeDegrees,landmarkDegrees,brushDegrees,grassDegrees,seconds,release,hold,sweep,maxFrame}=settings
-    check(settings.maxPitch>50&&settings.maxPitch<85&&clearance>.5&&seconds>0&&hold>=0&&release>=seconds&&[treeDegrees,landmarkDegrees,brushDegrees,grassDegrees].every(
+    const {clearance,treeDegrees,landmarkDegrees,brushDegrees,grassDegrees,damping,maxSpeed,maxFrame}=settings
+    check(settings.maxPitch>50&&settings.maxPitch<85&&clearance>.5&&[treeDegrees,landmarkDegrees,brushDegrees,grassDegrees].every(
       angle=>Number.isFinite(angle)&&angle>0&&angle<=45),'visibility')
-    check(Number.isFinite(sweep)&&sweep>0&&maxFrame>0&&maxFrame<=.08,'hinge timing')
+    check([damping,maxSpeed,maxFrame].every(v=>Number.isFinite(v)&&v>0)&&maxFrame<=.08,'hinge timing')
     const sine=degrees=>Math.sin(degrees*Math.PI/180)
     return {...settings,grass:sine(grassDegrees),lean:sine(treeDegrees),landmark:sine(landmarkDegrees),brush:sine(brushDegrees)}
   },

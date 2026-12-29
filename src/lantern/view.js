@@ -94,6 +94,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
   const rig=book.camera.lens
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(rig.fov,1,rig.near,rig.far)
+  const visible=visibleSphere(camera)
   const {occlusion,architecture,reveal,illustration}=book
   const press=printingPress(renderer,camera,illustration)
   ink.finish.value.set(illustration.wax,reveal.stroke,0)
@@ -552,7 +553,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
     if(recull){
       lastView.copy(camera.matrixWorld)
       frustumDirty=renderStats.shadow
-      const visible=visibleSphere(camera)
+      visible.update()
       // The long flat pier's sphere reaches the farm even when none of
       // the planks do. Its factory transform is translation only.
       pier.visible=renderStats.shadow||visible.boxAt(pier.geometry.boundingBox,pier.position)>=0

@@ -34,8 +34,8 @@ let views=0
 for(const aspect of [320/844,390/844,1,16/9,844/390]){
  const {fov,near,far}=config.camera.lens
  const camera=new PerspectiveCamera(fov,aspect,near,far)
- for(let j=0;j<24;j++){
-   lens({...pose,aspect,a:j*Math.PI/12})
+ for(let j=0;j<120;j++){
+   lens({...pose,aspect,a:j*Math.PI/60})
    camera.position.copy(eye);camera.lookAt(target);camera.updateMatrixWorld()
    for(const [x,z] of [[-50,-6],[50,21],[6,-50],[6,50],...map.terrain.regions.map(p=>[p.x,p.z])]){
      const p=new Vector3(x,ground(x,z),z).project(camera)

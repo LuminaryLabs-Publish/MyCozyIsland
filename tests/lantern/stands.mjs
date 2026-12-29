@@ -187,3 +187,30 @@ groupChart(true)
 groupChart(false)
 assert(!stamp.visible&&!sites[0].visible&&sites[1].visible)
 console.log('Map landmarks preserved face count, motion, transform and visibility fallbacks')
+
+// Reuse one frustum across yaw reversals, zoom and portrait transitions.
+// Compare it to a fresh instance at every pose, including the water bound.
+{
+  const lens=new T.PerspectiveCamera(40,1,.14,820)
+  const clip=visibleSphere(lens)
+  for(const aspect of [16/9,390/844,1]){
+    lens.aspect=aspect
+    lens.updateProjectionMatrix()
+    for(let i=0;i<120;i++){
+      const a=(i<60?i:120-i)*Math.PI/30,r=5+i
+      lens.position.set(Math.sin(a)*r,.85*r,Math.cos(a)*r)
+      lens.lookAt(0,1,0)
+      lens.updateMatrixWorld()
+      assert.equal(clip.update(),clip)
+      const fresh=visibleSphere(lens)
+      assert.equal(clip.aboveWater(82),fresh.aboveWater(82))
+      for(let z=-50;z<=50;z+=5){
+        const x=50*Math.cos(z)
+        assert.equal(clip(x,4,z,6),fresh(x,4,z,6))
+        const box={x,y:4,z,hx:3,hy:4,hz:2}
+        assert.equal(clip.box(box),fresh.box(box))
+      }
+    }
+  }
+  console.log('Reused camera planes matched fresh visibility through 360 poses')
+}

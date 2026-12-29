@@ -97,9 +97,9 @@ export function frameHistory(){
   return {
     pause(){previous=undefined},
     clear(){previous=undefined;count=index=0},
-    record(now,motion=0){
+    record(now,motion=0,overview=false){
       if(previous!==undefined&&now>previous){
-        kinds[index]=motion
+        kinds[index]=motion|(overview?8:0)
         values[index]=now-previous
         index=(index+1)%values.length
         count=Math.min(values.length,count+1)
@@ -109,7 +109,14 @@ export function frameHistory(){
     report(motion){
       if(!count)return null
       const all=values.subarray(0,count)
-      const sorted=(motion===undefined?all.slice():all.filter((_,i)=>motion===4?!!(kinds[i]&4):(kinds[i]&3)===motion)).sort()
+      // Keep the existing overlapping groups. Break out simultaneous travel
+      // and island turns separately so a fast zoom cannot hide a slow orbit.
+      const sorted=(motion===undefined?all.slice():all.filter((_,i)=>{
+        const kind=kinds[i]
+        if(motion==='tour')return (kind&7)===7
+        if(motion==='island')return kind===10 // overview + turn only
+        return motion===4?!!(kind&4):(kind&3)===motion
+      })).sort()
       const n=sorted.length
       if(!n)return null
       const ms=sorted.reduce((a,b)=>a+b,0)

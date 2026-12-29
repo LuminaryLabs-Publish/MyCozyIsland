@@ -1,10 +1,12 @@
 """Measure real draw intervals in a single foreground browser. No forced clock, readback or screenshots."""
 import os, json, statistics, math
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 from playcheck import launch
 
 root = os.getenv("ISLAND_URL","http://127.0.0.1:8044/")
 duration = float(os.getenv('SECONDS_PER_SCENE','16'))
+timers = os.getenv('ISLAND_GPU')=='1'
 runs = int(os.getenv('RUNS','1'))
 hold = float(os.getenv('SUSTAIN_SECONDS','0'))
 assert duration>0 and runs>=1 and hold>=0
@@ -70,6 +72,15 @@ with sync_playwright() as p:
     }
   }"""))
         page.route('**/src/lantern/host.js*',observe)
+        if timers:
+            def instrument(route):
+                response=route.fetch()
+                script=Path(__file__).with_name("gpu.mjs").read_text().replace("export function","function")
+                key="const press=printingPress(renderer,camera,illustration)"
+                assert response.text().count(key)==1
+                route.fulfill(response=response,body=response.text().replace(key,key+"\n"+script+
+                    "\nwindow.gpuProbe=measurePasses(renderer,scene,camera)\n"))
+            page.route('**/src/lantern/view.js*',instrument)
         page.goto(root,timeout=60000)
         page.wait_for_function("!document.querySelector('#start').disabled",polling=100,timeout=90000)
         page.locator('#start').evaluate("b=>b.click()")
@@ -104,7 +115,7 @@ with sync_playwright() as p:
             if scenario in ('combined','tour'):page.keyboard.down('w')
             if scenario=='walk':page.keyboard.down('d')
             page.wait_for_timeout(650)
-            page.evaluate('sampleLog.length=0')
+            page.evaluate('sampleLog.length=0;window.gpuProbe?.begin()')
             page.wait_for_timeout(duration*1000)
             page.wait_for_function("sampleLog.length>=6",polling=400,timeout=60000)
             # A slow machine can skip both zoom endpoints in one cycle.
@@ -118,7 +129,11 @@ with sync_playwright() as p:
                     for(const r of log){near=Math.min(near,r.eye);far=Math.max(far,r.eye)}
                     return far-near>45
                 }""",polling=250,timeout=60000)
-            samples=page.evaluate("sampleLog.slice()")
+            samples,gpu=page.evaluate("[sampleLog.slice(),window.gpuProbe?.end()??null]")
+            if gpu and gpu['supported']:
+                for key in ('actor','world','paper'):
+                    values=gpu[key]
+                    gpu[key]=dict(n=len(values),medianMs=round(statistics.median(values),3) if values else None)
             page.evaluate("window.drive=''")
             for k in 'adwq':page.keyboard.up(k)
             travelled=samples[-1]['distance']-samples[0]['distance']
@@ -135,6 +150,13 @@ with sync_playwright() as p:
                 page.keyboard.press('0')
             times=[b['at']-a['at'] for a,b in zip(samples,samples[1:])]
             assert not errors and all(x['mode']=='play' for x in samples),errors
+            # The preceding draw can stall for most of the interval. Keep
+            # the remaining time separate, without assigning it to the GPU.
+            slow=times.index(max(times))
+            start,following=samples[slow:slow+2]
+            gap=dict(submission=round(start['submitMs'],2),nextPreDraw=round(following['beforeDraw'],2),
+                zoom=[round(s['zoom'],3) for s in (start,following)],actor=start['actorShadow'],
+                staticShadow=start['shadow'],calls=start['calls'],triangles=start['triangles'])
             ordered=sorted(times)
             p95=ordered[math.ceil(len(times)*.95)-1]
             p99=ordered[math.ceil(len(times)*.99)-1]
@@ -148,7 +170,8 @@ with sync_playwright() as p:
                 eyeRange=[round(min(eyes),2),round(max(eyes),2)],zoomRange=[round(min(scales),3),round(max(scales),3)],n=len(times),seconds=round(sum(times)/1000,2),fps=round(1000/statistics.mean(times),2),
                 median=round(statistics.median(times),2),p95=round(p95,2),p99=round(p99,2),over1_5Periods=over,firstSubmit=response,submitMs=avg('submitMs'),
                 metres=round(travelled,2),yaw=round(turn,2),shadowPct=round(100*avg('shadow')),triangles=avg('triangles'),calls=avg('calls'),last=[end['width'],end['height'],end['detail']],
-                target=target,beforeDrawMs=avg('beforeDraw'),actorShadowPct=round(100*avg('actorShadow')),
+                target=target,gpu=gpu,worstInterval=gap,overBudget=sum(ms>1000/target for ms in times),
+                beforeDrawMs=avg('beforeDraw'),actorShadowPct=round(100*avg('actorShadow')),
                 maxMs=round(max(times),2),overTwoPeriods=sum(ms>2000/target for ms in times),
                 worldResizes=sum((a['worldWidth'],a['worldHeight'])!=(b['worldWidth'],b['worldHeight']) for a,b in zip(samples,samples[1:])),
                 retained=round(sum(bool(r.get('retained')) for r in samples)/len(samples),3),world=[end.get('worldWidth'),end.get('worldHeight')],textures=end['textures'],geometries=end['geometries'])),flush=True)

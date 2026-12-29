@@ -128,6 +128,20 @@ assert.equal(history.report(1).count,2)
 assert.equal(history.report(2).count,2)
 assert.equal(history.report(3).count,2)
 assert.equal(history.report(4).count,4)
+assert.equal(history.report('tour').count,1)
+assert.equal(history.report('island'),null)
+history.pause()
+history.record(3000,2,true)
+history.record(3040,2,true)
+history.record(3060,6,true)
+history.record(3080,3,true)
+history.record(3110,7,true)
+assert.deepEqual(history.report('island'),{count:1,fps:25,p95:40})
+assert.equal(history.report('tour').count,2)
+assert.equal(history.report(2).count,4)
+for(let i=1;i<=600;i++)history.record(3110+i*20,2,false)
+assert.equal(history.report('island'),null)
+assert.equal(history.report('tour'),null)
 console.log('Zoom measurement includes simultaneous input, preserves walk and orbit histories')
 
 const {readFileSync}=await import('node:fs')
@@ -148,3 +162,38 @@ for(const touch of [false,true]){
   assert.equal(b.scale,1)
 }
 console.log('Severe zoom overload uses one resize, stable canvas and full recovery')
+
+// Delayed GPU timings must never force a wait or cross a camera route.
+{
+  const {measurePasses}=await import('./gpu.mjs')
+  let ready=false,disjoint=false,draws=0,live=0
+  const gl={
+    getExtension:()=>null,getParameter:()=>disjoint,
+    createQuery(){live++;return {}},deleteQuery(){live--},
+    beginQuery(){},endQuery(){},QUERY_RESULT_AVAILABLE:1,QUERY_RESULT:2,
+    getQueryParameter(q,k){if(k===1)return ready;assert(ready);return 1500000}
+  }
+  const renderer={getContext:()=>gl,render(){draws++}},scene={},cam={}
+  assert.equal(measurePasses(renderer,scene,cam).end().supported,false)
+  gl.getExtension=()=>({TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2})
+  const timers=measurePasses(renderer,scene,cam)
+  timers.begin()
+  renderer.render({name:'island-actor-shadow'},cam)
+  renderer.render(scene,cam)
+  renderer.render({},{})
+  ready=true
+  const ok=timers.end()
+  for(const key of ['actor','world','paper'])assert.deepEqual(ok[key],[1.5])
+  assert.equal(live,0)
+  timers.begin()
+  ready=false
+  for(let i=0;i<40;i++)renderer.render(scene,cam)
+  assert.equal(live,24)
+  disjoint=true
+  const stale=timers.end()
+  assert.equal(stale.discarded,24)
+  assert.equal(stale.skipped,16)
+  assert.equal(live,0)
+  assert.equal(draws,43)
+  console.log('Delayed, unsupported and disjoint WebGL measurements passed')
+}

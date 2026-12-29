@@ -70,6 +70,7 @@ with sync_playwright() as p:
             a=(1,90,300)
             contacts('touchStart',a)
             contacts('touchStart',a,(2,190,300))
+            page.evaluate("for(let i=0;i<40;i++)dispatchEvent(new Event('resize'))")
             contacts('touchMove',a,(2,290,300))
             contacts('touchEnd',a)
             contacts('touchEnd')

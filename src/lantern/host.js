@@ -78,8 +78,9 @@ async function boot(){
     const sample=meter.report(),stats=view.renderStats
     const rate=sample?sample.fps.toFixed(1)+' fps · '+sample.p95.toFixed(1)+' ms at the 95th percentile over '+sample.count+' frame intervals.':'Walk around, then open Settings again.'
     const detail=sample?'<p>Scene '+stats.worldWidth+' × '+stats.worldHeight+' · '+stats.detail+' · '+stats.calls+' draws on the last frame.</p>':''
-    const travel=['Walking','Turning','Walking and turning','Zooming'].map((label,i)=>{
-      const m=meter.report(i+1)
+    const travel=[[1,'Walking'],[2,'Turning'],[3,'Walking and turning'],[4,'Zooming'],
+      ['tour','Walking, turning and zooming'],['island','Turning over the island']].map(([key,label])=>{
+      const m=meter.report(key)
       return m?'<p>'+label+' · '+m.fps.toFixed(1)+' fps · p95 '+m.p95.toFixed(1)+' ms · '+m.count+' intervals</p>':''
     }).join('')
     return '<details id="timing"><summary>Frame rate · '+stats.target+' fps target</summary><p>'+rate+'</p>'+travel+detail+'</details>'
@@ -222,7 +223,12 @@ async function boot(){
       showPosition()
     }
   }
+  let lastWidth=innerWidth,lastHeight=innerHeight,lastRatio=devicePixelRatio
   function repaintBackdrop(){
+    // A duplicate viewport notification can arrive between the two contacts
+    // of a pinch. Only a new layout invalidates the gesture's coordinates.
+    if(innerWidth===lastWidth&&innerHeight===lastHeight&&devicePixelRatio===lastRatio)return
+    lastWidth=innerWidth;lastHeight=innerHeight;lastRatio=devicePixelRatio
     display.reset();meter?.clear();padBounds=undefined;gesture.clear()
     if(mode!=='panel'||waitingForCanvas)return
     paintPaused()
@@ -596,7 +602,7 @@ async function boot(){
     if(mode==='menu'&&warming&&performance.now()-ms<1000/view.renderStats.target-3)
       warming=nav.warm(state)
     if(meter){
-      if(mode==='play')meter.record(performance.now(),view.renderStats.motion)
+      if(mode==='play')meter.record(performance.now(),view.renderStats.motion,cs.zoom===overview&&view.renderStats.distance>=100)
       else meter.pause()
     }
     requestAnimationFrame(loop)

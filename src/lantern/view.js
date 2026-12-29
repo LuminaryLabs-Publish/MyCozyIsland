@@ -196,7 +196,7 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const lastView=new T.Matrix4()
   let density=1,cloudLimit=clouds.length,frustumDirty=true,walkingDetail=false
   // The pose solver owns one logical base per plot. Present like bases in
-  // a single batch and rebuild only on a stage change, including mid-pour.
+  // a single batch. Repack changed slots only, never the simulation's plots.
   const fields=map.plots.map(o=>{
     const anchor=mesh('bed')
     anchor.position.set(o.x,o.y,o.z);anchor.updateMatrix()
@@ -205,28 +205,45 @@ export async function createView(game,canvas,source,initialQuality='auto'){
   const patches=assets.bed.map(g=>{
     const m=new T.InstancedMesh(g,fields[0][0].material,fields.length)
     m.castShadow=m.receiveShadow=true;m.layers.set(1)
+    m.frustumCulled=false // clipPatches owns the visible set
     scene.add(m)
     return m
   })
   const soil=patches.map(m=>[m,m.geometry,geometryFor(m.geometry,true),geometryFor(m.geometry,'far')])
   const stages=new Int8Array(fields.length).fill(-1)
+  const slots=patches.map(()=>new Int16Array(fields.length).fill(-1))
   function updatePatches(){
-    let dirty=false
     for(let i=0;i<fields.length;i++){
       const k=assets.bed.indexOf(fields[i][0].geometry)
-      if(stages[i]!==k){dirty=true;stages[i]=k}
+      if(stages[i]!==k){
+        stages[i]=k
+        renderer.shadowMap.needsUpdate=true
+      }
     }
-    if(!dirty)return
-    for(const m of patches)m.count=0
-    for(let i=0;i<fields.length;i++){
-      const m=patches[stages[i]]
-      m.setMatrixAt(m.count++,fields[i][0].matrix)
+  }
+  // Keep every caster during a sun capture, then restore the camera
+  // window on the next draw. Beds are axis aligned and unit scale.
+  function clipPatches(visible,sunPass){
+    for(let k=0;k<patches.length;k++){
+      const m=patches[k],order=slots[k],box=m.geometry.boundingBox
+      let end=0,dirty=false
+      for(let i=0;i<fields.length;i++){
+        if(stages[i]!==k)continue
+        const base=fields[i][0]
+        if(!sunPass&&visible.boxAt(box,base.position)<0)continue
+        if(order[end]!==i){
+          order[end]=i
+          m.setMatrixAt(end,base.matrix);dirty=true
+        }
+        end++
+      }
+      m.visible=end>0;m.count=end
+      if(dirty){
+        m.instanceMatrix.clearUpdateRanges()
+        m.instanceMatrix.addUpdateRange(0,end*16)
+        m.instanceMatrix.needsUpdate=true
+      }
     }
-    for(const m of patches){
-      m.visible=!!m.count
-      if(m.visible){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere()}
-    }
-    renderer.shadowMap.needsUpdate=true
   }
   const farmer=new T.Group(),body=place(game.actor.creatureId,0,0,0,0,1,0,farmer)
   const limbs=[-1,1].map(s=>[place('leg',s*.146,.421,0,0,1,0,farmer),place('arm',s*.329,.891,0,0,1,0,farmer)])
@@ -509,8 +526,12 @@ export async function createView(game,canvas,source,initialQuality='auto'){
       lastView.copy(camera.matrixWorld)
       frustumDirty=renderStats.shadow
       const visible=visibleSphere(camera)
+      // The long flat pier's sphere reaches the farm even when none of
+      // the planks do. Its factory transform is translation only.
+      pier.visible=renderStats.shadow||visible.boxAt(pier.geometry.boundingBox,pier.position)>=0
+      clipPatches(visible,renderStats.shadow)
       env.cull(visible,camera.position)
-      wild.clip(visible,camera.position,budget.compact,distanceToEye,renderStats.shadow)
+      wild.clip(visible,camera.position,budget.compact,distanceToEye,renderStats.shadow,!ink.bendCount.value)
       const plantsNear=distanceToEye<book.performance.rings[2]
       for(const cull of plants)cull(visible,plantsNear?density:0)
       for(const cull of stones)cull(visible)

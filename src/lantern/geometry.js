@@ -106,7 +106,8 @@ function frond([kind,c,x,y,z,a,l,w,rise,cuts],small,eco){
   return g
 }
 export function assemble(asset,eco=false){
-  const groups=[]
+  const groups=[],hulls=[]
+  let count=0
   const miniature=eco==='miniature',far=eco==='far'||miniature
   const pieces=miniature&&asset.miniature?asset.miniature:far?asset.distant:asset.pieces
   for(const [partIndex,p] of pieces.entries()){
@@ -174,9 +175,14 @@ export function assemble(asset,eco=false){
       colors[3*i]=col.r*ambient;colors[3*i+1]=col.g*ambient;colors[3*i+2]=col.b*ambient
     }
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    // Only closed miniature solids can hide their own undersides.
+    // Keep the full index for lower cameras, open leaves and shadows.
+    if(miniature&&kind==='stone')hulls.push([count,count+g.index.count])
+    count+=g.index.count
     groups.push(g)
   }
   const geo=T.mergeGeometries(groups)
+  if(hulls.length)geo.userData.hulls=hulls
   // Linear pigments need less bandwidth than positions. UNORM16 preserves
   // even the dark ink channels to within one part in 65535.
   const color=geo.attributes.color

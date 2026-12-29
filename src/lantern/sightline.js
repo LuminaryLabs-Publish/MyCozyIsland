@@ -85,6 +85,7 @@ function blocked(row,x,z,samples,eye,stop=Infinity){
 // Recheck from the unbent pose, then try progressively larger clearances.
 // Prefer leaning away from the subject along the camera plane. An offset
 // canopy can clear more cheaply sideways, even if its root is on axis.
+const directions=[null,0,.65,-.65,1.25,-1.25,1.55,-1.55]
 function solve(row,samples,eye,dx,dz,side,limit,stable){
   // Do not change sides during a small turn if the current direction
   // still clears the figure. Recheck both lines, even on a cache hit.
@@ -98,7 +99,9 @@ function solve(row,samples,eye,dx,dz,side,limit,stable){
   let best=obstruction,tx=0,tz=0
   const lateral=Math.max(-1,Math.min(1,side/1.35))
   const angle=Math.atan2(lateral,.82)
-  for(const offset of [angle,0,.65,-.65,1.25,-1.25,1.55,-1.55]){
+  for(let pass=0;pass<directions.length;pass++){
+    const offset=pass?directions[pass]:angle
+    if(pass===1&&angle===0)continue
     const sx=dx*Math.cos(offset)+dz*Math.sin(offset)
     const sz=dz*Math.cos(offset)-dx*Math.sin(offset)
     for(let i=1;i<=5;i++){
@@ -128,6 +131,25 @@ export function settle(row,dt,seconds,reduced){
   }
 }
 
+// Split a frame at the end of a hold. Charging a whole frame to both
+// phases shortens the delay at 30 Hz, especially during rapid reversals.
+function advance(row,dt,profile,enabled,reduced){
+  const x=row.x,z=row.z
+  if(row.hit){
+    row.hold=profile.hold
+    settle(row,dt,profile.seconds,reduced)
+  }else{
+    const held=enabled&&!reduced?Math.min(dt,row.hold):0
+    row.hold=enabled&&!reduced?Math.max(0,row.hold-held):0
+    if(held)settle(row,held,profile.seconds,false)
+    if(!row.hold){
+      row.tx=row.tz=0
+      settle(row,dt-held,profile.release,reduced)
+    }
+  }
+  return x!==row.x||z!==row.z||(!row.hit&&row.hold>0)
+}
+
 const key=(x,z)=>Math.fround(x)+','+Math.fround(z)
 export function sightlines(scene,ink,profile,architecture){
   const limits={palm:profile.lean,fan:profile.lean,banyan:profile.lean,
@@ -148,11 +170,12 @@ export function sightlines(scene,ink,profile,architecture){
     const targets=['cottage','lighthouse','mill','stall'].includes(type)?buildings:rows
     targets.push({m,type,companion})
   }
+  const extents=new WeakMap()
   const states=new Map(),samples=probes.map(()=>new Vector3())
   const lastEye=new Vector3(Infinity,0,0),lastActor=lastEye.clone()
   let lastEnabled=false
   const raised=new Vector3(),pivot=new Vector3(),direction=new Vector3(),aim=new Vector3()
-  const pitch={x:0,z:0,tx:0,tz:0,vx:0,vz:0}
+  const pitch={x:0,z:0,tx:0,tz:0,vx:0,vz:0,hold:0,hit:false}
   function inspect(objects,eye,actor,assist,reduced){
     let lift=0
     let dx=eye.x-actor.x,dz=eye.z-actor.z
@@ -166,17 +189,24 @@ export function sightlines(scene,ink,profile,architecture){
     for(const {m,type,companion} of objects){
       if(!m.visible)continue
       const geometry=m.geometry,box=geometry.boundingBox
-      const size=Math.hypot(Math.max(-box.min.x,box.max.x),Math.max(-box.min.z,box.max.z))
+      let size=extents.get(geometry)
+      if(size===undefined){
+        size=Math.hypot(Math.max(-box.min.x,box.max.x),Math.max(-box.min.z,box.max.z))
+        extents.set(geometry,size)
+      }
       const instanced=m.isInstancedMesh
       if(!instanced)m.updateMatrix()
       const data=instanced?m.instanceMatrix.array:m.matrix.elements
       for(let i=0;i<(instanced?m.count:1);i++){
         const j=i*16,x=data[j+12],y=data[j+13],z=data[j+14]
         const ax=x-actor.x,az=z-actor.z,along=ax*dx+az*dz,side=ax*dz-az*dx
-        const scale=Math.sqrt(data[j]**2+data[j+1]**2+data[j+2]**2)
-        const r=size*scale+.72
-        if(along < -r||along>span+r||Math.abs(side)>r||
-           y+box.max.y*scale<actor.y+.18+slope*Math.max(0,along-r))continue
+        // Compare squared distances before taking a square root. Only a
+        // few instances actually overlap the camera-to-brim corridor.
+        const scale2=data[j]**2+data[j+1]**2+data[j+2]**2
+        const gap=Math.max(-along,along-span,Math.abs(side))-.72
+        if(gap>0&&gap*gap>size*size*scale2)continue
+        const scale=Math.sqrt(scale2),r=size*scale+.72
+        if(y+box.max.y*scale<actor.y+.18+slope*Math.max(0,along-r))continue
         const id=key(x,z)
         let row=states.get(id)
         if(!row)row={root:new Vector3(x,y,z),type,x:0,z:0,vx:0,vz:0,tx:0,tz:0,hold:0}
@@ -213,15 +243,21 @@ export function sightlines(scene,ink,profile,architecture){
             }
             lift=Math.max(lift,row.lift)
           }
-          row.building=assist;row.hit=true;row.hold=profile.hold
+          row.building=assist;row.hit=true
           states.set(id,row)
         }
       }
     }
     return lift
   }
-  let refreshPlants=false,pitchMoving=false,grace=0,lastRotor=Infinity,lastReduced=false
+  let refreshPlants=false,pitchMoving=false,lastRotor=Infinity,lastReduced=false
   function adjust(eye,focus,actor,dt,enabled,reduced,refresh){
+    // During chart rotation there is no protected subject. Finish the
+    // previous tilt, then leave the solver idle until follow mode returns.
+    if(!enabled&&!lastEnabled&&!pitch.x){
+      refreshPlants=pitchMoving=false
+      return focus
+    }
     pivot.copy(actor);pivot.y+=1
     direction.set(actor.z-eye.z,0,eye.x-actor.x).normalize()
     // Moving sails can cross a stationary view. Check the live rotor
@@ -235,14 +271,11 @@ export function sightlines(scene,ink,profile,architecture){
       lastActor.copy(actor);lastEye.copy(eye);lastEnabled=enabled
       lastRotor=rotor;lastReduced=reduced
       for(const row of states.values())row.hit=false
-      pitch.tx=enabled?inspect(buildings,eye,actor,true,reduced):0
-      if(pitch.tx)grace=profile.hold
+      const lift=enabled?inspect(buildings,eye,actor,true,reduced):0
+      pitch.hit=lift>0
+      if(lift)pitch.tx=lift
     }
-    if(!enabled||reduced)grace=0
-    else if(!pitch.tx)grace=Math.max(0,grace-dt)
-    const previous=pitch.x
-    if(pitch.tx||!grace||reduced||!enabled)settle(pitch,dt,pitch.tx?profile.seconds:profile.release,reduced||!enabled)
-    pitchMoving=pitch.x!==previous||(!pitch.tx&&grace>0)
+    pitchMoving=advance(pitch,dt,profile,enabled,reduced)
     if(!pitch.x)return focus
     const angle=Math.min(pitch.x,Math.max(0,profile.maxPitch*Math.PI/180-
       Math.atan2(eye.y-pivot.y,Math.hypot(eye.x-pivot.x,eye.z-pivot.z))))
@@ -250,6 +283,7 @@ export function sightlines(scene,ink,profile,architecture){
     return aim.copy(focus).sub(pivot).applyAxisAngle(direction,angle).add(pivot)
   }
   function update(eye,actor,dt,enabled,reduced,refresh=false){
+    if(!enabled&&!states.size)return pitchMoving
     if(refreshPlants||pitchMoving||refresh){
       for(const row of states.values())if(!row.building)row.hit=false
       if(enabled)inspect(rows,eye,actor,false,reduced)
@@ -258,13 +292,7 @@ export function sightlines(scene,ink,profile,architecture){
     const bends=ink.bends.value
     ink.house.value.set(0,1,0);ink.tower.value.set(0,1,0)
     for(const [id,row] of states){
-      if(!row.hit){
-        row.hold=enabled&&!reduced?Math.max(0,row.hold-dt):0
-        if(!row.hold)row.tx=row.tz=0
-      }
-      const x=row.x,z=row.z
-      settle(row,dt,row.hit?profile.seconds:profile.release,reduced)
-      if(row.hold&&!row.hit||x!==row.x||z!==row.z)moving=true
+      if(advance(row,dt,profile,enabled,reduced))moving=true
       if(!row.x&&!row.z&&!row.hit&&!row.hold){states.delete(id);continue}
       if(n>=maxHinges||(!row.x&&!row.z))continue
       bends[n*4]=row.root.x;bends[n*4+1]=row.root.z

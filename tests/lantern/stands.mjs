@@ -118,3 +118,40 @@ function groveFaces(compact){
 const before=groveFaces(false),low=groveFaces(true)
 assert(low<before*.7&&groveFaces(false)===before)
 console.log('Map plantings preserved across detail switches',before,low)
+
+// The camera can omit undersides only on the steep chart lens.
+// Shadows, a departing tilt and shallow views must see the complete shells.
+const chartDraw=(eye,shadow,settled)=>{
+  clip(()=>true,eye,true,146,shadow,settled)
+  return instances.filter(m=>m.visible&&m.geometry.name.endsWith('-overhead'))
+}
+const complete=chartDraw(highEye,true,true)
+assert.equal(complete.length,0)
+assert.equal(chartDraw(highEye,false,false).length,0)
+assert.equal(chartDraw(new T.Vector3(0,60,128),false,true).length,0)
+const above=chartDraw(highEye,false,true)
+assert(above.length)
+let removed=0
+for(const m of above){
+  const g=m.geometry,base=g.name.split('-'),source=geometryFor(assets[base[0]][Number(base[1])],'miniature')
+  assert.equal(g.attributes.position,source.attributes.position)
+  assert.equal(g.attributes.stroke,source.attributes.stroke)
+  const kept=g.index.array,full=source.index.array
+  let j=0
+  for(let i=0;i<full.length;i+=3){
+    if(full[i]===kept[j]&&full[i+1]===kept[j+1]&&full[i+2]===kept[j+2]){
+      j+=3
+      continue
+    }
+    assert(source.userData.hulls.some(([a,b])=>a<=i&&i<b),'an open surface was culled')
+    const tri=[0,1,2].map(k=>new T.Vector3().fromBufferAttribute(source.attributes.position,full[i+k]))
+    const normal=tri[1].sub(tri[0]).cross(tri[2].sub(tri[0]))
+    assert(normal.y<-.92*Math.hypot(normal.x,normal.z))
+    removed+=m.count
+  }
+  assert.equal(j,kept.length)
+}
+assert(removed>2000)
+assert.equal(chartDraw(highEye,true,true).length,0)
+assert.deepEqual(treePositions(),trees)
+console.log('Chart removes',removed,'downward faces and restores complete casters')

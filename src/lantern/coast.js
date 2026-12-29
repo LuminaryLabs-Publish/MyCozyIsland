@@ -1,3 +1,4 @@
+import {terrainWindow} from './visibility.js'
 import {drawingMaterial} from './paper.js'
 import * as T from './vendor/view.js'
 import {random} from './world.js'
@@ -201,7 +202,7 @@ export function shore(scene,map,ink){
   // A patch keeps every sample along its perimeter, even at map scale.
   // This lets adjacent patches choose different detail without skirts or
   // cracks. Every level shares the original colours, normals and stroke UVs.
-  const patch=16,pieces=[],levels=[[],[],[],[],[]],boundary=new Uint8Array(q.count)
+  const patch=16,pieces=[],levels=[[],[],[],[],[],[]],boundary=new Uint8Array(q.count)
   function dryFace(list,a,b,c){
     if(q.getY(a)>=0||q.getY(b)>=0||q.getY(c)>=0)list.push(a,b,c)
   }
@@ -236,7 +237,7 @@ export function shore(scene,map,ink){
   }
   function bake(start,level,width=patch){
     const stitched=width===steps
-    const list=levels[stitched?4:level],tiles=[],first=list.length
+    const list=levels[stitched?(level===3?4:5):level],tiles=[],first=list.length
     const mark=(at,size)=>{
       if(size===1){
         const b=at+stride
@@ -251,7 +252,8 @@ export function shore(scene,map,ink){
       if(banks[m]<-span*1.6)return
       const rock=cliff(q.getX(m),q.getZ(m))
       const rough=Math.abs(q.getY(m)-(q.getY(at+size)+q.getY(v))*.5)
-      const merge=level===3?chartCell(at,size,m,span,stitched?.135:.18):
+      const merge=stitched?chartCell(at,size,m,span,level===2?.085:.135):
+        level===3?chartCell(at,size,m,span,.18):
         level===1?rock===0&&banks[m]>4.5&&paths[m]>1.7:
         banks[m]>span*1.5&&rough<.12&&
         (size===2||(!rock&&paths[m]>.95+span*.5))
@@ -272,7 +274,7 @@ export function shore(scene,map,ink){
     for(let j=0;j<width;j+=side)for(let i=0;i<width;i+=side)mark(start+j*stride+i,side)
     for(let k=0;k<tiles.length;k+=2){
       const a=tiles[k],w=tiles[k+1],b=a+w*stride,c=b+w,d=a+w
-      if(level===3){
+      if(level===3||stitched){
         chartHalf(list,a,w,stride,1)
         chartHalf(list,c,w,-stride,-1)
         continue
@@ -334,6 +336,10 @@ export function shore(scene,map,ink){
   // Above the last mixed level there are no fine neighbours. Stitch
   // the same accepted chart cells globally without artificial patch seams.
   const island=bake(0,3,steps)
+  // Once the nearest walking tiles leave range, switch to a continuous
+  // four-cell mesh. Use a tighter height limit than the map and retain
+  // all wet edges and path samples. Reuse the surveyed vertex buffers.
+  bake(0,2,steps)
   const material=[drawingMaterial(ink,'terrain')]
   const meshes=levels.map((index,l)=>{
     const g=l?new T.BufferGeometry():grid
@@ -346,6 +352,7 @@ export function shore(scene,map,ink){
   atlas.visible=chart.visible=false
   const pool=levels.map(()=>pieces.map(()=>({materialIndex:0})))
   meshes[4].addGroup(island.start,island.count,0)
+  const approachWindow=terrainWindow(meshes[5])
   // A short off-screen gap costs less than another draw. Never bridge
   // a patch rendered by a different mesh, which would double its surface.
   let lastLevel
@@ -372,13 +379,23 @@ export function shore(scene,map,ink){
     // Bring the simpler open-water wash in from the horizon as the lens
     // rises. Do not toggle every deep-water pixel at a single altitude.
     uniforms.deepRadius.value=eye?Math.max(0,150-2*eye.y):2200
-    if(local&&eye&&eye.y>=(chart.geometry===meshes[4]?94:100)){
+    // The approach band overlaps the map band so reversing a wheel or
+    // pinch across the threshold does not churn the index buffer.
+    if(local&&eye&&eye.y>=(chart.geometry===meshes[4]?84:90)){
       land.visible=atlas.visible=false
       chart.geometry=meshes[4]
       chart.visible=true
       return
     }
     chart.geometry=meshes[3]
+    if(local&&eye&&eye.y>=(atlas.geometry===meshes[5]?38:41)){
+      land.visible=chart.visible=false
+      atlas.geometry=meshes[5]
+      approachWindow(visible)
+      atlas.visible=atlas.geometry.groups.length>0
+      return
+    }
+    atlas.geometry=meshes[2]
     const near=land.geometry.groups,far=atlas.geometry.groups,wide=chart.geometry.groups
     near.length=far.length=wide.length=0
     lastLevel=-1

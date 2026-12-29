@@ -37,19 +37,36 @@ const inspect=(compact,eye)=>{
 const full=inspect(false),eco=inspect(true),far=inspect(true,{x:0,y:37,z:0})
 const chart=inspect(true,{x:0,y:140,z:48})
 const stitched=ground[2].geometry
+const descent=inspect(true,{x:0,y:58,z:35}),approach=ground[1].geometry
+assert.deepEqual(descent.edges,full.edges)
+assert(descent.faces<far.faces*.62&&descent.faces>chart.faces)
 assert(far.faces<eco.faces*.65&&eco.faces<full.faces)
 assert.equal(far.faces,24085)
 assert(chart.faces<12000&&chart.faces<far.faces*.5)
 assert.deepEqual(eco.edges,full.edges)
 assert.deepEqual(far.edges,full.edges)
 assert.deepEqual(chart.edges,full.edges)
+// Reverse wheel or pinch direction inside each overlap. Only crossing
+// the opposite boundary may switch the visible terrain back.
+coast.detail(true)
+for(const [y,expected] of [[37,null],[40,null],[41,approach],[39,approach],
+  [89,approach],[90,stitched],[85,stitched],[84,stitched],[83,approach],
+  [88,approach],[38,approach],[37,null],[40,null]]){
+  coast.cull(()=>true,{x:0,y,z:0})
+  const active=ground.filter(m=>m.visible).map(m=>m.geometry)
+  assert(active.length>0)
+  assert.equal(active.includes(approach),expected===approach)
+  assert.equal(active.includes(stitched),expected===stitched)
+  if(expected)assert.equal(active.length,1)
+}
 assert.deepEqual(inspect(false,{x:0,y:140,z:48}),far)
 assert(ground[1].visible&&!ground[2].visible)
 for(const eye of [{x:54,y:8,z:1},{x:-22,y:67,z:14},{x:0,y:76,z:8}]){
   assert.deepEqual(inspect(false,eye).edges,full.edges)
   assert(!ground[2].visible)
   assert.deepEqual(inspect(true,eye).edges,full.edges)
-  assert(ground[1].visible&&ground[2].visible)
+  if(eye.y<38)assert(ground[1].visible&&ground[2].visible)
+  else assert(ground[1].visible&&ground[1].geometry===approach&&!ground[2].visible)
 }
 for(const compact of [true,false])for(let i=0;i<8;i++){
   const angle=i*Math.PI*.25
@@ -59,12 +76,12 @@ for(const compact of [true,false])for(let i=0;i<8;i++){
   assert(current.faces<(compact?eco.faces:full.faces))
 }
 assert.deepEqual(inspect(false),full)
-console.log('Terrain faces full, Eco, far and chart',full.faces,eco.faces,far.faces,chart.faces,'boundary edges preserved',full.edges.size)
+console.log('Terrain faces full, Eco, far, approach and chart',full.faces,eco.faces,far.faces,descent.faces,chart.faces,'boundary edges preserved',full.edges.size)
 
 // Compare the chart to the original grid at every dry survey sample.
 // Interpolation in world space also covers patches crossing the two pitches.
 const grid=ground[0].geometry
-for(const terrain of [ground[2].geometry,stitched])survey(terrain)
+for(const terrain of [ground[2].geometry,stitched,approach])survey(terrain)
 function survey(map){
   for(const key of ['position','normal','color','stroke'])assert.equal(map.attributes[key],grid.attributes[key])
   const {position:q,color}=grid.attributes,stride=Math.sqrt(q.count)
@@ -110,7 +127,7 @@ let views=0
 for(const compact of [false,true])for(const aspect of [390/844,16/9]){
   coast.detail(compact)
   camera.aspect=aspect;camera.updateProjectionMatrix()
-  for(const h of [5,22,54,146])for(let i=0;i<4;i++){
+  for(const h of [5,22,37,42,54,82,96,146])for(let i=0;i<4;i++){
     const angle=i*1.57+.5
     camera.position.set(2+(h+6)*Math.sin(angle),h,(h+6)*Math.cos(angle))
     camera.lookAt(0,1.5,0);camera.updateMatrixWorld()

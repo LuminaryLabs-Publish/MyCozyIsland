@@ -168,3 +168,35 @@ for(const invalid of [{x:70},{x:12.2,bag:[]},{x:12.2,sketches:0},{sketches:512}]
  assert.equal(load({getItem:()=>JSON.stringify({...legacy,...invalid})},map).status,'invalid')
 }
 console.log('Legacy beach relocation, crop and inventory preservation, backup and corrupt save rejection passed')
+
+// Replay an actual palm obstruction through the 100 ms release hold.
+// Sample the same wall-clock instants on a phone and two desktop rates.
+function palmTurn(hz){
+  const p=fixture('palm',2.6)
+  const values=[]
+  const step=1/hz
+  for(const [z,seconds] of [[9,.2],[9,.4],[-9,.1],[-9,.3],[-9,1.5]]){
+    let value
+    for(let i=0;i<Math.round(seconds*hz);i++)value=p.frame(0,6,z,step)
+    values.push(value)
+  }
+  const [opening,open,held,closing,rest]=values
+  assert(opening>0&&opening<open&&held>=open&&closing<held&&closing>0&&rest===0)
+  return values
+}
+const at30=palmTurn(30)
+for(const hz of [60,120]){
+  for(const [i,k] of palmTurn(hz).entries())assert(Math.abs(k-at30[i])<1e-5,[hz,i,k,at30[i]])
+}
+// Releasing on the journey to the island view must not snap the camera.
+const wall=fixture('cottage',3.55)
+wall.frame(0,7,9,1/60,true)
+const raised=wall.solver.pitch.x
+const outward=()=>wall.frame(0,130,55,1/60,false,false)
+outward()
+assert(wall.solver.pitch.x>0&&wall.solver.pitch.x<raised)
+for(let i=0;i<120;i++)outward()
+assert.equal(ink.bendCount.value,0)
+assert.equal(wall.solver.pitch.x,0)
+assert(wall.frame(0,7,9)>0)
+console.log('30/60/120 Hz canopy hold and recovery match. Island pitch releases smoothly and restores on return.')

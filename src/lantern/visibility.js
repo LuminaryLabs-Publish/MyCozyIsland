@@ -32,6 +32,13 @@ export function visibleSphere(camera){
     }
     return inside
   }
+  const bounds={}
+  visible.boxAt=({min,max},offset)=>{
+    bounds.x=offset.x+(min.x+max.x)*.5;bounds.hx=(max.x-min.x)*.5
+    bounds.y=offset.y+(min.y+max.y)*.5;bounds.hy=(max.y-min.y)*.5
+    bounds.z=offset.z+(min.z+max.z)*.5;bounds.hz=(max.z-min.z)*.5
+    return visible.box(bounds)
+  }
   // Bound the ray intersection with a horizontal square at sea level.
   const m=camera.matrixWorld.elements
   const drop=m[9]-Math.abs(m[1])*xLimit-Math.abs(m[5])*yLimit
@@ -125,11 +132,21 @@ export function instanceWindow({m,total}){
 // Stable instance slots for the near and distant meshes. A change to one
 // stand never re-uploads the entire island. Hysteresis belongs to each
 // planting, so small camera movements cannot switch a whole grove at once.
-export function splitWindow({m,total},remote,pad=0){
+export function splitWindow({m,total},remote,pad=0,variants=[]){
   const source=m.instanceMatrix.array.slice()
   const centers=new Float32Array(total*4),far=new Uint8Array(total)
   m.geometry.computeBoundingSphere()
-  const {center,radius}=m.geometry.boundingSphere
+  const {center}=m.geometry.boundingSphere
+  // The neutral bound must enclose all detail levels. A crown's
+  // silhouette can be slightly wider in its simplified mesh.
+  let radius=m.geometry.boundingSphere.radius
+  for(const g of new Set(variants)){
+    const p=g.attributes.position
+    for(let i=0;i<p.count;i++){
+      const r=Math.hypot(p.getX(i)-center.x,p.getY(i)-center.y,p.getZ(i)-center.z)
+      radius=Math.max(radius,r)
+    }
+  }
   for(let i=0;i<total;i++){
     const j=i*16,k=i*4
     for(let t=0;t<3;t++)centers[k+t]=source[j+12+t]+source[j+t]*center.x+source[j+t+4]*center.y+source[j+t+8]*center.z
@@ -161,11 +178,14 @@ export function splitWindow({m,total},remote,pad=0){
     }
   }
   const close=stream(m),distant=stream(remote)
-  return (visible,eye,ring,limit,density,all)=>{
+  return (visible,eye,ring,limit,density,all,upright=false)=>{
     const count=Math.ceil(total*density)
     for(let i=0;i<count;i++){
       const k=i*4,x=centers[k],y=centers[k+1],z=centers[k+2],r=centers[k+3]
-      if(!all&&!visible(x,y,z,r))continue
+      // A new blocker must first intersect the camera in its upright
+      // pose. Restore the tilt margin through the entire damped return.
+      // Keep distance-based LOD thresholds independent of that margin.
+      if(!all&&!visible(x,y,z,upright?r-pad:r))continue
       const square=(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2
       if(square>(limit+r)**2)continue
       const cut=ring*(far[i]?.94:1.06)+r

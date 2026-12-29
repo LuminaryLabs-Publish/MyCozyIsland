@@ -2,7 +2,7 @@
 
 Explore a 100 × 100 metre paper island and guide the last boat home. Raise three crops, gather a wild coconut and catch a reef fish. Make supper, collect three shells and light the tower. Keep gardening for more recipes and island decorations. Follow the illustrated walks to collect nine sketches in your journal.
 
-[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [World rendering during rotation and zoom](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/world-cost.md) · [100 m island motion results](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/motion-island.md) · [Island camera, factory and audit notes](production/atlas.md) · [Earlier art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md) · [Paper edition upgrade and device results](production/upgrade.md)
+[Play the paper edition](https://luminarylabs-publish.github.io/MyCozyIsland/) · [Camera performance, regression checks and remaining work](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/camera-pass.md) · [Earlier world rendering measurements](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/world-cost.md) · [100 m island motion results](https://github.com/LuminaryLabs-Publish/MyCozyIsland/blob/main/production/motion-island.md) · [Island camera, factory and audit notes](production/atlas.md) · [Earlier art and testing notes](production/paper.md) · [Performance and device checks](production/performance.md) · [Walking and camera measurements](production/motion.md) · [Paper edition upgrade and device results](production/upgrade.md)
 
 ![Approaching the cottage and harbour](production/art/atlas-desk-flight-10.jpg)
 
@@ -30,7 +30,8 @@ Watch the float and reel in during the hatched interval. Missed casts cost nothi
 
 Run `npm test` with Node 22 or later. Tests use the same checked-in runtime as the browser. The game does not need an install or build to run.
 
-* [Camera angles, painted surfaces and foliage tests](production/sightlines.md)
+* [Current camera checks and remaining work](production/camera-pass.md) and [production spine](production/island-spine.jsonl)
+* [Earlier camera and surface tests](production/sightlines.md). Directional leaning and opaque player protection have replaced the earlier cutaway.
 * [Product plan](production/plan.md) and [factories](src/lantern/factories)
 * [Rules and engine services](src/lantern/game.js), [model operations](src/lantern/models.js), [browser presentation](src/lantern/view.js)
 * [NexusEngine branch 0.0.7](https://github.com/LuminaryLabs-Dev/NexusEngine/tree/ca2a2584b3d173b245a11101ecf7abd0c8fd968b) provides realtime, Sequence, ECS and service kits. Its package metadata identifies 0.0.5. Three.js 0.185.0 is the WebGL provider. Runtime licenses and font notices are in [vendor](src/lantern/vendor).

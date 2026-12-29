@@ -1,5 +1,6 @@
 """Alternate two builds through identical camera poses. This is a cost test.
 Use profile.py separately for real draw intervals without injected waits.
+SCENES=tour replays six seconds of walking, turning and zooming in isolation.
 """
 import json
 import os
@@ -23,7 +24,7 @@ localStorage.setItem("lantern.options",JSON.stringify({reduced:true,sound:false,
 hook = """
   const gl=renderer.getContext(),sample=new Uint8Array(4)
   const original=renderer.render.bind(renderer)
-  let world=0,paper=0
+  let world=0,paper=0,actor=0
   renderer.render=(s,c)=>{
     const t=performance.now()
     original(s,c)
@@ -32,15 +33,22 @@ hook = """
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,sample)
     if(s===scene&&c===camera)world=performance.now()-t
     else if(s!==scene)paper=performance.now()-t
+    else actor+=performance.now()-t
   }
-  window.takePose=([angle,zoom])=>{
-    world=paper=0
-    Object.assign(cameraState,{angle,zoom,reduced:true,intro:false})
+  window.takePose=([angle,zoom,tour=false])=>{
+    world=paper=actor=0
+    Object.assign(cameraState,{angle,zoom,reduced:!tour,intro:false})
     const previous=renderStats.frames
     advance(1,70)
     if(!world||!paper||renderStats.frames!==previous+1||renderStats.retained)
       throw Error("Expected one fresh world draw")
-    return [world,renderStats.triangles,renderStats.worldWidth,renderStats.worldHeight,renderStats.distance,renderStats.width,renderStats.height,paper,renderStats.calls]
+    const row=[world,renderStats.triangles,renderStats.worldWidth,renderStats.worldHeight,
+      renderStats.distance,renderStats.width,renderStats.height,paper,renderStats.calls]
+    if(tour){
+      const {x,z,steps}=game.api.read()
+      row.push(actor,x,z,steps)
+    }
+    return row
   }
 """
 def instrument(route):
@@ -68,17 +76,33 @@ def compare(browser, device):
         page.evaluate("document.querySelector('#start').click();advance(24,150)")
         for z in (1,7,2.6,.42):
             page.evaluate('takePose([-0.25,'+str(z)+'])')
-    n=24
-    for name in ('orbit','zoom','chart'):
+    tour=os.getenv('SCENES')=='tour'
+    n=86 if tour else 24
+    if tour:
+        for page in pages:page.keyboard.down('w')
+    for name in (('tour',) if tour else ('orbit','zoom','chart')):
         rows=[[],[]]
         for i in range(n):
             phase=math.tau*i/n
             zoom=1 if name=='orbit' else 7 if name=='chart' else .42*(7/.42)**(.5-.5*math.cos(phase))
+            angle=phase
+            if tour:
+                # Normal camera damping and moving actor shadows, with
+                # the same yaw rate and zoom sweep as the live profiler.
+                angle=1.9*i*.07
+                zoom=min(7,max(.42,.42*(7/.42)**(.5-.55*math.cos(phase))))
             for k in (i%2,1-i%2):
-                row=pages[k].evaluate('v=>takePose(v)',[phase,zoom])
+                row=pages[k].evaluate('v=>takePose(v)',[angle,zoom,tour])
                 rows[k].append(row)
             assert rows[0][-1][2:7]==rows[1][-1][2:7],(name,i,rows[0][-1],rows[1][-1])
+            if tour:
+                assert rows[0][-1][10:]==rows[1][-1][10:],(i,rows[0][-1],rows[1][-1])
             assert not errors,errors
+        if tour:
+            for page,frames in zip(pages,rows):
+                page.keyboard.up('w')
+                assert frames[-1][12]>10 and any(r[9]>0 for r in frames)
+                assert max(r[4] for r in frames)-min(r[4] for r in frames)>45
         def stats(data):
             return dict(worldMedianMs=round(statistics.median(r[0] for r in data),2),
                         paperMedianMs=round(statistics.median(r[7] for r in data),2),
